@@ -469,16 +469,16 @@ for (const species of legalSpecies) {
     ability: abilities[0],
     item: items[0].name,
   };
-  const valid = (changes) =>
-    !validator.validateSet(
-      {
-        ...set,
-        ...changes,
-        evs: { ...set.evs },
-        moves: [...(changes.moves || set.moves)],
-      },
-      {},
-    );
+  const valid = (changes) => {
+    const candidate = {
+      ...set,
+      ...changes,
+      evs: { ...set.evs },
+      moves: [...(changes.moves || set.moves)],
+    };
+    // Showdown rewrites some sets to another forme, such as Battle Bond Greninja.
+    return !validator.validateSet(candidate, {}) && toID(candidate.species) === species.id;
+  };
   const validAbilities = abilities.filter((ability) => valid({ ability }));
   if (!validAbilities.length) continue;
   set.ability = validAbilities[0];

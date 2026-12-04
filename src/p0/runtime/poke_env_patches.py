@@ -39,6 +39,14 @@ _ORIGINAL_PARSE_REQUEST = DoubleBattle.parse_request
 _ORIGINAL_UPDATE_FROM_TEAMBUILDER = Pokemon._update_from_teambuilder
 _ORIGINAL_START_EFFECT = Pokemon.start_effect
 _ORIGINAL_MAX_PP = Move.max_pp
+_BATTLE_BOND = "battlebond"
+
+
+def _species_from_details(species: str, base_ability: str | None) -> str:
+    """Recover the Bond forme from details that show only Greninja."""
+    if species == "greninja" and base_ability == _BATTLE_BOND:
+        return "greninjabond"
+    return species
 
 
 def _install_champions_data() -> None:
@@ -574,8 +582,9 @@ def _parse_message(self: DoubleBattle, split_message: list[str]):
     # outgoing and incoming Pokemon share one object.
     if event_type in {"switch", "drag", "replace", "detailschange"} and len(split_message) >= 4:
         current = self.get_pokemon(split_message[2])
-        shown_species = split_message[3].split(",", 1)[0]
-        shown_id = to_id_str(shown_species)
+        shown_id = _species_from_details(
+            to_id_str(split_message[3].split(",", 1)[0]), current.ability
+        )
         species_bases = default_runtime_resources().species_bases
         if (
             event_type in {"switch", "drag"}
@@ -585,7 +594,7 @@ def _parse_message(self: DoubleBattle, split_message: list[str]):
             # poke-env applies switch details only to a new Pokemon. A team entry that
             # passed to a disguise's copy can hold a stale form (Mimikyu before Busted).
             # Another species here is a disguise of a transformed Pokemon, not a form.
-            current.forme_change(shown_species)
+            current.forme_change(shown_id)
         baselines[current] = current.species
     if transferred_boosts is not None or transferred_effects:
         incoming = self.get_pokemon(split_message[2])
@@ -692,12 +701,15 @@ def _parse_request(
                 move = pokemon.moves.get(move_request["id"])
                 if move is not None and "pp" in move_request:
                     move._current_pp = move_request["pp"]
-        # poke-env takes Showdown's active flag (the first two party positions) as true
-        # even in the team preview request. A disguised Illusion user that leads from
-        # one of them is then never switched in, so it would never count as seen.
-        for pokemon in request["side"]["pokemon"]:
-            if pokemon["active"]:
-                self._team[pokemon["ident"]]._revealed = True
+    for pokemon in request["side"]["pokemon"]:
+        if pokemon.get("baseAbility") == _BATTLE_BOND:
+            member = self._team[pokemon["ident"]]
+            species = _species_from_details(member.species, _BATTLE_BOND)
+            if species != member.species:
+                member._update_from_pokedex(species)
+        # Preview marks the first two party positions active before the leads are chosen.
+        if not preview and pokemon["active"]:
+            self._team[pokemon["ident"]]._revealed = True
 
 
 def locked_choice(battle: DoubleBattle, message: str) -> str:

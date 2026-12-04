@@ -30,6 +30,7 @@ from p0.replays.shards import (
     load_shard_manifest,
     validate_shard_tensors,
 )
+from p0.teams.spread_usage import load_spread_table_file
 from tests.unit.replay_fixtures import sample_replay_payload
 
 
@@ -315,7 +316,7 @@ class TestReplayInputContract:
             [
                 "|start",
                 "|teampreview",
-                "|showteam|p1|Pikachu|||static|protect,tackle|Jolly|||||50",
+                "|showteam|p1|Pikachu|||static|protect,thunderbolt,thunder|Jolly|||||50",
                 "|showteam|p2|Bulbasaur|||overgrow|protect,tackle|Bold|||||50",
                 "|switch|p1a: Pikachu|Pikachu, L50",
                 "|switch|p1b: Pikachu|Pikachu, L50",
@@ -326,18 +327,22 @@ class TestReplayInputContract:
             ]
         )
         document = parse_replay_payload(payload)
-        assert document.ots[0].members[0].moves == ("protect", "tackle")
+        assert document.ots[0].members[0].moves == ("protect", "thunderbolt", "thunder")
         first = impute_replay_stats(document)
         second = impute_replay_stats(document)
         assert first == second
 
-        # Pikachu is covered by the usage priors; Bulbasaur is not, and its sheet reveals
-        # only one physical and one status move, so no fallback category reaches two.
+        # Pikachu's two special moves allow a fallback estimate. Bulbasaur is
+        # outside the format and has only one move of each category on its sheet.
         by_member = {item.member_id: item for item in first}
         pikachu_stat = by_member[document.ots[0].members[0].member_id]
-        assert pikachu_stat.values == (111, 107, 61, 63, 71, 155)
         assert pikachu_stat.provenance == "IMPUTED"
-        assert pikachu_stat.confidence == pytest.approx(0.470793, rel=1e-4)
+        assert pikachu_stat.values is not None
+        if load_spread_table_file().lookup("Pikachu", "Jolly"):
+            assert 0.0 < pikachu_stat.confidence <= 1.0
+        else:
+            assert pikachu_stat.values == (142, 75, 60, 91, 70, 123)
+            assert pikachu_stat.confidence == 0.0
 
         bulbasaur_stat = by_member[document.ots[1].members[0].member_id]
         assert bulbasaur_stat.values is None

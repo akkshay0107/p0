@@ -610,7 +610,9 @@ class TestObservationBuilder:
         unknown_mon = make_pokemon_view(species="pikachu", reported_species="")
 
         # 4. Standard valid opponent with imputed stats (IMPUTED)
-        valid_opp = make_pokemon_view(species="pikachu", nature="timid")
+        valid_opp = make_pokemon_view(
+            species="pikachu", nature="timid", moves={"thunderbolt": 8, "thunder": 8}
+        )
 
         battle = make_battle_view(
             active_pokemon=[valid_ally, oov_mon],

@@ -10,30 +10,33 @@ from p0.cli.build_spreads import (
     MIN_NATURE_SHARE,
     build,
 )
-from p0.paths import DEFAULT_PATHS
 
 
 class TestBuildSpreads:
     def test_build_does_not_modify_cached_exports(self, tmp_path: Path) -> None:
-        source = json.loads((DEFAULT_PATHS.data_root / "spread_usage.json").read_text())["source"]
-        month = source["month"]
-        cache = DEFAULT_PATHS.data_root / "raw" / "usage" / month
+        month = "2026-12"
+        cache = tmp_path / month
+        cache.mkdir()
+        dex_source = json.loads(DEFAULT_DEX.read_text())["source"]
+        bo1 = cache / f"{dex_source['battleFormat']}-{DEFAULT_CUTOFF}.json"
+        bo3 = cache / f"{dex_source['bo3Format']}-{DEFAULT_CUTOFF}.json"
+        export = {"data": {"Incineroar": {"Spreads": {"Impish:32/0/32/0/0/2": 1.0}}}}
+        for path in (bo1, bo3):
+            path.write_text(json.dumps(export))
         before = {
             path.name: (path.read_bytes(), path.stat().st_mtime_ns) for path in cache.iterdir()
         }
         output = tmp_path / "spreads.json"
-        dex_source = json.loads(DEFAULT_DEX.read_text())["source"]
         generated = build(
-            cache / f"{dex_source['battleFormat']}-{DEFAULT_CUTOFF}.json",
-            cache / f"{dex_source['bo3Format']}-{DEFAULT_CUTOFF}.json",
+            bo1,
+            bo3,
             DEFAULT_DEX,
             output,
             MAX_SPREADS_PER_BUCKET,
             MIN_NATURE_SHARE,
             month,
         )
-        assert generated["source"]["month"] == source["month"]
-        assert generated["source"]["exports"] == sorted(source["exports"])
+        assert generated["source"] == {"month": month, "exports": [bo1.name, bo3.name]}
         assert generated["format_id"] == dex_source["battleFormat"]
         after = {
             path.name: (path.read_bytes(), path.stat().st_mtime_ns) for path in cache.iterdir()

@@ -217,6 +217,8 @@ def payload_with_ots_natures(replay_id: str) -> dict[str, Any]:
             roster = json.loads(body)
             for mon in roster:
                 mon["nature"] = natures.get(mon["species"], "Serious")
+                if mon["species"] == "Pikachu":
+                    mon["moves"] = ["Protect", "Thunderbolt", "Thunder"]
             line = f"{head}|{json.dumps(roster, separators=(',', ':'))}"
         lines.append(line)
     payload["log"] = "\n".join(lines)

@@ -451,6 +451,12 @@ class _StateReducer:
 
         member = self._member(member_id)
         details_species = _details_species(resolved.event.arguments[1])
+        # Showdown displays base Greninja in switch details for the Bond forme.
+        if (
+            normalize_showdown_id(details_species) == "greninja"
+            and normalize_showdown_id(member.original_species) == "greninjabond"
+        ):
+            details_species = member.original_species
         details_data = self._species_data(details_species)
         original_data = self._species_data(member.original_species)
         disguised = normalize_showdown_id(details_data.base_species) != normalize_showdown_id(

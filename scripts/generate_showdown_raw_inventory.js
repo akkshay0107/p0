@@ -3,7 +3,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const ts = require('../pokemon-showdown/node_modules/typescript');
+const ts = require('typescript');
 
 const ROOT = path.resolve(__dirname, '..', 'pokemon-showdown');
 const DATA_ROOT = path.resolve(ROOT, '..', 'data');

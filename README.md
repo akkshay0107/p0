@@ -29,12 +29,13 @@ The two extras are mutually exclusive. Run the commands below from the repositor
 
 After pulling changes, run `git submodule update --init --recursive`, `uv sync --extra cpu`
 and `bash scripts/init-data.sh` with training stopped. The script installs and builds
-Showdown, then generates the local JSON resources. Its `FORMAT` and
-`USAGE_MONTH` settings select the game data and usage priors; cached usage exports
-live under `data/raw/usage/<month>/`. It validates coverage and protocol support
-after generation. If generation fails, rerun the script before
-training. Generated JSON is ignored by Git. Team exports and corpus builds remain
-separate inputs.
+Showdown, generates the local JSON resources for `FORMAT`, and validates coverage
+and protocol support. It initializes an empty Stat Point spread table so p0 uses
+its move-category estimates. Once both M-D usage exports are available, run
+`uv run p0-build-spreads --month 2026-12 --fetch` after initialization to use
+empirical priors. Exports are cached under `data/raw/usage/<month>/`.
+If generation fails, rerun the script before training. Generated JSON is ignored
+by Git. Team exports and corpus builds remain separate inputs.
 
 ### Train from scratch
 

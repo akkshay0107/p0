@@ -5,6 +5,7 @@ __pycache__/
 build/
 dist/
 .venv/
+scripts/node_modules/
 
 # Testing & Linting
 .pytest_cache/

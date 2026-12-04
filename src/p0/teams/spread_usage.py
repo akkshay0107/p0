@@ -434,7 +434,7 @@ def load_spread_table_file(path: Path = DEFAULT_SPREAD_TABLE_PATH) -> SpreadTabl
     """
     if not path.exists():
         raise FileNotFoundError(
-            f"Spread table not found: {path}. Build it with 'p0-build-spreads'."
+            f"Spread table not found: {path}. Run 'p0-build-spreads --empty' to initialize it."
         )
     try:
         payload = orjson.loads(path.read_bytes())

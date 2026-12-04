@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 import torch
 
+from p0.format_config import FORMAT
 from p0.model.resources import default_runtime_resources
 from p0.model.structured_observation import (
     CAT_IDX_STAT_PROVENANCE,
@@ -26,6 +27,13 @@ from tests.unit.replay_fixtures import decision_payload, payload_with_ots_nature
 
 _GOLDEN_REPLAY_DIRECTORY = (
     Path(__file__).parents[2] / "src/p0/replays/reconstruction/golden_replays"
+)
+_GOLDEN_REPLAY_PATHS = tuple(
+    sorted(
+        path
+        for format_id in (FORMAT.battle_format, FORMAT.bo3_format)
+        for path in _GOLDEN_REPLAY_DIRECTORY.glob(f"{format_id}-*.json")
+    )
 )
 
 
@@ -143,17 +151,21 @@ class TestReplayProjectionArtifacts:
             created_at="2026-01-01T00:00:00Z",
         )
 
+        (series,) = result.accepted_series
+        (game,) = series.games
+        pikachu = game.stat_estimates[0]
+        expected_kind = StatProvenance.UNKNOWN
+        expected_stats = [0.0] * 6
+        if pikachu.values is not None:
+            expected_kind = StatProvenance.IMPUTED
+            expected_stats = [value / 300 for value in pikachu.values]
+        if with_natures:
+            assert expected_kind is StatProvenance.IMPUTED
+            assert result.metrics.counters["imputations"] > 0
+
         chunks = tuple(LazyReplayDataset(built.manifest_path))
         assert {chunk.player for chunk in chunks} == {0, 1}
-        expected_stats = (
-            [111 / 300, 107 / 300, 61 / 300, 63 / 300, 71 / 300, 155 / 300]
-            if with_natures
-            else [0.0] * 6
-        )
-        expected_kind = StatProvenance.IMPUTED if with_natures else StatProvenance.UNKNOWN
-        if with_natures:
-            assert result.metrics.counters["imputations"] > 0
-            assert result.metrics.counters["imputation_confidence_sum"] > 0.0
+        all_stats_unknown = all(estimate.values is None for estimate in game.stat_estimates)
         for chunk in chunks:
             row = 0 if chunk.player == 0 else 6
             for observation in (chunk.observations, chunk.final_observation):
@@ -164,23 +176,21 @@ class TestReplayProjectionArtifacts:
                 torch.testing.assert_close(
                     stats, stats.new_tensor(expected_stats).expand_as(stats), rtol=1e-5, atol=1e-6
                 )
-                if not with_natures:
+                if all_stats_unknown:
                     assert (
                         observation.categorical[:, :12, CAT_IDX_STAT_PROVENANCE]
                         == StatProvenance.UNKNOWN
                     ).all()
 
     @pytest.mark.skipif(
-        not tuple(_GOLDEN_REPLAY_DIRECTORY.glob("*.json")),
-        reason="local golden replay corpus is not present",
+        not _GOLDEN_REPLAY_PATHS,
+        reason="local golden replays for the active format are not present",
     )
     def test_local_golden_replays_are_all_accepted(self) -> None:
-        paths = tuple(sorted(_GOLDEN_REPLAY_DIRECTORY.glob("*.json")))
-
-        result = compile_payloads(path.read_bytes() for path in paths)
+        result = compile_payloads(path.read_bytes() for path in _GOLDEN_REPLAY_PATHS)
 
         assert result.metrics.counters["rejected_games"] == 0
-        assert result.metrics.counters["accepted_games"] == len(paths)
+        assert result.metrics.counters["accepted_games"] == len(_GOLDEN_REPLAY_PATHS)
 
 
 def _summaries(build, filename: str) -> list[dict[str, Any]]:

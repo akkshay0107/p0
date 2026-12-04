@@ -1,5 +1,5 @@
 """
-Build the empirical Stat Point spread priors from Showdown usage exports.
+Build Stat Point spread priors from Showdown usage exports or an empty table.
 
 Raw exports are cached by month. --fetch downloads missing exports and reuses
 existing bytes without downloading them again.
@@ -62,15 +62,26 @@ def fetch_usage_export(month: str, format_id: str, cutoff: int, destination: Pat
     return path
 
 
-def _read_chaos(path: Path) -> dict[str, Any]:
-    if not path.exists():
-        raise FileNotFoundError(
-            f"Usage export not found: {path}. Re-download it with 'p0-build-spreads --fetch'."
-        )
+def _read_json(path: Path, kind: str, missing_hint: str) -> dict[str, Any]:
     try:
         return orjson.loads(path.read_bytes())
+    except FileNotFoundError as exc:
+        raise FileNotFoundError(f"{kind} not found: {path}. {missing_hint}") from exc
     except (OSError, orjson.JSONDecodeError) as exc:
-        raise ValueError(f"Malformed usage export: {path}") from exc
+        raise ValueError(f"Malformed {kind.lower()}: {path}") from exc
+
+
+def _read_dex(path: Path) -> dict[str, Any]:
+    return _read_json(path, "Champions dex", "Run 'bash scripts/init-data.sh'.")
+
+
+def _read_chaos(path: Path) -> dict[str, Any]:
+    return _read_json(path, "Usage export", "Add --fetch to download the selected month.")
+
+
+def _write_table(path: Path, payload: dict[str, Any]) -> None:
+    load_spread_table(payload)
+    atomic_json_save(path, payload)
 
 
 def build(
@@ -83,7 +94,7 @@ def build(
     month: str,
 ) -> dict[str, Any]:
     """Blend both usage exports into the spread-prior artifact and write it."""
-    dex = _read_chaos(dex_path)
+    dex = _read_dex(dex_path)
     payload = build_spread_table(
         _read_chaos(bo1_path),
         _read_chaos(bo3_path),
@@ -99,17 +110,16 @@ def build(
         "exports": [bo1_path.name, bo3_path.name],
     }
 
-    # Round-trip before writing so a malformed artifact fails here rather than at
-    # the first battle that needs a lookup.
-    load_spread_table(payload)
-    atomic_json_save(output_path, payload)
+    _write_table(output_path, payload)
     return payload
 
 
 def main(argv: list[str] | None = None) -> int:
     """Build spread priors CLI entrypoint."""
     parser = argparse.ArgumentParser()
-    parser.add_argument("--month", required=True, help="Usage month, as YYYY-MM.")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--month", help="Usage month, as YYYY-MM.")
+    mode.add_argument("--empty", action="store_true", help="Build without usage exports.")
     parser.add_argument(
         "--fetch",
         action="store_true",
@@ -117,9 +127,21 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    date.fromisoformat(f"{args.month}-01")
+    if args.empty:
+        if args.fetch:
+            parser.error("--fetch requires --month")
+        dex = _read_dex(DEFAULT_DEX)
+        empty_export = {"data": {}}
+        payload = build_spread_table(
+            empty_export, empty_export, format_id=dex["source"]["battleFormat"], dex=dex
+        )
+        payload["source"] = {"exports": []}
+        _write_table(DEFAULT_OUTPUT, payload)
+        print(f"Wrote empty spread table to {DEFAULT_OUTPUT}")
+        return 0
 
-    source = _read_chaos(DEFAULT_DEX)["source"]
+    date.fromisoformat(f"{args.month}-01")
+    source = _read_dex(DEFAULT_DEX)["source"]
     usage_dir = DEFAULT_USAGE_DIR / args.month
     for format_id in (source["battleFormat"], source["bo3Format"]):
         if args.fetch and not (usage_dir / f"{format_id}-{DEFAULT_CUTOFF}.json").is_file():

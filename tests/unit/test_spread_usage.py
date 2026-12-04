@@ -7,7 +7,7 @@ from typing import Any
 import orjson
 import pytest
 
-from p0.cli.build_spreads import USAGE_URL
+from p0.cli.build_spreads import DEFAULT_CUTOFF, USAGE_URL
 from p0.format_config import FORMAT
 from p0.teams.spread_usage import (
     DEFAULT_SPREAD_TABLE_PATH,
@@ -16,7 +16,6 @@ from p0.teams.spread_usage import (
     build_spread_table,
     cosmetic_forme_aliases,
     load_spread_table,
-    load_spread_table_file,
     parse_spread_key,
 )
 from p0.teams.stat_points import StatPoints
@@ -278,18 +277,19 @@ class TestSpreadValidation:
         )
 
     def test_shipped_spread_table_records_source_references(self) -> None:
-        source = orjson.loads(DEFAULT_SPREAD_TABLE_PATH.read_bytes())["source"]
-        assert source == {
-            "month": "2026-09",
-            "exports": [
-                "gen9championsvgc2026regmc-1760.json",
-                "gen9championsvgc2026regmcbo3-1760.json",
-            ],
-        }
+        payload = orjson.loads(DEFAULT_SPREAD_TABLE_PATH.read_bytes())
+        assert payload["format_id"] == FORMAT.battle_format
+        source = payload["source"]
+        exports = [
+            f"{format_id}-{DEFAULT_CUTOFF}.json"
+            for format_id in (FORMAT.battle_format, FORMAT.bo3_format)
+        ]
+        assert source["exports"] in ([], exports)
+        assert bool(source["exports"]) == ("month" in source)
 
     def test_usage_prior_beats_fallback_and_reports_confidence(self) -> None:
         """Verify resolve() prioritizes empirical usage table over generic category fallback."""
-        table = load_spread_table_file()
+        table = load_spread_table(_payload({"incineroar": {"impish": [[32, 0, 32, 0, 0, 2, 1]]}}))
         categories = ("physical", "status", "physical", "status")
 
         covered = table.resolve("Incineroar", "Impish", categories)
@@ -310,7 +310,11 @@ class TestSpreadValidation:
 
     def test_usage_prior_resolution_is_deterministic(self) -> None:
         """Verify resolve() produces identical StatPoints across multiple invocations with expected spread."""
-        table = load_spread_table_file()
+        table = load_spread_table(
+            _payload(
+                {"charizardmegay": {"timid": [[12, 0, 14, 8, 0, 32, 3], [2, 0, 0, 32, 0, 32, 1]]}}
+            )
+        )
         categories = ("special", "status", "special", "status")
         first = table.resolve("Charizard-Mega-Y", "Timid", categories)
         second = table.resolve("Charizard-Mega-Y", "Timid", categories)
@@ -318,4 +322,4 @@ class TestSpreadValidation:
         assert first == second
         assert first.origin == IMPUTED_FROM_USAGE
         assert first.points == StatPoints(hp=12, atk=0, defense=14, spa=8, spd=0, spe=32)
-        assert first.confidence == pytest.approx(0.2157505685, rel=1e-4)
+        assert first.confidence == pytest.approx(0.75)
