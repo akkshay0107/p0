@@ -39,7 +39,7 @@ separate inputs.
 ### Train from scratch
 
 Add your own six-Pokémon Showdown team exports (`.txt`) to `teams/all/`.
-Teams must be legal for Champions VGC Regulation M-C. Team files and generated
+Teams must be legal for Champions VGC Regulation M-D. Team files and generated
 corpus manifests are local inputs and are not included in the repository.
 
 Review [config.example.yaml](config.example.yaml) and adjust your `config.yaml`,

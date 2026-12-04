@@ -7,6 +7,7 @@ import subprocess
 import pytest
 from poke_env.battle import DoubleBattle
 
+from p0.format_config import FORMAT
 from p0.model.resources import default_runtime_resources
 from p0.paths import DEFAULT_PATHS
 from p0.replays.protocol import parse_replay_payload
@@ -65,7 +66,7 @@ class TestReplayOracleIntegration:
 
         payload = {
             "id": "phase5-oracle",
-            "formatid": "gen9championsvgc2026regmc",
+            "formatid": FORMAT.battle_format,
             "p1": "Alice",
             "p2": "Bob",
             "uploadtime": 1_750_000_000,

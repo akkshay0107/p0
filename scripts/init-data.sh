@@ -4,8 +4,8 @@ set -euo pipefail
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$ROOT"
 
-FORMAT=gen9championsvgc2026regmc
-USAGE_MONTH=2026-09
+FORMAT=gen9championsvgc2026regmd
+USAGE_MONTH=2026-12
 
 EXPECTED=$(git ls-tree HEAD pokemon-showdown | awk '$1 == "160000" {print $3}')
 if [[ -z "$EXPECTED" || ! -f pokemon-showdown/.git ]]; then

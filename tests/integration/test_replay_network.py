@@ -9,7 +9,7 @@ from p0.replays.group import validated_bo3_series
 from p0.replays.protocol import ReplayDocument, parse_replay_payload
 from p0.replays.scrape import ReplayFetcher, ScrapeConfig, load_raw_replay
 
-PINNED_PUBLIC_CHAMPIONS_BO3_REPLAY = "gen9championsvgc2026regmcbo3-2688810773"
+PINNED_PUBLIC_CHAMPIONS_BO3_REPLAY = "gen9championsvgc2026regmdbo3-2724112804"
 
 
 class TestReplayNetwork:
