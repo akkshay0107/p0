@@ -2,10 +2,15 @@
 'use strict';
 
 const fs = require('fs');
+const {createRequire} = require('node:module');
 const path = require('path');
-const ts = require('typescript');
 
 const ROOT = path.resolve(__dirname, '..', 'pokemon-showdown');
+const typeScriptRoot = path.join(ROOT, 'node_modules', 'typescript');
+const typeScriptManifest = path.join(typeScriptRoot, 'package.json');
+const requireTypeScript = createRequire(typeScriptManifest);
+const hasNativeAst = Boolean(require(typeScriptManifest).exports?.['./unstable/ast']);
+const ts = hasNativeAst ? requireTypeScript('typescript/unstable/ast') : require(typeScriptRoot);
 const DATA_ROOT = path.resolve(ROOT, '..', 'data');
 const DATA_FILES = new Set(['moves.ts', 'abilities.ts', 'items.ts', 'conditions.ts', 'rulesets.ts']);
 const catalog = JSON.parse(fs.readFileSync(path.join(DATA_ROOT, 'champions_dex.json'), 'utf8'));
@@ -80,6 +85,10 @@ function templatePrefix(node) {
   return null;
 }
 
+function isStringLiteralLike(node) {
+  return ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node);
+}
+
 function localStringLiteral(node, name) {
   for (let current = node.parent; current; current = current.parent) {
     if (!ts.isMethodDeclaration(current) && !ts.isFunctionDeclaration(current)) continue;
@@ -87,8 +96,8 @@ function localStringLiteral(node, name) {
     const values = [];
     function visit(child) {
       if (ts.isVariableDeclaration(child) && child.name.getText() === name &&
-          child.initializer && ts.isStringLiteralLike(child.initializer)) values.push(child.initializer.text);
-      ts.forEachChild(child, visit);
+          child.initializer && isStringLiteralLike(child.initializer)) values.push(child.initializer.text);
+      child.forEachChild(visit);
     }
     visit(current.body);
     return values.length === 1 ? values[0] : null;
@@ -104,14 +113,12 @@ function guardedByInactiveRule(node, activeRules) {
         condition.expression.getText() !== 'this.ruleTable.has' ||
         condition.arguments.length !== 1) continue;
     const rule = condition.arguments[0];
-    if (ts.isStringLiteralLike(rule) && !activeRules.has(rule.text)) return true;
+    if (isStringLiteralLike(rule) && !activeRules.has(rule.text)) return true;
   }
   return false;
 }
 
-function scan(file) {
-  const text = fs.readFileSync(file, 'utf8');
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+function scan(file, source) {
   const entries = [];
   function visit(node) {
     if (ts.isCallExpression(node)) {
@@ -122,11 +129,11 @@ function scan(file) {
       if (CALLS.has(name) && (receiver === null || receiver === 'this' || receiver.endsWith('.battle') || receiver.endsWith('.room') || receiver === 'room' || receiver === 'battle')) {
         const args = node.arguments.map(arg => arg.getText(source));
         const first = node.arguments[0];
-        const literal = first && ts.isStringLiteralLike(first) ? first.text : null;
+        const literal = first && isStringLiteralLike(first) ? first.text : null;
         const wireTag = literal && literal.startsWith('|') ? literal.split('|')[1] : literal;
         const split = name === 'addSplit' ? node.arguments[1] : null;
         const splitFirst = split && ts.isArrayLiteralExpression(split) ? split.elements[0] : null;
-        const splitText = splitFirst && ts.isStringLiteralLike(splitFirst) ? splitFirst.text
+        const splitText = splitFirst && isStringLiteralLike(splitFirst) ? splitFirst.text
           : splitFirst && ts.isIdentifier(splitFirst) ? localStringLiteral(node, splitFirst.text) : null;
         const splitTag = splitText?.split('|', 1)[0] || null;
         const prefix = first ? templatePrefix(first) : null;
@@ -149,10 +156,34 @@ function scan(file) {
         });
       }
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
   visit(source);
   return {path: path.relative(ROOT, file).replaceAll(path.sep, '/'), entries};
+}
+
+function scanShowdownSources() {
+  const files = sourceFiles();
+  if (!hasNativeAst) {
+    return files.map(file => scan(file, ts.createSourceFile(
+      file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true,
+    )));
+  }
+
+  const {API} = requireTypeScript('typescript/unstable/sync');
+  const config = path.join(ROOT, 'tsconfig.json');
+  const api = new API({cwd: ROOT});
+  try {
+    const project = api.updateSnapshot({openProjects: [config]}).getProject(config);
+    if (!project) throw new Error(`TypeScript could not open ${config}`);
+    return files.map(file => {
+      const source = project.program.getSourceFile(file);
+      if (!source) throw new Error(`TypeScript could not load ${file} from ${config}`);
+      return scan(file, source);
+    });
+  } finally {
+    api.close();
+  }
 }
 
 function volatileTable() {
@@ -200,7 +231,7 @@ function volatileTable() {
 }
 
 function main() {
-  const files = sourceFiles().map(scan);
+  const files = scanShowdownSources();
   const entries = files.flatMap(file => file.entries);
   // Tags with no owning move, item or ability that the format still cannot emit.
   // A tag with an owner needs no entry: its sites are excluded when the owner is illegal.

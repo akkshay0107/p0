@@ -17,9 +17,8 @@ if [[ "$REVISION" != "$EXPECTED" ]] || [[ -n "$(git -C pokemon-showdown status -
     exit 1
 fi
 
-npm --prefix pokemon-showdown ci --no-audit --no-fund
+npm --prefix pokemon-showdown ci --include=dev --no-audit --no-fund
 npm --prefix pokemon-showdown run build
-npm --prefix scripts ci --include=dev --ignore-scripts --no-audit --no-fund
 node scripts/dump_champions_dex.js "$FORMAT" "$REVISION" --check
 
 mkdir -p data

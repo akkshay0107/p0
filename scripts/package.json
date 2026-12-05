@@ -1,7 +1,0 @@
-{
-  "name": "p0-resource-tools",
-  "private": true,
-  "devDependencies": {
-    "typescript": "5.8.3"
-  }
-}
