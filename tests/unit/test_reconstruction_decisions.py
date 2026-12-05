@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
-from p0.battle.actions import ActionKind, SlotAction, encode_action
+from p0.battle.actions import PASS_ACTION, ActionKind, SlotAction, encode_action
 from p0.battle.legality import DecisionView, SlotDecision, legal_actions
 from p0.replays.compile import compile_payloads
 from p0.replays.evidence import EvidenceRequest, ObservedAction, extract_action_evidence
@@ -95,6 +96,35 @@ class TestReconstructionDecisions:
 
         with pytest.raises(ValueError, match="actions but no update separators"):
             infer_decision_windows(resolved.require_accepted())
+
+
+class TestCommanderDecision:
+    def test_swallowed_tatsugiri_passes_until_dondozo_faints(self) -> None:
+        fixture = Path(__file__).parents[1] / "fixtures/replays/commander-reg-md.json"
+        payload = json.loads(fixture.read_text(encoding="utf-8"))
+
+        result = compile_payloads((payload,), format_id=payload["formatid"])
+        dondozo_side, opponent = result.accepted_series[0].games[0].perspectives
+
+        first_turn = dondozo_side.snapshots[1].view
+        tatsugiri = first_turn.active_pokemon[1]
+        assert tatsugiri is not None and {effect.name for effect in tatsugiri.effects} == {
+            "COMMANDER"
+        }
+        assert first_turn.decision.slots[0].trapped
+        assert legal_actions(first_turn.decision, 1) == (PASS_ACTION,)
+        protect = encode_action(SlotAction(ActionKind.MOVE, move_slot=0, target=0))
+        assert dondozo_side.decisions[1].evidence.candidates == ((protect, PASS_ACTION),)
+
+        # Grafaiai and Ampharos aimed Doodle and Thunderbolt at Tatsugiri in slot 2.
+        redirected_target = encode_action(SlotAction(ActionKind.MOVE, move_slot=0, target=2))
+        assert (redirected_target, redirected_target) in opponent.decisions[1].evidence.candidates
+        assert opponent.snapshots[1].view.decision.slots[0].move_targets[0] == (1, 2)
+
+        after_replacement = dondozo_side.snapshots[-1].view
+        tatsugiri = after_replacement.active_pokemon[1]
+        assert tatsugiri is not None and not tatsugiri.effects
+        assert protect in legal_actions(after_replacement.decision, 1)
 
 
 class TestDecisionTargets:

@@ -33,6 +33,7 @@ from p0.replays.reconstruction.resolution import (
 )
 from p0.replays.schema import OTSData, OTSMember
 
+COMMANDER_EFFECT = "commander"
 _STAT_NAMES = ("hp", "atk", "def", "spa", "spd", "spe")
 _BOOST_NAMES = (*_STAT_NAMES[1:], "accuracy", "evasion")
 _STATUS_NAMES = frozenset({"brn", "frz", "par", "psn", "slp", "tox"})
@@ -154,6 +155,7 @@ class ReplayPokemonState(NamedTuple):
     protect_counter: int
     preparing: str | None
     last_move: str | None
+    commanded: bool = False
 
 
 class PublicSideState(NamedTuple):
@@ -252,6 +254,7 @@ class _MutablePokemon:
     last_move: str | None = None
     added_type: str | None = None
     underlying_types: tuple[str, ...] = ()
+    commanded: bool = False
 
     def move_snapshots(self) -> tuple[MoveState, ...]:
         """Return effective move slots without exposing mutable move objects."""
@@ -286,6 +289,7 @@ class _MutablePokemon:
             protect_counter=self.protect_counter,
             preparing=self.preparing,
             last_move=self.last_move,
+            commanded=self.commanded,
         )
 
 
@@ -447,7 +451,7 @@ class _StateReducer:
             elif cause is not None and cause.normalized == "shedtail":
                 if "substitute" in outgoing.effects:
                     incoming.effects["substitute"] = self.turn
-            self._clear_battle_state(outgoing)
+            self._clear_battle_state(outgoing, slot)
 
         member = self._member(member_id)
         details_species = _details_species(resolved.event.arguments[1])
@@ -530,7 +534,7 @@ class _StateReducer:
         member.hp_fraction = 0.0
         member.fainted = True
         member.status = None
-        self._clear_battle_state(member)
+        self._clear_battle_state(member, slot)
         self.active.pop(key)
         self._fainted_slots[member_id] = slot
 
@@ -1110,6 +1114,13 @@ class _StateReducer:
         if breaking:
             self._break_protect(target.member_id.side, target)
             return
+        if effect.namespace == "ability" and effect.normalized == COMMANDER_EFFECT:
+            ally = self._member_for(resolved, 2)
+            if ally is target or ally.member_id.side != target.member_id.side:
+                raise _StateTransitionError("Commander requires an ally")
+            target.effects[COMMANDER_EFFECT] = self.turn
+            ally.commanded = True
+            return
         move_data = self._moves.get(effect.normalized)
         if (
             effect.namespace == "move"
@@ -1318,7 +1329,12 @@ class _StateReducer:
         else:
             member.ability = AbilityState(member.ability.base, member.ability.forme, ability)
 
-    def _clear_battle_state(self, member: _MutablePokemon) -> None:
+    def _clear_battle_state(self, member: _MutablePokemon, slot: int) -> None:
+        if member.commanded:
+            ally = self.active.get((member.member_id.side, 1 - slot))
+            if ally is not None:
+                self._member(ally).effects.pop(COMMANDER_EFFECT, None)
+            member.commanded = False
         self._set_form(member, member.persistent_form, persistent=False)
         member.ability = AbilityState(member.ability.base, member.ability.forme)
         member.boosts = dict.fromkeys(_BOOST_NAMES, 0)
@@ -1665,6 +1681,7 @@ def reduce_replay_state(
 
 
 __all__ = [
+    "COMMANDER_EFFECT",
     "AbilityState",
     "DelayedMoveState",
     "MoveState",

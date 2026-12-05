@@ -31,6 +31,7 @@ from p0.replays.reconstruction.resolution import (
     ResolvedProtocolEvent,
 )
 from p0.replays.reconstruction.state import (
+    COMMANDER_EFFECT,
     MoveState,
     ReconstructedReplayState,
     ReplayBattleState,
@@ -77,6 +78,8 @@ def _target_codes(move_target: str, actor_slot: int) -> tuple[int, ...]:
     if move_target == "adjacentallyorself":
         # Live orders name the user by its own slot, like poke-env: ally first, then self.
         return (ally, own)
+    if move_target == "adjacentfoe":
+        return (1, 2)
     if move_target in _NORMAL_TARGETS:
         return (ally, 1, 2)
     return (0,)
@@ -614,6 +617,9 @@ def build_decision_view(
     slots: list[SlotDecision] = []
     for slot, member_id in enumerate(active):
         member = None if member_id is None else state.member(member_id)
+        if member is not None and any(effect == COMMANDER_EFFECT for effect, _ in member.effects):
+            slots.append(SlotDecision(trapped=True))
+            continue
         moves = (
             ()
             if member is None
@@ -633,6 +639,7 @@ def build_decision_view(
                 switch_slots=fainted if slot == revive_slot else switches,
                 move_targets=moves,
                 active=member is not None,
+                trapped=member is not None and member.commanded,
                 force_switch=force_switch,
                 can_mega=can_mega,
                 forced_move=slot in forced_slots,
