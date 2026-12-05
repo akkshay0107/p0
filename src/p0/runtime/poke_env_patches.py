@@ -702,14 +702,13 @@ def _parse_request(
                 if move is not None and "pp" in move_request:
                     move._current_pp = move_request["pp"]
     for pokemon in request["side"]["pokemon"]:
-        if pokemon.get("baseAbility") == _BATTLE_BOND:
-            member = self._team[pokemon["ident"]]
-            species = _species_from_details(member.species, _BATTLE_BOND)
-            if species != member.species:
-                member._update_from_pokedex(species)
+        member = self._team[pokemon["ident"]]
+        species = _species_from_details(member.species, pokemon.get("baseAbility"))
+        if species != member.species:
+            member._update_from_pokedex(species)
         # Preview marks the first two party positions active before the leads are chosen.
         if not preview and pokemon["active"]:
-            self._team[pokemon["ident"]]._revealed = True
+            member._revealed = True
 
 
 def locked_choice(battle: DoubleBattle, message: str) -> str:

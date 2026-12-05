@@ -284,7 +284,7 @@ for (const species of legalSpecies) {
   const abilityIds = species.battleOnly
     ? battleOnlyAbilityIds
     : reachableAbilityIds;
-  for (const ability of Object.values(species.abilities || {}))
+  for (const ability of Object.values(species.abilities))
     abilityIds.add(toID(ability));
 }
 const legalMoves = allowedMoves.filter((move) => reachableMoveIds.has(move.id));
