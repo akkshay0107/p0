@@ -225,20 +225,6 @@ const dummySet = {
   nature: "Serious",
 };
 const passes = (problem) => !problem;
-const legalSpecies = dex.species
-  .all()
-  .filter(
-    (species) =>
-      species.exists !== false &&
-      passes(
-        validator.checkSpecies(
-          { ...dummySet, name: species.name, species: species.name },
-          species,
-          species,
-          {},
-        ),
-      ),
-  );
 const allowedMoves = dex.moves
   .all()
   .filter(
@@ -251,13 +237,30 @@ const legalItems = dex.items
     (item) =>
       item.exists !== false && passes(validator.checkItem(dummySet, item, {})),
   );
-const allowedAbilities = dex.abilities
-  .all()
-  .filter(
-    (ability) =>
-      ability.exists !== false &&
-      passes(validator.checkAbility(dummySet, ability, {})),
-  );
+const legalItemNames = new Set(legalItems.map((item) => item.name));
+const legalSpecies = dex.species.all().filter((species) => {
+  if (species.exists === false) return false;
+  if (!species.battleOnly) {
+    const set = { ...dummySet, name: species.name, species: species.name };
+    return passes(validator.checkSpecies(set, species, species, {}));
+  }
+
+  // A battle-only forme needs a legal source and any required transformation item.
+  if (
+    species.requiredItems &&
+    !species.requiredItems.some((item) => legalItemNames.has(item))
+  )
+    return false;
+  return [species.battleOnly].flat().some((name) => {
+    const base = dex.species.get(name);
+    const set = { ...dummySet, name, species: name };
+    return (
+      base.exists !== false &&
+      passes(validator.checkSpecies(set, base, base, {})) &&
+      passes(validator.checkSpecies(set, base, species, {}))
+    );
+  });
+});
 const legalNatures = dex.natures
   .all()
   .filter(
@@ -268,6 +271,7 @@ const legalNatures = dex.natures
 const learnsets = {};
 const reachableMoveIds = new Set(["struggle", "recharge"]);
 const reachableAbilityIds = new Set();
+const battleOnlyAbilityIds = new Set();
 for (const species of legalSpecies) {
   let movePool;
   try {
@@ -277,8 +281,11 @@ for (const species of legalSpecies) {
   }
   learnsets[species.id] = [...movePool].sort();
   for (const move of movePool) reachableMoveIds.add(move);
+  const abilityIds = species.battleOnly
+    ? battleOnlyAbilityIds
+    : reachableAbilityIds;
   for (const ability of Object.values(species.abilities || {}))
-    reachableAbilityIds.add(toID(ability));
+    abilityIds.add(toID(ability));
 }
 const legalMoves = allowedMoves.filter((move) => reachableMoveIds.has(move.id));
 // A move can give its target a fixed ability that no legal species has, such as
@@ -291,9 +298,16 @@ for (const move of legalMoves) {
       reachableAbilityIds.add(toID(match[1]));
   }
 }
-const legalAbilities = allowedAbilities.filter((ability) =>
-  reachableAbilityIds.has(ability.id),
-);
+// Showdown validates starting sets. Legal battle-only formes can gain other abilities.
+const legalAbilities = dex.abilities
+  .all()
+  .filter(
+    (ability) =>
+      ability.exists !== false &&
+      (battleOnlyAbilityIds.has(ability.id) ||
+        (reachableAbilityIds.has(ability.id) &&
+          passes(validator.checkAbility(dummySet, ability, {})))),
+  );
 const legality = {
   species: legalSpecies.map((entry) => entry.id).sort(),
   moves: legalMoves.map((entry) => entry.id).sort(),
