@@ -24,3 +24,68 @@ with np.load(ROOT / "fixtures/decisions.npz") as frozen:
 PY
 rm -r -- "$ref"
 ```
+
+## Mechanics coverage
+
+[The mechanics tests](../test_mechanics.py) validate their teams with the pinned
+M-D validator. Each script checks specific consequences as well as both private
+request sequences, battle events from game start, and the action IDs, masks and
+tensors at submitted decisions. Only timestamps and the single-game open-sheet
+prompt are excluded from battle events. The two paths still share p0's parser
+and encoder. The seven frozen games above guard against changes in that shared code.
+
+| Interaction | Required observation |
+| --- | --- |
+| [Pressure](../../../pokemon-showdown/test/sim/abilities/pressure.js), Wide Guard and Leppa Berry | A blocked spread move costs three PP against two Pressure users. PP goes from 8 to 5 to 2 to 8, with one berry consumed and no damage or stat drop. |
+| [Champions Eject Button](../../../pokemon-showdown/data/mods/champions/items.ts) and Flip Turn | Both seats replace the affected slot. The pending Psychic hits the incoming Pokémon once. The departing defender never acts. |
+| [Rage Powder](../../../pokemon-showdown/test/sim/moves/ragepowder.js) | Two attacks target Milotic. Only the non-Grass attacker redirects. After the KO only the defender replaces. |
+| Psychic Terrain and Fake Out | The grounded target can act. The airborne target takes damage and flinches when targeted. |
+| [Prankster](../../../pokemon-showdown/test/sim/abilities/prankster.js) and Taunt | The Dark target is immune. Taunting its partner instead prevents Life Dew and changes the next available moves. |
+| Intimidate, Competitive and [Defiant](../../../pokemon-showdown/test/sim/abilities/defiant.js) | Both opponents lose Attack. One gains Special Attack and the other gains Attack in the correct order. |
+| Tailwind and [Trick Room](../../../pokemon-showdown/test/sim/moves/trickroom.js) | Tailwind changes the current turn's order relative to a control. Two Trick Rooms start and end the field effect within one turn. |
+
+Preview checks exhaust the 49 × 49 action pairs for a six-member roster.
+The 360 ordered selections of four distinct members must submit exactly as
+selected. All other pairs must fail without consuming the decision.
+
+The 100 complete games exercise each ordered pairing of five development teams
+five times with seeds 13000–13099. Choices depend on the available masks.
+Retain the first failing orders when investigating a divergence. These are
+development games. Blind qualification remains open.
+
+### Interaction catalog
+
+The 145 targeted cases include the original 11, 132 single-turn scenarios in
+[mechanics.json](mechanics.json) and two multi-turn cases in Python. Controls
+count as cases. The scenarios exercise overlapping mechanics.
+
+The [Champions research thread](https://www.smogon.com/forums/threads/champions-battle-mechanics-research.3780372/),
+including DaWoblefet's findings, and the
+[Showdown regression suite](../../../pokemon-showdown/test/sim/champions.js)
+supply hypotheses. Check each against the pinned M-D simulator. Historical
+reports can describe behavior from a different patch.
+
+| Family | Examples of what must match |
+| --- | --- |
+| Forced moves | After Disable and Encore, Tinkaton uses Gigaton Hammer twice, sees only Struggle, then returns from the bench with 6 of 8 PP. |
+| [Stalwart and Encore](https://www.smogon.com/forums/threads/champions-battle-mechanics-research.3780372/page-9) | Selecting Snarl and being forced into Dragon Pulse hits only Umbreon. Separate cases check Substitute, Light Screen and Follow Me. |
+| Redirection and field positions | Commander redirects Dragon Claw from Tatsugiri to Dondozo. Check Ally Switch, Storm Drain, Lightning Rod, Snipe Shot and powder immunity. |
+| Stat changes | Resolve Intimidate against Mirror Armor, Guard Dog, Contrary, Rattled, herbs and immunity abilities. Check allied versus opposing drops and multi-hit triggers. |
+| Priority and blocking | Check both sides of Armor Tail, status versus damage into Sucker Punch, Feint, Quash, After You and Mega Golurk through Protect. |
+| Contact and items | Check Rough Skin with Helmet, Pickpocket, Knock Off into a Mega Stone and Eject Button consumption on a Sheer Force hit. |
+| Immunities and form changes | Check Mold Breaker against Levitate and Disguise, Balloon versus Iron Ball, Mega activation, Stance Change and the second hit through broken Disguise. |
+| Weather and terrain | Check charge turns, Cloud Nine, competing setters, seed consumption, Ice Spinner and a Focus Sash survivor fainting to sand that turn. |
+| Status and recovery | Check Lum Berry and Synchronize, orbs against immunities, Poison Heal, Ripen, Cheek Pouch and Unnerve at the Sitrus threshold. |
+
+Each JSON key names one scenario. Resolve the four lead set keys in seat and
+slot order, append the shared reserves to each side and select 1234. The p0
+action pairs must emit the recorded orders. The seed, orders and turn drive
+[the independent replay](../showdown.cjs) with team validation enabled.
+The frozen events came from pinned Showdown's first player stream after the
+four opening switch-ins, excluding requests, timestamps, turn markers,
+upkeep markers and separators. The live comparison still checks both players'
+full battle sequences and requests. Never refresh expectations from Pikapro.
+
+Further cases to investigate include Illusion breaking during a pivot,
+Transform copying a changed moveset, Commander releasing Tatsugiri mid-turn
+and a natural simultaneous final KO.

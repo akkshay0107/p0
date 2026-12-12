@@ -1,0 +1,398 @@
+"""Differential M-D mechanics tests with independent, case-specific postconditions."""
+
+import json
+import random
+from itertools import permutations
+
+import numpy as np
+import pytest
+import torch
+
+from p0.battle.legality import action_mask, second_action_mask
+from p0.model.observation_builder import ObservationBuilder
+from p0.model.resources import default_runtime_resources
+from p0.pikapro.battle import PikaproBattle
+from p0.runtime.env import DECISION_STEP_LIMIT
+from tests.migration.conftest import PLAYERS, ROOT, Decision, _capture, replay_showdown
+
+pytestmark = pytest.mark.migration
+
+# Keep leads in roster order so an explicit p0 action pair identifies a
+# particular move and target independently of the engine's choice list.
+GOLD = "Gholdengo||LeppaBerry|GoodasGold|makeitrain,nastyplot,protect,shadowball|Modest|32,,,32,,2|N|||50|"
+CHOMP = "Garchomp|||RoughSkin|dragonclaw,earthquake,protect,rockslide|Adamant|32,32,,,,2|M|||50|"
+BIRD = "Corviknight|||Pressure|bravebird,tailwind,protect,ironhead|Bold|32,,17,,17,|M|||50|"
+KING = "Kingambit|||Pressure|kowtowcleave,ironhead,protect,suckerpunch|Bold|32,,17,,17,|M|||50|"
+AERO = "Aerodactyl|||Pressure|wideguard,tailwind,protect,rockslide|Bold|32,,17,,17,|M|||50|"
+TEA = "Sinistcha|||Hospitality|ragepowder,lifedew,protect,shadowball|Bold|32,,17,,17,|N|||50|"
+MILO = "Milotic|||Competitive|scald,lifedew,protect,icywind|Bold|32,,17,,17,|F|||50|"
+GRASS = "Rillaboom|||GrassySurge|fakeout,grassyglide,protect,woodhammer|Adamant|32,32,,,,2|M|||50|"
+WIND = "Whimsicott|||Prankster|taunt,moonblast,protect,tailwind|Timid|32,,,2,,32|M|||50|"
+
+BASE = json.loads((ROOT / "fixtures/showdown.json").read_text())["teams"]
+_, _, INCIN, INDEEDEE, _, _ = BASE[0].split("]")
+FISH, GIRAFFE, HEATRAN, DRAGO, _, _ = BASE[1].split("]")
+
+
+def team(first: str, second: str) -> str:
+    reserves = [HEATRAN, DRAGO, GRASS, WIND, BIRD, KING]
+    return "]".join([first, second] + [m for m in reserves if m not in (first, second)][:4])
+
+
+class Trace:
+    def __init__(self, teams: list[str], seed: bytes = bytes(16)):
+        self.teams = teams
+        self.seed = seed
+        self.battle = PikaproBattle(teams, seed.ljust(32, b"\0"), players=PLAYERS)
+        self.requests: list[list[dict]] = [[], []]
+        self.orders: list[str] = []
+        self.builder = ObservationBuilder(default_runtime_resources())
+        self.decisions: list[list[Decision]] = [[], []]
+
+    def step(self, actions: dict[int, tuple[int, int]]):
+        engine = self.battle.engine
+        assert not engine.over and actions
+        assert tuple(actions) == self.battle.acting_sides()
+        for side in range(2):
+            request = json.loads(engine.request_json(side))
+            assert (side in actions) == (not request.get("wait"))
+            self.requests[side].append(request)
+        for side, pair in actions.items():
+            view = self.battle.view(side)
+            observation = self.builder.build(view)
+            mask = action_mask(view.decision)
+            second = second_action_mask(view.decision, pair[0])
+            assert mask[0, pair[0]] and second[pair[1]]
+            choice = self.battle.submit(side, pair)
+            self.decisions[side].append(
+                Decision(
+                    side, self.requests[side][-1], str(choice), pair, observation, mask, second
+                )
+            )
+            self.orders.append(f"p{side + 1} {choice}")
+
+    def compare(self, turn: int, *, finished: bool = False):
+        engine = self.battle.engine
+        assert engine.turn == turn and engine.over == finished
+        record = dict(
+            seed="sodium," + self.seed.hex(),
+            orders=self.orders,
+            turns=turn,
+            partial=not finished,
+            validateTeams=True,
+        )
+        (streams,) = replay_showdown(dict(teams=self.teams, games=[record]))
+        for side, lines in enumerate(streams):
+            expected = [json.loads(line[9:]) for line in lines if line.startswith("|request|")]
+            actual = self.requests[side].copy()
+            if not finished:
+                actual.append(json.loads(engine.request_json(side)))
+            for i, (received, reference) in enumerate(zip(actual, expected, strict=True)):
+                assert received == reference, (side, i, self.seed.hex())
+            # Independently decode each accepted order from Showdown party/move
+            # positions. A wrong but legal target can otherwise replay perfectly.
+            orders = [d.order for d in self.decisions[side]]
+            submitted = (
+                lines
+                if finished
+                else lines[: max(j for j, line in enumerate(lines) if line.startswith("|request|"))]
+            )
+            reference_rows = _capture(side, self.teams[side], submitted, orders)
+            for i, (row, ref) in enumerate(zip(self.decisions[side], reference_rows, strict=True)):
+                context = f"seed {self.seed.hex()} seat {side} decision {i}"
+                assert row.actions == ref.actions, context
+                np.testing.assert_array_equal(row.mask, ref.mask, strict=True, err_msg=context)
+                np.testing.assert_array_equal(
+                    row.second_mask, ref.second_mask, strict=True, err_msg=context
+                )
+                for value, target in zip(
+                    row.observation.tensors(), ref.observation.tensors(), strict=True
+                ):
+                    torch.testing.assert_close(
+                        value, target, rtol=0, atol=0, msg=lambda detail: f"{context} {detail}"
+                    )
+            # Compare every battle line, preserving per-seat HP and event order.
+            # Only timestamps and the single-game open-sheet prompt are transport.
+            logs = engine.log(side)
+            observed = [
+                line
+                for line in logs[logs.index("|start") :]
+                if not line.startswith(("|t:|", "|uhtmlchange|otsrequest|"))
+            ]
+            events = [
+                line for line in lines[lines.index("|start") :] if not line.startswith("|request|")
+            ]
+            assert observed == events, (side, self.seed.hex())
+            if finished:
+                outcome = "|tie" if engine.winner is None else f"|win|{PLAYERS[engine.winner]}"
+                assert events[-1] == outcome
+        return engine.log(0)
+
+
+def opening(first: str, second: str):
+    trace = Trace([first, second])
+    trace.step({0: (1, 15), 1: (1, 15)})
+    assert trace.orders == ["p1 team 1234", "p2 team 1234"]
+    return trace
+
+
+def test_two_pressure_users_cost_three_pp_even_behind_wide_guard():
+    trace = opening(team(GOLD, CHOMP), team(AERO, KING))
+    for _ in range(3):
+        trace.step({0: (9, 19), 1: (9, 19)})
+    events = trace.compare(4)
+    requests = trace.requests[0][1:] + [json.loads(trace.battle.engine.request_json(0))]
+    moves = [r["active"][0]["moves"][0] for r in requests]
+    assert [(m["id"], m["pp"], m["maxpp"]) for m in moves] == [
+        ("makeitrain", n, 8) for n in (8, 5, 2, 8)
+    ]
+    assert events.count("|-enditem|p1a: Gholdengo|Leppa Berry|[eat]") == 1
+    for target in ("p2a: Aerodactyl", "p2b: Kingambit"):
+        assert events.count(f"|-activate|{target}|move: Wide Guard") == 3
+    assert not any(line.startswith(("|-damage|", "|-unboost|")) for line in events)
+
+
+def test_champions_flip_turn_and_eject_button_interrupt_the_same_move():
+    trace = opening(team(FISH, GIRAFFE), team(INCIN, CHOMP))
+    trace.step({0: (15, 20), 1: (11, 19)})
+    pending = trace.compare(1)
+    assert pending[-1] == "|-enditem|p2a: Incineroar|Eject Button"
+    for side in (0, 1):
+        mask = action_mask(trace.battle.view(side).decision)
+        assert [np.flatnonzero(row).tolist() for row in mask] == [[3, 4], [0]]
+    trace.step({0: (3, 0), 1: (3, 0)})
+    events = trace.compare(2)
+    assert [e for e in events if e.startswith("|move|p1b:")] == [
+        "|move|p1b: Farigiraf|Psychic|p2a: Heatran"
+    ]
+    assert not any(e.startswith("|move|p2a: Incineroar") for e in events)
+
+
+def test_only_the_non_grass_attacker_is_redirected_by_rage_powder():
+    trace = opening(team(CHOMP, GRASS), team(TEA, MILO))
+    trace.step({0: (11, 26), 1: (9, 14)})
+    assert trace.orders[2] == "p1 move 1 2, move 4 2"
+    events = trace.compare(1)
+    assert [e for e in events if e.startswith("|move|p1")] == [
+        "|move|p1a: Garchomp|Dragon Claw|p2a: Sinistcha",
+        "|move|p1b: Rillaboom|Wood Hammer|p2b: Milotic",
+    ]
+    assert trace.battle.acting_sides() == (1,)
+    assert trace.battle.view(1).decision.slots[1].force_switch
+
+
+@pytest.mark.parametrize("target", [1, 2])
+def test_psychic_terrain_protects_only_the_grounded_target(target):
+    trace = opening(team(INCIN, CHOMP), team(INDEEDEE, BIRD))
+    trace.step({0: (14 + target, 19), 1: (25, 14)})
+    events = trace.compare(2)
+    assert ("|-activate|p2a: Indeedee|move: Psychic Terrain" in events) == (target == 1)
+    assert ("|cant|p2b: Corviknight|flinch" in events) == (target == 2)
+    assert ("|-sidestart|p2: Bob|move: Tailwind" in events) == (target == 1)
+    assert any(e.startswith("|-damage|p2b:") for e in events) == (target == 2)
+
+
+@pytest.mark.parametrize("target", [1, 2])
+def test_prankster_taunt_cannot_disable_a_dark_target(target):
+    trace = opening(team(WIND, GIRAFFE), team(KING, MILO))
+    trace.step({0: (9 + target, 14), 1: (16, 14)})
+    events = trace.compare(2)
+    assert ("|-immune|p2a: Kingambit" in events) == (target == 1)
+    assert ("|cant|p2b: Milotic|move: Taunt|Life Dew" in events) == (target == 2)
+    assert any(e.startswith("|move|p2b: Milotic|Life Dew|") for e in events) == (target == 1)
+    assert trace.battle.view(1).decision.slots[1].move_targets[1] == (() if target == 2 else (0,))
+
+
+def test_intimidate_triggers_distinct_counterboosts():
+    trace = opening(team(INCIN, CHOMP), team(MILO, KING.replace("Pressure", "Defiant")))
+    events = trace.compare(1)
+    assert [e for e in events if e.startswith(("|-boost|", "|-unboost|"))] == [
+        "|-unboost|p2a: Milotic|atk|1",
+        "|-boost|p2a: Milotic|spa|2",
+        "|-unboost|p2b: Kingambit|atk|1",
+        "|-boost|p2b: Kingambit|atk|2",
+    ]
+
+
+@pytest.mark.parametrize("tailwind", [False, True])
+def test_tailwind_reorders_moves_already_queued(tailwind):
+    trace = opening(team(WIND, GIRAFFE), team(CHOMP, MILO))
+    trace.step({0: (24 if tailwind else 19, 20), 1: (11, 14)})
+    events = trace.compare(2)
+    moves = [e.split("|")[3] for e in events if e.startswith("|move|")]
+    assert moves == (
+        ["Tailwind", "Psychic", "Dragon Claw", "Life Dew"]
+        if tailwind
+        else ["Protect", "Dragon Claw", "Life Dew", "Psychic"]
+    )
+
+
+def test_second_trick_room_cancels_the_first_in_the_same_turn():
+    trace = opening(team(INDEEDEE.replace("Protect", "TrickRoom"), GIRAFFE), team(CHOMP, MILO))
+    trace.step({0: (19, 24), 1: (19, 14)})
+    events = trace.compare(2)
+    assert [e for e in events if e.startswith("|-field") and "Trick Room" in e] == [
+        "|-fieldstart|move: Trick Room|[of] p1a: Indeedee",
+        "|-fieldend|move: Trick Room",
+    ]
+    for side in (0, 1):
+        assert all(field.name != "TRICK_ROOM" for field in trace.battle.view(side).fields)
+
+
+# All ordered matchups, including the reverse seat assignment. These are
+# development cases. They must not become part of a future blind evaluation.
+TEAMS = [
+    team(GOLD, CHOMP),
+    team(AERO, KING),
+    team(INCIN, GIRAFFE),
+    team(INDEEDEE, BIRD),
+    team(WIND, MILO),
+]
+
+
+@pytest.mark.parametrize(
+    "seed,matchup", enumerate(list(permutations(range(len(TEAMS)), 2)) * 5, start=13000)
+)
+def test_seeded_games_match_every_request_and_battle_event(seed, matchup):
+    rng = random.Random(seed)
+    trace = Trace([TEAMS[i] for i in matchup], rng.randbytes(16))
+    for _ in range(DECISION_STEP_LIMIT):
+        actions = {}
+        for side in trace.battle.acting_sides():
+            decision = trace.battle.view(side).decision
+            first = int(rng.choice(np.flatnonzero(action_mask(decision)[0])))
+            second = int(rng.choice(np.flatnonzero(second_action_mask(decision, first))))
+            actions[side] = (first, second)
+        trace.step(actions)
+        if trace.battle.engine.over:
+            break
+    assert trace.battle.engine.over
+    trace.compare(trace.battle.engine.turn, finished=True)
+
+
+def test_every_preview_pair_selects_exactly_four_distinct_roster_slots_or_is_rejected():
+    # Enumerate from the rules and checkpoint layout, independent of both
+    # engines' legal-choice generators and the production action codec.
+    expected = {
+        (6 * a + b, 6 * c + d): f"team {a + 1}{b + 1}{c + 1}{d + 1}"
+        for a, b, c, d in permutations(range(6), 4)
+    }
+    assert len(expected) == 360
+    battle = PikaproBattle(BASE, bytes(32))
+    decision = battle.view(0).decision
+    mask = action_mask(decision)
+    assert mask.shape == (2, 49)
+    for first in range(49):
+        allowed = (
+            second_action_mask(decision, first) if mask[0, first] else np.zeros(49, dtype=bool)
+        )
+        for second in range(49):
+            pair = (first, second)
+            assert bool(allowed[second]) == (pair in expected), pair
+            if pair in expected:
+                current = PikaproBattle(BASE, bytes(32))
+                assert str(current.submit(0, pair)) == expected[pair]
+                assert current.acting_sides() == (1,)
+            else:
+                with pytest.raises(ValueError, match="Illegal p0 action pair"):
+                    battle.submit(0, pair)
+                assert battle.acting_sides() == (0, 1)
+
+
+MECHANICS = json.loads((ROOT / "fixtures/mechanics.json").read_text())
+
+
+def interaction_team(first: str, second: str) -> str:
+    return "]".join([first, second, *MECHANICS["reserves"]])
+
+
+@pytest.mark.parametrize("name", MECHANICS["cases"])
+def test_champions_interaction(name):
+    """Check a forced interaction against frozen and live pinned Showdown."""
+    case = MECHANICS["cases"][name]
+    leads = [MECHANICS["sets"][key] for key in case["leads"]]
+    teams = [interaction_team(leads[i], leads[i + 1]) for i in (0, 2)]
+    trace = Trace(teams, bytes.fromhex(case["seed"]))
+    trace.step({0: (1, 15), 1: (1, 15)})
+    trace.step({i: (a, b) for i, (a, b) in enumerate(case["actions"])})
+    assert trace.orders == [
+        "p1 team 1234",
+        "p2 team 1234",
+        "p1 " + case["orders"][0],
+        "p2 " + case["orders"][1],
+    ]
+    events = trace.compare(case["turn"])
+    # Hold the initial switch-ins fixed and check every subsequent effect,
+    # including activations on entry, from the first player's perspective.
+    start = events.index("|start")
+    lines = [
+        line
+        for line in events[start + 1 :]
+        if not line.startswith(("|t:|", "|uhtmlchange|otsrequest|", "|turn|", "|upkeep"))
+        and line != "|"
+    ]
+    assert [line.split("|")[2][:3] for line in lines[:4]] == ["p1a", "p1b", "p2a", "p2b"]
+    assert lines[4:] == case["events"]
+
+
+def test_encore_forces_consecutive_gigaton_hammers_through_disable():
+    tinkaton = (
+        "Tinkaton|||owntempo|gigatonhammer,swordsdance,protect,substitute|Hardy|32,,17,,17,||||50|"
+    )
+    dragapult = (
+        "Dragapult|||clearbody|protect,disable,substitute,dragonclaw|Hardy|32,,17,,17,||||50|"
+    )
+    alakazam = "Alakazam|||magicguard|protect,encore,substitute,psychic|Hardy|32,,17,,17,||||50|"
+    trace = opening(
+        interaction_team(tinkaton, MECHANICS["sets"]["Lucario-protect"]),
+        interaction_team(dragapult, alakazam),
+    )
+    trace.step({0: (10, 9), 1: (9, 9)})
+    trace.step({0: (14, 9), 1: (15, 15)})
+    assert trace.orders[2:] == [
+        "p1 move 1 1, move 1",
+        "p2 move 1, move 1",
+        "p1 move 2, move 1",
+        "p2 move 2 1, move 2 1",
+    ]
+    # Only Struggle is offered. Switch out and back to expose Hammer PP.
+    trace.step({0: (3, 9), 1: (9, 9)})
+    trace.step({0: (1, 9), 1: (9, 9)})
+    assert trace.orders[-4:] == ["p1 switch 3, move 1", "p2 move 1, move 1"] * 2
+    events = trace.compare(5)
+    hammer = "|move|p1a: Tinkaton|Gigaton Hammer|p2a: Dragapult"
+    assert events.count(hammer) == 2
+    i = events.index("|-start|p1a: Tinkaton|Disable|Gigaton Hammer")
+    assert events[i + 1 : i + 4] == [
+        "|move|p2b: Alakazam|Encore|p1a: Tinkaton",
+        "|-start|p1a: Tinkaton|Encore",
+        hammer,
+    ]
+    assert [m["id"] for m in trace.requests[0][3]["active"][0]["moves"]] == ["struggle"]
+    requests = [*trace.requests[0][1:3], json.loads(trace.battle.engine.request_json(0))]
+    moves = [r["active"][0]["moves"][0] for r in requests]
+    assert [(m["id"], m["pp"], m["maxpp"], m["disabled"]) for m in moves] == [
+        ("gigatonhammer", 8, 8, False),
+        ("gigatonhammer", 7, 8, True),
+        ("gigatonhammer", 6, 8, False),
+    ]
+
+
+def test_encore_replaces_stalwart_spread_move_with_single_target_dragon_pulse():
+    arch = "Archaludon|||stalwart|dragonpulse,snarl,protect,substitute|Hardy|32,,17,,17,||||50|"
+    wind = "Whimsicott|||prankster|protect,encore,substitute,moonblast|Hardy|32,,17,,17,||||50|"
+    trace = opening(
+        interaction_team(arch, MECHANICS["sets"]["Lucario-protect"]),
+        interaction_team(MECHANICS["sets"]["Umbreon-protect"], wind),
+    )
+    trace.step({0: (10, 9), 1: (9, 9)})
+    trace.step({0: (14, 9), 1: (14, 15)})
+    assert trace.orders[-2:] == ["p1 move 2, move 1", "p2 move 2, move 2 1"]
+    events = trace.compare(3)
+    turn = events[events.index("|turn|2") :]
+    i = turn.index("|-start|p1a: Archaludon|Encore")
+    assert turn[i + 1] == "|move|p1a: Archaludon|Dragon Pulse|p2a: Umbreon"
+    assert [line for line in turn if line.startswith("|-damage|")] == [
+        "|-damage|p2a: Umbreon|76/100",
+        "|-damage|p2a: Umbreon|51/100",
+    ]

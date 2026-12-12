@@ -1,5 +1,5 @@
 // Reproduce both private streams from accepted orders, without a server.
-const {BattleStream, getPlayerStreams} = require("../../pokemon-showdown/dist/sim");
+const {BattleStream, getPlayerStreams, Teams, TeamValidator} = require("../../pokemon-showdown/dist/sim");
 const {teams, games} = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
 
 async function collect(stream, allowErrors) {
@@ -20,6 +20,10 @@ async function replay(game) {
     const start = {formatid: process.argv[2], seed: game.seed};
     await stream.write(">start " + JSON.stringify(start));
     for (const [i, team] of (game.teams ?? teams).entries()) {
+        if (game.validateTeams) {
+            const problems = new TeamValidator(process.argv[2]).validateTeam(Teams.unpack(team));
+            if (problems) throw new Error(problems.join("\n"));
+        }
         const name = i === 0 ? "Alice" : "Bob";
         await stream.write(`>player p${i + 1} ` + JSON.stringify({name, team}));
     }
