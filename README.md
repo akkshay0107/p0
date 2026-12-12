@@ -51,8 +51,8 @@ uv run p0-corpus build --input teams/all
 uv run p0-train
 ```
 
-Training starts from random weights and manages its own Showdown servers. By default,
-it writes everything to `artifacts/runs/ppo/`: the checkpoint `ppo_checkpoint.pt`,
+By default, training starts from random weights and manages its own Showdown servers.
+It writes everything to `artifacts/runs/ppo/`: the checkpoint `ppo_checkpoint.pt`,
 metrics, and TensorBoard logs. Set `ppo.output_dir` to an empty folder for a new run.
 
 Both self-play seats sample teams from the built corpus in `teams/all/`. Training,
@@ -129,21 +129,23 @@ corpora with `p0-corpus build`, rebuild shards from cached replay bodies, and st
 new checkpoints. The raw replay bodies can be kept; rebuild the JSONL catalog from
 those bodies by removing the old index and running `p0-replays scrape`.
 
-### Try one game on Pikapro
+### Train with Pikapro (experimental)
 
-With a compatible checkpoint and the built all-team corpus, run both seats locally
-without starting a Showdown server.
+Use a separate `ppo.output_dir` for the native run. To start with existing weights,
+set `ppo.initial_policy_checkpoint`. For a short CPU check, start with
+`ppo.n_envs: 1` and `ppo.rollout_steps: 24`. Use Ctrl-C after the first metrics
+entry to save, then switch to `ppo.resume_checkpoint` to continue.
 
 ```bash
-OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 uv run python -m p0.pikapro.self_play \
-  --checkpoint artifacts/runs/ppo/ppo_checkpoint.pt --seed 0
+uv run p0-train --pikapro
 ```
 
-Pikapro resolves the game. The adapter still uses poke-env to track each player's
-visible events and private requests for the existing encoder. Timing covers game
-setup and play after checkpoint and corpus loading. It counts one decision per
-acting seat, including preview and forced replacements. This experiment runs a
-single game with open sheets. Training and evaluation still use Showdown.
+Pass `--pikapro` on each invocation, including resume. It works with `--reduced`.
+Pikapro resolves games in process without starting Showdown servers. Each seat's
+visible events and private requests still go through patched poke-env. Both
+backends use the same collector and PPO update. Evaluation and live play still
+use Showdown. The [migration tests](tests/migration/) exercise a limited set of
+teams and mechanics. Broader parity remains under review.
 
 ### Evaluate or play a checkpoint
 
@@ -213,10 +215,12 @@ uv build
 
 The temporary `migration` suite replays seven recorded M-D games with pinned Showdown.
 It rebuilds each seat’s requests, observations and legal masks from the accepted orders
-in `tests/migration/fixtures/showdown.json` and compares them with Pikapro. Frozen p0 (`5166934`) tensors, masks, action IDs
-and requests in `decisions.npz` guard against shared parser changes. It also
-checks new checkpoint-driven orders against Showdown. It needs the built simulator
-but no server.
+in `tests/migration/fixtures/showdown.json` and compares them with Pikapro.
+Frozen p0 (`5166934`) tensors, masks, action IDs
+and requests in [the reference fixtures](tests/migration/fixtures/) guard against
+shared parser changes. The suite also checks new collector orders against Showdown,
+retries, series history and native PPO updates and resume. It needs the built
+simulator but no server.
 
 The default and heavy suites must pass before a commit. Integration tests need Node.js,
 the Showdown submodule and dependencies, and loopback sockets. The default run excludes
