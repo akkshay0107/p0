@@ -129,6 +129,22 @@ corpora with `p0-corpus build`, rebuild shards from cached replay bodies, and st
 new checkpoints. The raw replay bodies can be kept; rebuild the JSONL catalog from
 those bodies by removing the old index and running `p0-replays scrape`.
 
+### Try one game on Pikapro
+
+With a compatible checkpoint and the built all-team corpus, run both seats locally
+without starting a Showdown server.
+
+```bash
+OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 uv run python -m p0.pikapro.self_play \
+  --checkpoint artifacts/runs/ppo/ppo_checkpoint.pt --seed 0
+```
+
+Pikapro resolves the game. The adapter still uses poke-env to track each player's
+visible events and private requests for the existing encoder. Timing covers game
+setup and play after checkpoint and corpus loading. It counts one decision per
+acting seat, including preview and forced replacements. This experiment runs a
+single game with open sheets. Training and evaluation still use Showdown.
+
 ### Evaluate or play a checkpoint
 
 Evaluate against a baseline on a server managed by p0:
@@ -197,7 +213,9 @@ uv build
 
 The temporary `migration` suite replays three recorded M-D games with pinned Showdown.
 It rebuilds each seat’s requests, observations and legal masks from the accepted orders
-in `tests/migration/fixtures/showdown.json`. It requires the built simulator but no server.
+in `tests/migration/fixtures/showdown.json` and compares them with Pikapro. It also
+checks new checkpoint-driven orders against Showdown. It needs the built simulator
+but no server.
 
 The default and heavy suites must pass before a commit. Integration tests need Node.js,
 the Showdown submodule and dependencies, and loopback sockets. The default run excludes

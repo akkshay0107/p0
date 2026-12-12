@@ -1,6 +1,6 @@
 // Reproduce both private streams from accepted orders, without a server.
 const {BattleStream, getPlayerStreams} = require("../../pokemon-showdown/dist/sim");
-const {teams, games} = require("./fixtures/showdown.json");
+const {teams, games} = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
 
 async function collect(stream) {
     const lines = [];

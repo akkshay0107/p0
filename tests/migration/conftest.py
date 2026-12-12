@@ -119,15 +119,20 @@ def _capture(side: int, team: str, lines: list[str], orders: list[str]) -> list[
     return decisions
 
 
-@pytest.fixture(scope="session")
-def showdown_streams(showdown_assets):
+def replay_showdown(fixture: dict[str, Any]) -> list[list[list[str]]]:
     result = subprocess.run(
         ["node", str(ROOT / "showdown.cjs"), FORMAT.bo3_format],
+        input=json.dumps(fixture).encode(),
         check=True,
         stdout=subprocess.PIPE,
         timeout=15,
     )
     return json.loads(result.stdout)
+
+
+@pytest.fixture(scope="session")
+def showdown_streams(showdown_assets):
+    return replay_showdown(json.loads((ROOT / "fixtures/showdown.json").read_text()))
 
 
 @pytest.fixture(params=range(3), ids=["flip-turn", "double-switch", "encore"])
