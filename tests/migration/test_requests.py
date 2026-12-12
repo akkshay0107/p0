@@ -8,12 +8,10 @@ import pytest
 from p0.battle.legality import action_mask
 from p0.pikapro.battle import PikaproBattle, RetryChoice
 from tests.migration.conftest import PLAYERS, ROOT, replay_showdown
+from tests.migration.helpers import GOTHITELLE
 
 pytestmark = pytest.mark.migration
 
-GOTHITELLE = (
-    "Gothitelle||Leftovers|ShadowTag|protect,psychic,helpinghand,trickroom|Bold|32,,17,,17,|F|||50|"
-)
 ZOROARK = (
     "Zoroark||Leftovers|Illusion|protect,darkpulse,taunt,flamethrower|Bold|32,,17,,17,|F|||50|"
 )

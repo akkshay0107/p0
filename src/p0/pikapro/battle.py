@@ -74,6 +74,10 @@ class PikaproBattle:
     def view(self, side: int) -> PokeEnvBattleView:
         if side not in (0, 1) or (not self.engine.over and side not in self.acting_sides()):
             raise ValueError(f"Seat {side} has no current decision")
+        return self.observation_view(side)
+
+    def observation_view(self, side: int) -> PokeEnvBattleView:
+        """The fixed-width collector also encodes waiting seats and terminal views."""
         return current_battle_view(self._seats[side])
 
     def submit(self, side: int, actions: tuple[int, int]) -> pikapro.Choice:
