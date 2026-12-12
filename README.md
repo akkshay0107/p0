@@ -187,6 +187,7 @@ From the repository root:
 uv run ruff check src scripts tests
 uv run ruff format --check src scripts tests
 uv run pyright
+OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 uv run pytest -q -m migration
 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 uv run pytest -q --basetemp .agents/scratch/pytest
 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 P0_STRESS_GAME_COUNT=50 P0_STRESS_CONCURRENCY=1 uv run pytest -q -m heavy --basetemp .agents/scratch/pytest
 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 uv run pytest -q -m stress
@@ -194,9 +195,13 @@ git diff --check
 uv build
 ```
 
+The temporary `migration` suite replays three recorded M-D games with pinned Showdown.
+It rebuilds each seat’s requests, observations and legal masks from the accepted orders
+in `tests/migration/fixtures/showdown.json`. It requires the built simulator but no server.
+
 The default and heavy suites must pass before a commit. Integration tests need Node.js,
 the Showdown submodule and dependencies, and loopback sockets. The default run excludes
-heavy, stress, network, and GPU tests. Keep the heavy replay workload at 50 games or
+heavy, stress, migration, network, and GPU tests. Keep the heavy replay workload at 50 games or
 fewer per run. GPU checks are deferred; CPU passes do not validate CUDA execution.
 On a memory-limited machine, run heavy files separately and reduce the
 `P0_STRESS_*` workload settings.

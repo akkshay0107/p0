@@ -1,0 +1,37 @@
+// Reproduce both private streams from accepted orders, without a server.
+const {BattleStream, getPlayerStreams} = require("../../pokemon-showdown/dist/sim");
+const {teams, games} = require("./fixtures/showdown.json");
+
+async function collect(stream) {
+    const lines = [];
+    for await (const chunk of stream) {
+        for (const line of chunk.split("\n")) {
+            if (line.startsWith("|error|")) throw new Error(line);
+            if (!line.startsWith("|t:|")) lines.push(line);
+        }
+    }
+    return lines;
+}
+
+async function replay(game) {
+    const stream = new BattleStream({noCatch: true, keepAlive: true});
+    const {p1, p2} = getPlayerStreams(stream);
+    const views = Promise.all([collect(p1), collect(p2)]);
+    const start = {formatid: process.argv[2], seed: game.seed};
+    await stream.write(">start " + JSON.stringify(start));
+    for (const [i, team] of teams.entries()) {
+        const name = i === 0 ? "Alice" : "Bob";
+        await stream.write(`>player p${i + 1} ` + JSON.stringify({name, team}));
+    }
+    for (const order of game.orders) {
+        if (!/^p[12] [^\r\n]+$/.test(order)) throw new Error(order);
+        await stream.write(">" + order);
+    }
+    if (!stream.battle.ended || stream.battle.turn !== game.turns) {
+        throw new Error("Unexpected end of game for " + game.seed);
+    }
+    await stream.writeEnd();
+    return views;
+}
+
+Promise.all(games.map(replay)).then(result => process.stdout.write(JSON.stringify(result)));

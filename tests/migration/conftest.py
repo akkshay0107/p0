@@ -1,0 +1,147 @@
+"""Rebuild checkpoint inputs from each player's Showdown stream."""
+
+import json
+import logging
+import subprocess
+from pathlib import Path
+from typing import Any, NamedTuple
+
+import numpy as np
+import numpy.typing as npt
+import pytest
+from poke_env.battle import DoubleBattle
+from poke_env.teambuilder import Teambuilder
+
+from p0.battle.actions import PASS_ACTION, SWITCH_START, ActionKind, SlotAction, encode_action
+from p0.battle.legality import action_mask, second_action_mask
+from p0.format_config import FORMAT
+from p0.model.observation_builder import ObservationBuilder
+from p0.model.resources import default_runtime_resources
+from p0.model.structured_observation import StructuredObservation
+from p0.runtime import poke_env_patches
+from p0.runtime.live_event_capture import consume_events
+from p0.runtime.poke_env_battle_adapter import battle_view
+from tests.integration.helpers import canonical_team_actions
+
+ROOT = Path(__file__).parent
+PLAYERS = ("Alice", "Bob")
+
+
+class Decision(NamedTuple):
+    side: int
+    request: dict[str, Any]
+    order: str
+    actions: tuple[int, int]
+    observation: StructuredObservation
+    mask: npt.NDArray[np.bool_]
+    second_mask: npt.NDArray[np.bool_]
+
+
+class Game(NamedTuple):
+    teams: list[str]
+    seed: bytes
+    decisions: list[Decision]
+    winner: int
+    turns: int
+
+
+def _slot_action(battle: DoubleBattle, position: int, choice: str) -> int:
+    # Showdown logs switches by current party position. p0 uses original roster order.
+    match choice.split():
+        case ["pass"]:
+            return PASS_ACTION
+        case ["switch", slot]:
+            member = battle.last_request["side"]["pokemon"][int(slot) - 1]
+            return SWITCH_START + tuple(battle.team).index(member["ident"])
+        case ["move", move, *options]:
+            active = battle.active_pokemon[position]
+            assert active is not None
+            target = next((int(value) for value in options if value != "mega"), 0)
+            return encode_action(
+                SlotAction(
+                    ActionKind.MOVE,
+                    move_slot=tuple(active.moves).index(move),
+                    target=target,
+                    mega="mega" in options,
+                )
+            )
+        case _:
+            raise ValueError(choice)
+
+
+def _capture(side: int, team: str, lines: list[str], orders: list[str]) -> list[Decision]:
+    battle = DoubleBattle("reference", PLAYERS[side], logging.getLogger("reference"), gen=9)
+    builder = ObservationBuilder(default_runtime_resources())
+    decisions = []
+    for line in lines:
+        parts = line.split("|")
+        tag = parts[1]
+        if tag == "showteam":
+            if parts[2] != battle.player_role:
+                sheet = Teambuilder.parse_packed_team("|".join(parts[3:]))
+                battle.apply_teambuilder_team(parts[2], sheet, battle.teampreview_opponent_team)
+        elif tag == "request":
+            request = json.loads(parts[2])
+            assert request["side"]["id"] == f"p{side + 1}"
+            if request.get("teamPreview"):
+                battle.apply_teambuilder_team(
+                    request["side"]["id"],
+                    Teambuilder.parse_packed_team(team),
+                    battle.teampreview_team,
+                )
+            battle.parse_request(request)
+            if request.get("wait"):
+                continue
+            order = orders[len(decisions)]
+            if battle.teampreview:
+                actions = canonical_team_actions(
+                    tuple(int(i) - 1 for i in order.removeprefix("team ").split(","))
+                )
+            else:
+                first, second = order.split(", ")
+                actions = _slot_action(battle, 0, first), _slot_action(battle, 1, second)
+            view = battle_view(battle)
+            decisions.append(
+                Decision(
+                    side,
+                    request,
+                    order,
+                    actions,
+                    builder.build(view),
+                    action_mask(view.decision),
+                    second_action_mask(view.decision, actions[0]),
+                )
+            )
+            consume_events(battle)
+        elif tag != "win":
+            battle.parse_message(parts)
+    assert len(decisions) == len(orders)
+    return decisions
+
+
+@pytest.fixture(scope="session")
+def showdown_streams(showdown_assets):
+    result = subprocess.run(
+        ["node", str(ROOT / "showdown.cjs"), FORMAT.bo3_format],
+        check=True,
+        stdout=subprocess.PIPE,
+        timeout=15,
+    )
+    return json.loads(result.stdout)
+
+
+@pytest.fixture(params=range(3), ids=["flip-turn", "double-switch", "encore"])
+def game(request, showdown_streams) -> Game:
+    poke_env_patches.install()
+    fixture = json.loads((ROOT / "fixtures/showdown.json").read_text())
+    record = fixture["games"][request.param]
+    streams = showdown_streams[request.param]
+    winner = int(record["winner"][1]) - 1
+    seats = []
+    for side, lines in enumerate(streams):
+        assert f"|win|{PLAYERS[winner]}" in lines
+        orders = [line[3:] for line in record["orders"] if line.startswith(f"p{side + 1} ")]
+        seats.append(iter(_capture(side, fixture["teams"][side], lines, orders)))
+    decisions = [next(seats[int(line[1]) - 1]) for line in record["orders"]]
+    seed = bytes.fromhex(record["seed"].removeprefix("sodium,").ljust(64, "0"))
+    return Game(fixture["teams"], seed, decisions, winner, record["turns"])
