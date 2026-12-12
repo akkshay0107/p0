@@ -11,10 +11,13 @@ import torch
 from p0.model.config import ModelConfig
 from p0.model.factory import build_policy
 from p0.model.resources import default_runtime_resources
+from p0.pikapro.battle import PikaproBattle
+from p0.teams.corpus import TeamCorpus
 from p0.teams.corpus_build import write_corpus_manifest
 from p0.training.checkpoint import CheckpointStore
 from p0.training.config import PPOConfig
 from p0.training.ppo_runner import run_training
+from tests.migration.conftest import ROOT
 from tests.team_fixtures import default_test_corpus
 
 pytestmark = pytest.mark.migration
@@ -25,8 +28,20 @@ def test_native_training_resumes_without_showdown(tmp_path: Path, monkeypatch):
         pytest.fail("native training tried to start Showdown")
 
     monkeypatch.setattr("p0.training.ppo_runner.start_showdown_servers", unexpected_server)
-    for pool in ("all", "reduced"):
-        write_corpus_manifest(default_test_corpus(), tmp_path / pool)
+    all_pool = default_test_corpus()
+    opponent = all_pool.teams[0][0]
+    reduced = json.loads((ROOT / "fixtures/showdown.json").read_text())["teams"][0]
+    assert reduced != opponent
+    write_corpus_manifest(all_pool, tmp_path / "all")
+    write_corpus_manifest(TeamCorpus(all_pool.format_id, ((reduced,),)), tmp_path / "reduced")
+
+    sampled = []
+
+    def record_teams(teams, seed):
+        sampled.append(tuple(teams))
+        return PikaproBattle(teams, seed)
+
+    monkeypatch.setattr("p0.pikapro.env.PikaproBattle", record_teams)
     store = CheckpointStore()
     initial = tmp_path / "initial.pt"
     torch.manual_seed(0)
@@ -44,12 +59,15 @@ def test_native_training_resumes_without_showdown(tmp_path: Path, monkeypatch):
     )
     metrics = config.output_dir / "metrics.jsonl"
     run_training(config, pikapro=True, teams_root=tmp_path, cancel_requested=metrics.exists)
+    assert set(sampled) == {(opponent, opponent)}
+    sampled.clear()
     first = store.read(config.checkpoint_path)
     assert store.load_episode(first) == 1
     resumed = replace(
         config, initial_policy_checkpoint=None, resume_checkpoint=config.checkpoint_path
     )
     run_training(resumed, pikapro=True, reduced=True, teams_root=tmp_path)
+    assert set(sampled) == {(reduced, opponent)}
     final = store.read(config.checkpoint_path)
     assert store.load_episode(final) == 3
     rows = [json.loads(line) for line in metrics.read_text().splitlines()]
