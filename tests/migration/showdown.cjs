@@ -2,11 +2,11 @@
 const {BattleStream, getPlayerStreams} = require("../../pokemon-showdown/dist/sim");
 const {teams, games} = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
 
-async function collect(stream) {
+async function collect(stream, allowErrors) {
     const lines = [];
     for await (const chunk of stream) {
         for (const line of chunk.split("\n")) {
-            if (line.startsWith("|error|")) throw new Error(line);
+            if (!allowErrors && line.startsWith("|error|")) throw new Error(line);
             if (!line.startsWith("|t:|")) lines.push(line);
         }
     }
@@ -16,7 +16,7 @@ async function collect(stream) {
 async function replay(game) {
     const stream = new BattleStream({noCatch: true, keepAlive: true});
     const {p1, p2} = getPlayerStreams(stream);
-    const views = Promise.all([collect(p1), collect(p2)]);
+    const views = Promise.all([collect(p1, game.retry), collect(p2, game.retry)]);
     const start = {formatid: process.argv[2], seed: game.seed};
     await stream.write(">start " + JSON.stringify(start));
     for (const [i, team] of (game.teams ?? teams).entries()) {
@@ -27,7 +27,7 @@ async function replay(game) {
         if (!/^p[12] [^\r\n]+$/.test(order)) throw new Error(order);
         await stream.write(">" + order);
     }
-    if (!stream.battle.ended || stream.battle.turn !== game.turns) {
+    if (Boolean(stream.battle.ended) === Boolean(game.partial) || stream.battle.turn !== game.turns) {
         throw new Error("Unexpected end of game for " + game.seed);
     }
     await stream.writeEnd();

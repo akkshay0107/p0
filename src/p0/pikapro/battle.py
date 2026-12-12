@@ -17,6 +17,10 @@ from p0.runtime.poke_env_battle_adapter import PokeEnvBattleView, battle_view, c
 LOGGER = logging.getLogger(__name__)
 
 
+class RetryChoice(ValueError):
+    """An unavailable order revealed new information in this seat's request."""
+
+
 class PikaproBattle:
     """Pikapro resolves orders. The existing parser tracks only each seat's visible log."""
 
@@ -77,7 +81,18 @@ class PikaproBattle:
             raise ValueError(f"Seat {side} has no pending choice")
         seat = self._seats[side]
         choice = to_choice(seat, actions)
-        advanced = self.engine.submit(side, choice)
+        try:
+            advanced = self.engine.submit(side, choice)
+        except ValueError as exc:
+            # A blind switch can reveal a trap. Retry only on a revised private
+            # request. Invalid orders and engine discrepancies must stay visible.
+            if not str(exc).startswith("[Unavailable choice]"):
+                raise
+            if orjson.loads(self.engine.request_json(side)) == seat.last_request:
+                raise
+            consume_events(seat)
+            self._read_request(side, seat)
+            raise RetryChoice(str(exc)) from exc
         # False means the engine accepted this choice and awaits the other seat.
         consume_events(seat)
         if advanced:
