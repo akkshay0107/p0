@@ -56,6 +56,8 @@ def _slot_action(battle: DoubleBattle, position: int, choice: str) -> int:
         case ["move", move, *options]:
             active = battle.active_pokemon[position]
             assert active is not None
+            if move.isdigit():
+                move = battle.last_request["active"][position]["moves"][int(move) - 1]["id"]
             target = next((int(value) for value in options if value != "mega"), 0)
             return encode_action(
                 SlotAction(
@@ -94,9 +96,8 @@ def _capture(side: int, team: str, lines: list[str], orders: list[str]) -> list[
                 continue
             order = orders[len(decisions)]
             if battle.teampreview:
-                actions = canonical_team_actions(
-                    tuple(int(i) - 1 for i in order.removeprefix("team ").split(","))
-                )
+                selection = order.removeprefix("team ").replace(", ", "")
+                actions = canonical_team_actions(tuple(int(i) - 1 for i in selection))
             else:
                 first, second = order.split(", ")
                 actions = _slot_action(battle, 0, first), _slot_action(battle, 1, second)
@@ -135,18 +136,61 @@ def showdown_streams(showdown_assets):
     return replay_showdown(json.loads((ROOT / "fixtures/showdown.json").read_text()))
 
 
-@pytest.fixture(params=range(3), ids=["flip-turn", "double-switch", "encore"])
+@pytest.fixture(
+    params=range(7),
+    ids=[
+        "flip-turn",
+        "double-switch",
+        "encore",
+        "checkpoint-0",
+        "checkpoint-1",
+        "checkpoint-2",
+        "checkpoint-3",
+    ],
+)
 def game(request, showdown_streams) -> Game:
+    result = capture_game(request.param, showdown_streams[request.param])
+    with np.load(ROOT / "fixtures/decisions.npz") as frozen:
+        for field, rows in decision_arrays(result).items():
+            expected = frozen[f"{request.param}_{field}"]
+            assert len(expected) == len(rows)
+            for i, (actual, reference) in enumerate(zip(rows, expected, strict=True)):
+                np.testing.assert_array_equal(
+                    actual,
+                    reference,
+                    strict=True,
+                    err_msg=f"order {i} seat {result.decisions[i].side} {field}",
+                )
+    return result
+
+
+def decision_arrays(game: Game) -> dict[str, npt.NDArray]:
+    rows = game.decisions
+    return {
+        **{
+            name: np.stack([getattr(d.observation, name).numpy() for d in rows])
+            for name in ("categorical", "numerical", "spatial_cat", "spatial_num")
+        },
+        "actions": np.array([d.actions for d in rows]),
+        "mask": np.stack([d.mask for d in rows]),
+        "second_mask": np.stack([d.second_mask for d in rows]),
+        "requests": np.array(
+            [json.dumps(d.request, sort_keys=True, separators=(",", ":")) for d in rows]
+        ),
+    }
+
+
+def capture_game(index: int, streams: list[list[str]]) -> Game:
     poke_env_patches.install()
     fixture = json.loads((ROOT / "fixtures/showdown.json").read_text())
-    record = fixture["games"][request.param]
-    streams = showdown_streams[request.param]
+    record = fixture["games"][index]
+    teams = record.get("teams", fixture["teams"])
     winner = int(record["winner"][1]) - 1
     seats = []
     for side, lines in enumerate(streams):
         assert f"|win|{PLAYERS[winner]}" in lines
         orders = [line[3:] for line in record["orders"] if line.startswith(f"p{side + 1} ")]
-        seats.append(iter(_capture(side, fixture["teams"][side], lines, orders)))
+        seats.append(iter(_capture(side, teams[side], lines, orders)))
     decisions = [next(seats[int(line[1]) - 1]) for line in record["orders"]]
     seed = bytes.fromhex(record["seed"].removeprefix("sodium,").ljust(64, "0"))
-    return Game(fixture["teams"], seed, decisions, winner, record["turns"])
+    return Game(teams, seed, decisions, winner, record["turns"])

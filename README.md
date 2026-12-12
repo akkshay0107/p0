@@ -211,9 +211,10 @@ git diff --check
 uv build
 ```
 
-The temporary `migration` suite replays three recorded M-D games with pinned Showdown.
+The temporary `migration` suite replays seven recorded M-D games with pinned Showdown.
 It rebuilds each seat’s requests, observations and legal masks from the accepted orders
-in `tests/migration/fixtures/showdown.json` and compares them with Pikapro. It also
+in `tests/migration/fixtures/showdown.json` and compares them with Pikapro. Frozen p0 (`5166934`) tensors, masks, action IDs
+and requests in `decisions.npz` guard against shared parser changes. It also
 checks new checkpoint-driven orders against Showdown. It needs the built simulator
 but no server.
 

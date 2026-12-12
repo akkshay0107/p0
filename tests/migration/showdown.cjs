@@ -19,7 +19,7 @@ async function replay(game) {
     const views = Promise.all([collect(p1), collect(p2)]);
     const start = {formatid: process.argv[2], seed: game.seed};
     await stream.write(">start " + JSON.stringify(start));
-    for (const [i, team] of teams.entries()) {
+    for (const [i, team] of (game.teams ?? teams).entries()) {
         const name = i === 0 ? "Alice" : "Bob";
         await stream.write(`>player p${i + 1} ` + JSON.stringify({name, team}));
     }
