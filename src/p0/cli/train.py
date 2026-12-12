@@ -17,6 +17,11 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Sample one seat's teams from the reduced corpus; the other seat keeps all.",
     )
+    parser.add_argument(
+        "--pikapro",
+        action="store_true",
+        help="Run experimental native self-play without Showdown servers.",
+    )
     return parser
 
 
@@ -27,5 +32,6 @@ def main(argv: list[str] | None = None) -> int:
             load_config(args.config).ppo,
             cancel_requested=cancel_requested,
             reduced=args.reduced,
+            pikapro=args.pikapro,
         )
     return 0

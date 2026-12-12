@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from contextlib import ExitStack
 from pathlib import Path
 
 import torch.optim as optim
@@ -16,6 +17,7 @@ from p0.model.factory import build_policy, compile_policy
 from p0.model.observation_builder import ObservationBuilder
 from p0.model.resources import default_runtime_resources
 from p0.paths import DEFAULT_PATHS
+from p0.pikapro.env import PikaproEnv
 from p0.runtime.composition import build_sim_env
 from p0.runtime.env import SimEnv
 from p0.runtime.showdown import start_showdown_servers
@@ -43,8 +45,8 @@ PPO_WEIGHT_DECAY = 1e-4
 ADAM_EPSILON = 1e-6
 
 
-def _close_environments(envs: list[SimEnv]) -> None:
-    """Close each Pokemon Showdown simulation environment."""
+def _close_environments(envs: list[SimEnv | PikaproEnv]) -> None:
+    """Close environments if setup failed before the vector took ownership."""
     for env in envs:
         try:
             env.close()
@@ -58,6 +60,7 @@ def run_training(
     policy_store: CheckpointStore = DEFAULT_CHECKPOINT_STORE,
     cancel_requested: Callable[[], bool] = lambda: False,
     reduced: bool = False,
+    pikapro: bool = False,
     teams_root: Path = DEFAULT_PATHS.teams_root,
 ) -> None:
     """
@@ -67,6 +70,7 @@ def run_training(
         config: Validated PPO training configuration.
         policy_store: Checkpoint persistence implementation.
         cancel_requested: Callback polled for cooperative cancellation.
+        pikapro: Use experimental native games without starting Showdown servers.
         reduced: Sample one seat's teams from the reduced corpus instead of all.
         teams_root: Directory holding the built "all" and "reduced" team pools.
 
@@ -117,26 +121,41 @@ def run_training(
         files.start(start)
         if start >= config.num_episodes:
             return
-        with start_showdown_servers(config.n_envs, log_dir=files.metrics_dir / "logs") as servers:
-            envs = []
+        with ExitStack() as stack:
+            envs: list[SimEnv | PikaproEnv] = []
             vector_env = None
-
             try:
-                for index, server in enumerate(servers):
-                    envs.append(
-                        build_sim_env(
-                            account_configuration1=AccountConfiguration(
-                                f"TrainAgent_{index}", None
-                            ),
-                            account_configuration2=AccountConfiguration(f"BestAgent_{index}", None),
-                            server_port=server.port,
-                            agent_team_source=agent_source,
-                            opponent_team_source=opponent_source,
-                            observation_builder=ObservationBuilder(resources=resources),
-                            agent_seed=config.seed + index * 2,
-                            opponent_seed=config.seed + index * 2 + 1,
+                if pikapro:
+                    for index in range(config.n_envs):
+                        envs.append(
+                            PikaproEnv(
+                                agent_team_source=agent_source,
+                                opponent_team_source=opponent_source,
+                                observation_builder=ObservationBuilder(resources),
+                                seed=config.seed + index * 2,
+                            )
                         )
+                else:
+                    servers = stack.enter_context(
+                        start_showdown_servers(config.n_envs, log_dir=files.metrics_dir / "logs")
                     )
+                    for index, server in enumerate(servers):
+                        envs.append(
+                            build_sim_env(
+                                account_configuration1=AccountConfiguration(
+                                    f"TrainAgent_{index}", None
+                                ),
+                                account_configuration2=AccountConfiguration(
+                                    f"BestAgent_{index}", None
+                                ),
+                                server_port=server.port,
+                                agent_team_source=agent_source,
+                                opponent_team_source=opponent_source,
+                                observation_builder=ObservationBuilder(resources=resources),
+                                agent_seed=config.seed + index * 2,
+                                opponent_seed=config.seed + index * 2 + 1,
+                            )
+                        )
                 vector_env = ThreadVecEnv(envs)
                 collector = RolloutCollector(
                     vector_env,
