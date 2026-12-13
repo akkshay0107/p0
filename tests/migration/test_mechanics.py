@@ -12,6 +12,7 @@ from p0.battle.legality import action_mask, second_action_mask
 from p0.model.observation_builder import ObservationBuilder
 from p0.model.resources import default_runtime_resources
 from p0.pikapro.battle import PikaproBattle
+from p0.pikapro.native import NativeBattle
 from p0.runtime.env import DECISION_STEP_LIMIT
 from tests.migration.conftest import PLAYERS, ROOT, Decision, _capture, replay_showdown
 
@@ -44,10 +45,40 @@ class Trace:
         self.teams = teams
         self.seed = seed
         self.battle = PikaproBattle(teams, seed.ljust(32, b"\0"), players=PLAYERS)
+        self.native = NativeBattle(teams, seed.ljust(32, b"\0"), players=PLAYERS)
+        self.sheets = self.native.engine.open_team_sheets()
         self.requests: list[list[dict]] = [[], []]
         self.orders: list[str] = []
         self.builder = ObservationBuilder(default_runtime_resources())
         self.decisions: list[list[Decision]] = [[], []]
+
+        self.check_views()
+
+    def check_views(self):
+        assert self.native.acting_sides() == self.battle.acting_sides()
+        assert self.native.engine.over == self.battle.engine.over
+        assert self.native.engine.winner == self.battle.engine.winner
+        for side in (0, 1):
+            context = (
+                f"seed {self.seed.hex()} turn {self.battle.engine.turn} seat {side} "
+                f"after {self.orders[-2:]}"
+            )
+            actual = self.native.observation_view(side)
+            reference = self.battle.observation_view(side)
+            if not self.battle.engine.over:
+                assert actual.request == json.loads(self.battle.engine.request_json(side)), context
+            assert actual.spatial_events == reference.spatial_events, context
+            assert actual.decision == reference.decision, context
+            native = self.builder.build(actual)
+            expected = self.builder.build(reference)
+            for field in ("categorical", "numerical", "spatial_cat", "spatial_num"):
+                torch.testing.assert_close(
+                    getattr(native, field),
+                    getattr(expected, field),
+                    rtol=0,
+                    atol=0,
+                    msg=lambda detail: f"{context} {field} {detail}",
+                )
 
     def step(self, actions: dict[int, tuple[int, int]]):
         engine = self.battle.engine
@@ -64,12 +95,15 @@ class Trace:
             second = second_action_mask(view.decision, pair[0])
             assert mask[0, pair[0]] and second[pair[1]]
             choice = self.battle.submit(side, pair)
+            assert str(self.native.submit(side, pair)) == str(choice)
             self.decisions[side].append(
                 Decision(
                     side, self.requests[side][-1], str(choice), pair, observation, mask, second
                 )
             )
             self.orders.append(f"p{side + 1} {choice}")
+
+        self.check_views()
 
     def compare(self, turn: int, *, finished: bool = False):
         engine = self.battle.engine
@@ -138,8 +172,10 @@ def opening(first: str, second: str):
 
 def test_two_pressure_users_cost_three_pp_even_behind_wide_guard():
     trace = opening(team(GOLD, CHOMP), team(AERO, KING))
-    for _ in range(3):
+    for expected in (5, 2, 8):
         trace.step({0: (9, 19), 1: (9, 19)})
+        for member in leads(trace):
+            assert member.moves["makeitrain"].current_pp == expected
     events = trace.compare(4)
     requests = trace.requests[0][1:] + [json.loads(trace.battle.engine.request_json(0))]
     moves = [r["active"][0]["moves"][0] for r in requests]
@@ -435,3 +471,162 @@ def test_flash_fire_boost_survives_ability_loss(swap):
     ]
     events = trace.compare(3)
     assert events.count("|-start|p1a: Houndoom|ability: Flash Fire") == 1
+
+
+ZOROARK = "Zoroark|||illusion|uturn,darkpulse,taunt,flamethrower|Bold|32,,17,,17,|F|||50|"
+
+
+def leads(trace: Trace):
+    own = trace.native.observation_view(0).active_pokemon[0]
+    seen = trace.native.observation_view(1).opponent_active_pokemon[0]
+    assert own is not None and seen is not None
+    return own, seen
+
+
+def assert_same_opponent_view(first: Trace, second: Trace):
+    assert first.native.view(0).request != second.native.view(0).request
+    a, b = first.native.view(1), second.native.view(1)
+    assert first.sheets == second.sheets
+    assert first.native.engine.log(1) == second.native.engine.log(1)
+    assert a.request == b.request and a.spatial_events == b.spatial_events
+    assert a.decision == b.decision
+    builder = first.builder
+    for left, right in zip(builder.build(a).tensors(), builder.build(b).tensors(), strict=True):
+        torch.testing.assert_close(left, right, rtol=0, atol=0)
+
+
+def test_private_hp_differences_survive_damage_and_recovery_without_leaking():
+    first = opening(team(MILO, CHOMP), team(GRASS, GIRAFFE))
+    alternate = MILO.replace("32,,17,,17,", "30,,17,,17,2")
+    second = opening(team(alternate, CHOMP), team(GRASS, GIRAFFE))
+    assert_same_opponent_view(first, second)
+    for trace, hp in ((first, "187/202"), (second, "185/200")):
+        trace.step({0: (14, 19), 1: (10, 14)})
+        events = trace.compare(2)
+        assert f"|-heal|p1a: Milotic|{hp}|[from] Grassy Terrain" in events
+        visible = trace.native.engine.log(1)
+        assert "|-damage|p1a: Milotic|86/100" in visible
+        assert "|-heal|p1a: Milotic|92/100|[from] Grassy Terrain" in visible
+    assert_same_opponent_view(first, second)
+
+
+def test_hidden_lead_is_indistinguishable_until_illusion_breaks():
+    teams = [team(ZOROARK, CHOMP), team(GRASS, GIRAFFE)]
+    disguised = opening(*teams)
+    real = Trace(teams)
+    real.step({0: (19, 12), 1: (1, 15)})
+    assert real.orders == ["p1 team 4231", "p2 team 1234"]
+    assert leads(disguised)[0].species == "zoroark"
+    assert leads(real)[0].species == "regidrago"
+    assert_same_opponent_view(disguised, real)
+    a, b = disguised.native.view(1), real.native.view(1)
+    builder = disguised.builder
+    for trace in (disguised, real):
+        assert leads(trace)[1].species == "regidrago"
+        trace.step({0: (10, 19), 1: (10, 14)})
+        events = trace.compare(2)
+        assert "|move|p2a: Rillaboom|Fake Out|p1a: Regidrago" in events
+        assert ("|-end|p1a: Zoroark|Illusion" in events) == (trace is disguised)
+    assert leads(disguised)[1].species == "zoroark"
+    assert leads(real)[1].species == "regidrago"
+    assert not torch.equal(builder.build(a).categorical, builder.build(b).categorical)
+
+
+def test_illusion_pivots_then_reveals_after_returning():
+    trace = opening(team(ZOROARK, CHOMP), team(MILO, GIRAFFE))
+    assert leads(trace)[0].species == "zoroark"
+    move = leads(trace)[0].moves["uturn"]
+    assert move.current_pp == move.max_pp == 20
+    assert leads(trace)[1].species == "regidrago"
+    trace.step({0: (10, 19), 1: (14, 14)})
+    assert trace.native.acting_sides() == (0,)
+    assert leads(trace)[0].moves["uturn"].current_pp == 19
+    trace.step({0: (3, 0)})
+    assert leads(trace)[1].species == "heatran"
+    trace.step({0: (1, 19), 1: (24, 14)})
+    events = trace.compare(3)
+    before = trace.requests[0][1]["active"][0]["moves"][0]
+    after = json.loads(trace.battle.engine.request_json(0))["active"][0]["moves"][0]
+    assert (before["id"], before["pp"], after["id"], after["pp"]) == ("uturn", 20, "uturn", 19)
+    assert leads(trace)[0].moves["uturn"].current_pp == 19
+    assert "|move|p1a: Regidrago|U-turn|p2a: Milotic" in events
+    assert "|-end|p1a: Zoroark|Illusion" in events
+    for member in leads(trace):
+        assert member.species == "zoroark"
+        assert member.boosts["spe"] == -1
+        assert 0 < member.current_hp_fraction < 1
+
+
+def test_recharge_replaces_moves_for_one_decision():
+    trace = opening(team(MILO.replace("scald", "hyperbeam"), CHOMP), team(MILO, GIRAFFE))
+    original = tuple(leads(trace)[0].moves)
+    trace.step({0: (10, 19), 1: (14, 14)})
+    assert tuple(leads(trace)[0].moves) == ("recharge",)
+    assert np.flatnonzero(action_mask(trace.native.view(0).decision)[0]).tolist() == [48]
+    trace.step({0: (48, 19), 1: (14, 14)})
+    events = trace.compare(3)
+    assert "|cant|p1a: Milotic|recharge" in events
+    assert tuple(leads(trace)[0].moves) == original
+
+
+def test_transform_copies_moves_until_switch():
+    ditto = "Ditto|||imposter|transform|Bold|32,,17,,17,|N|||50|"
+    trace = opening(team(ditto, CHOMP), team(MILO, GIRAFFE))
+    for member in leads(trace):
+        assert member.species == "farigiraf" and member.base_stats["hp"] == 48
+        assert tuple(member.moves) == ("helpinghand", "protect", "psychic", "trickroom")
+        assert all(move.current_pp == move.max_pp == 5 for move in member.moves.values())
+    trace.step({0: (14, 19), 1: (14, 14)})
+    assert leads(trace)[1].moves["protect"].current_pp == 4
+    trace.step({0: (3, 19), 1: (14, 14)})
+    events = trace.compare(3)
+    assert "|-transform|p1a: Ditto|p2b: Farigiraf|[from] ability: Imposter" in events
+    for member in (
+        trace.native.view(0).team["p1: Ditto"],
+        trace.native.view(1).opponent_team["p1: Ditto"],
+    ):
+        assert member.species == "ditto" and member.ability == "imposter"
+        assert tuple(member.moves) == ("transform",)
+
+
+def test_commander_releases_partner_after_faint():
+    sets = MECHANICS["sets"]
+    trace = opening(
+        team(sets["Dondozo-raindance"], sets["Tatsugiri-protect"]),
+        team(sets["Serperior-leafstorm"], GRASS),
+    )
+    assert np.flatnonzero(action_mask(trace.native.view(0).decision)[1]).tolist() == [0]
+    trace.step({0: (9, 0), 1: (10, 25)})
+    trace.step({0: (9, 0), 1: (10, 19)})
+    assert trace.native.acting_sides() == (0,)
+    trace.step({0: (3, 0)})
+    assert action_mask(trace.native.view(0).decision)[1, 9]
+    trace.step({0: (24, 9), 1: (14, 19)})
+    events = trace.compare(4)
+    assert events.index("|faint|p1a: Dondozo") < events.index(
+        "|move|p1b: Tatsugiri|Protect|p1b: Tatsugiri"
+    )
+
+
+def test_simultaneous_last_faints_use_showdown_result():
+    sets = MECHANICS["sets"]
+    politoed = (
+        "Politoed|||waterabsorb|perishsong,protect,substitute,endure|Hardy|32,,17,,17,||||50|"
+    )
+    first = "]".join(
+        [sets["Gengar-perishsong"], sets["Lucario-protect"], politoed, *MECHANICS["reserves"][:3]]
+    )
+    trace = opening(first, interaction_team(sets["Milotic-protect"], sets["Umbreon-protect"]))
+    for wave in range(2):
+        if wave:
+            trace.step({0: (3, 4), 1: (3, 4)})
+        trace.step({0: (9, 9), 1: (9, 9)})
+        for _ in range(3):
+            trace.step({0: (14, 9), 1: (9, 9)})
+    events = trace.compare(8, finished=True)
+    assert (
+        len([line for line in events[events.index("|turn|8") :] if line.startswith("|faint|")]) == 4
+    )
+    assert events[-1] == "|win|Bob"
+    assert trace.native.engine.winner == 1
+    assert not trace.native.acting_sides()

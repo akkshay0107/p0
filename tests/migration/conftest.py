@@ -12,7 +12,15 @@ import pytest
 from poke_env.battle import DoubleBattle
 from poke_env.teambuilder import Teambuilder
 
-from p0.battle.actions import PASS_ACTION, SWITCH_START, ActionKind, SlotAction, encode_action
+from p0.battle.actions import (
+    FORCED_ACTION,
+    MEGA_FORCED_ACTION,
+    PASS_ACTION,
+    SWITCH_START,
+    ActionKind,
+    SlotAction,
+    encode_action,
+)
 from p0.battle.legality import action_mask, second_action_mask
 from p0.format_config import FORMAT
 from p0.model.observation_builder import ObservationBuilder
@@ -58,8 +66,13 @@ def _slot_action(battle: DoubleBattle, position: int, choice: str) -> int:
         case ["move", move, *options]:
             active = battle.active_pokemon[position]
             assert active is not None
+            moves = battle.last_request["active"][position]["moves"]
             if move.isdigit():
-                move = battle.last_request["active"][position]["moves"][int(move) - 1]["id"]
+                move = moves[int(move) - 1]["id"]
+            # A locked turn can offer a placeholder absent from the moveset.
+            if len(moves) == 1 and ("target" not in moves[0] or moves[0]["id"] == "struggle"):
+                assert move == moves[0]["id"] and options in ([], ["mega"])
+                return MEGA_FORCED_ACTION if options else FORCED_ACTION
             target = next((int(value) for value in options if value != "mega"), 0)
             return encode_action(
                 SlotAction(

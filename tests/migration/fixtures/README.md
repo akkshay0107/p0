@@ -64,8 +64,11 @@ OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 uv run --locked pytest -q -m migration \
 M-D validator. Each script checks specific consequences as well as both private
 request sequences, battle events from game start, and the action IDs, masks and
 tensors at submitted decisions. Only timestamps and the single-game open-sheet
-prompt are excluded from battle events. The two paths still share p0's parser
-and encoder. The seven frozen games above guard against changes in that shared code.
+prompt are excluded from battle events. Run each script on two Pikapro games
+with the same seed and orders. After each step, compare both seats' requests,
+pending events, decisions and four tensors, including waits and game end.
+The trackers share p0's encoder and action codec. The seven frozen games
+above guard against changes in that shared code.
 
 | Interaction | Required observation |
 | --- | --- |
@@ -88,9 +91,13 @@ development games. Blind qualification remains open.
 
 ### Interaction catalog
 
-The 149 targeted cases include the original 11, 134 single-turn scenarios in
+The original 149 targeted cases include 11 scripts, 134 single-turn scenarios in
 [mechanics.json](mechanics.json) and four multi-turn cases in Python. Controls
-count as cases. The scenarios exercise overlapping mechanics.
+count as cases. Seven further scripts cover Recharge, Illusion across a pivot,
+Imposter through a switch, Commander release, simultaneous last faints and
+two privacy comparisons. Different exact HP values after damage and healing
+must give identical opponent inputs when the displayed fractions agree.
+A disguised lead must match the real lead until Fake Out breaks Illusion.
 
 The [Champions research thread](https://www.smogon.com/forums/threads/champions-battle-mechanics-research.3780372/),
 including DaWoblefet's findings, and the
