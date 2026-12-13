@@ -1,0 +1,332 @@
+"""Checkpoint-facing state from one Pikapro player view and its visible protocol."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, NamedTuple
+
+from pikapro import to_id
+from pikapro.rl.view import BattleView, PokemonView
+
+from p0.battle.events import SpatialEventRecorder, get_hp_fraction
+from p0.battle.legality import GAME_END_DECISION, DecisionView, SlotDecision
+from p0.model.resources import default_runtime_resources
+from p0.model.tokenizer import tokenizer
+
+_DEX = default_runtime_resources().dex
+_MOVES = {entry["id"]: entry for entry in _DEX["moves"]}
+_WEIGHTS = {entry["id"]: entry["weightkg"] for entry in _DEX["species"]}
+
+
+class Name(NamedTuple):
+    """Enum spelling used by the observation encoder."""
+
+    name: str
+
+
+def _effect(text: str) -> Name:
+    key = to_id(text.split(": ")[-1])
+    return Name(
+        {
+            "trickroom": "TRICK_ROOM",
+            "magicroom": "MAGIC_ROOM",
+            "wonderroom": "WONDER_ROOM",
+            "toxicspikes": "TOXIC_SPIKES",
+        }.get(key, key.upper())
+    )
+
+
+@dataclass(slots=True)
+class Move:
+    id: str
+    type: Name
+    category: Name
+    current_pp: int
+    max_pp: int
+
+    @classmethod
+    def from_id(cls, move_id: str) -> Move:
+        move = _MOVES[move_id]
+        pp = move["pp"]
+        if not move.get("noPPBoosts"):
+            pp = (pp // 5 + 1) * 4
+        return cls(move_id, Name(move["type"]), Name(move["category"]), pp, pp)
+
+
+class Member:
+    """A stable roster row, including the two allies omitted after preview."""
+
+    def __init__(self, pokemon: PokemonView, sheet: str | None = None):
+        self.stats: dict[str, int] | None = None
+        self.nature: str | None = None
+        self.item: str | None = None
+        self.ability: str | None = None
+        moves = list(pokemon.moves)
+        if sheet is not None:
+            _, _, item, ability, ids, nature, *_ = sheet.split("|")
+            self.nature = to_id(nature) or None
+            self.item = to_id(item) or None
+            self.ability = to_id(ability) or None
+            moves = [to_id(move) for move in ids.split(",")]
+        self.moves = {key: Move.from_id(key) for key in moves}
+        # Like the live adapter, leave selection to the encoder's evidence
+        # from active slots, available switches and faints.
+        self.selected_in_teampreview = False
+        self.effects: dict[Name, int] = {}
+        self.leave()
+
+    def leave(self) -> None:
+        self.active_turns = 0
+        self.effects.clear()
+        self.last_move: Move | None = None
+        self.preparing = False
+        self.protect_counter = 0
+
+    @property
+    def first_turn(self) -> bool:
+        return self.active_turns == 1
+
+    def apply(self, parts: list[str]) -> None:
+        tag = parts[1]
+        if tag in {"-damage", "-heal", "-sethp"}:
+            self.current_hp_fraction = get_hp_fraction(parts[3])
+        elif tag == "move":
+            move_id = to_id(parts[3])
+            move = self.moves.get(move_id)
+            if move:
+                move.current_pp = max(0, move.current_pp - 1)
+            self.last_move = move
+            self.preparing = False
+            if _MOVES[move_id].get("stallingMove") and "[still]" not in parts:
+                self.protect_counter += 1
+            else:
+                self.protect_counter = 0
+        elif tag == "cant":
+            self.protect_counter = 0
+        elif tag == "-prepare":
+            self.preparing = True
+        elif tag in {"-singleturn", "-singlemove", "-start", "-activate"}:
+            self.effects[_effect(parts[3])] = 0
+        elif tag == "-end":
+            self.effects.pop(_effect(parts[3]), None)
+
+    def update(self, pokemon: PokemonView) -> None:
+        self.species = pokemon.species
+        self.base_species = pokemon.base_species or self.species
+        self.weight = _WEIGHTS[self.species]
+        self.base_stats = pokemon.base_stats
+        self.level = pokemon.level
+        self.types = tuple(Name(t.upper()) for t in pokemon.types)
+        self.type_1 = self.types[0]
+        self.type_2 = self.types[1] if len(self.types) > 1 else None
+        self.boosts = pokemon.boosts
+        self.status = Name(pokemon.status.upper()) if pokemon.status else None
+        self.status_counter = pokemon.status_counter
+        self.revealed = pokemon.revealed
+        self.fainted = pokemon.fainted
+        # An unseen opponent has no HP reading in the checkpoint's representation.
+        self.current_hp_fraction = (
+            pokemon.current_hp_fraction if pokemon.own or self.revealed else 0.0
+        )
+        if pokemon.item != "unknown_item":
+            self.item = pokemon.item or None
+        if pokemon.ability:
+            self.ability = pokemon.ability
+
+
+def _targets(target: str, position: int) -> tuple[int, ...]:
+    # Targets are positions. Even a vacant ally position can be named in an order.
+    ally = position - 2
+    if target in ("normal", "any"):
+        return (ally, 1, 2)
+    if target == "adjacentAlly":
+        return (ally,)
+    if target == "adjacentAllyOrSelf":
+        return (ally, -1 - position)
+    if target == "adjacentFoe":
+        return (1, 2)
+    return (0,)
+
+
+class Seat:
+    """One seat owns its roster, event interval and latest private request."""
+
+    def __init__(self, view: BattleView, request: dict[str, Any], opponent_sheet: str):
+        if not view.teampreview or not request.get("teamPreview"):
+            raise ValueError("Seat tracking must begin at team preview")
+        self.player_role: str = request["side"]["id"]
+        self.team = {
+            entry["ident"]: Member(mon)
+            for entry, mon in zip(request["side"]["pokemon"], view.team.values(), strict=True)
+        }
+        _, _, role, packed = opponent_sheet.split("|", 3)
+        if role == self.player_role:
+            raise ValueError("Expected the opponent's open team sheet")
+        self.opponent_team = {
+            f"{role}: {sheet.partition('|')[0]}": Member(mon, sheet)
+            for sheet, mon in zip(packed.split("]"), view.opponent_team.values(), strict=True)
+        }
+        self._events = SpatialEventRecorder(player_role=self.player_role)
+        self._slots: dict[str, Member] = {}
+        self.stat_cache: dict[Any, Any] = {}
+        self.fields: dict[Name, int] = {}
+        self.weather: dict[Name, int] = {}
+        self.side_conditions: dict[Name, int] = {}
+        self.opponent_side_conditions: dict[Name, int] = {}
+        self.turn = 0
+        self.refresh(view, request, [])
+
+    @property
+    def spatial_events(self):
+        return self._events.pending()
+
+    def consume(self) -> None:
+        self._events.consume()
+
+    def last_move(self, pokemon: Member) -> str | None:
+        return pokemon.last_move.id if pokemon.last_move else None
+
+    def _hp_before(self, ident: str) -> float | None:
+        mon = self._slots.get(ident[:3])
+        return mon.current_hp_fraction if mon else None
+
+    def _switch(self, parts: list[str]) -> None:
+        slot = parts[2][:3]
+        if slot in self._slots:
+            self._slots[slot].leave()
+        roster = self.team if slot[:2] == self.player_role else self.opponent_team
+        # Open sheets show species (Indeedee-F) where a switch can
+        # use a nickname (Indeedee). Resolve foes by the displayed form.
+        if roster is self.team:
+            member = roster[slot[:2] + parts[2][3:]]
+        else:
+            species = to_id(parts[3].split(",")[0])
+            member = next(m for m in roster.values() if m.species == species)
+        member.current_hp_fraction = get_hp_fraction(parts[4])
+        self._slots[slot] = member
+
+    def _read(self, lines: list[str]) -> None:
+        """Record before applying each line, including intermediate HP changes."""
+        for line in lines:
+            parts = line.split("|")
+            tag = parts[1]
+            if tag in {"t:", "uhtml", "uhtmlchange"}:
+                continue
+            self._events.apply_line(parts, tokenizer, self._hp_before)
+            if tag == "turn":
+                self.turn = int(parts[2])
+                for mon in self._slots.values():
+                    mon.active_turns += 1
+                    for effect in tuple(mon.effects):
+                        if effect.name in {"FOLLOWME", "RAGEPOWDER", "PROTECT", "DETECT"}:
+                            del mon.effects[effect]
+            elif tag in {"-fieldstart", "-fieldend"}:
+                field = _effect(parts[2])
+                if tag == "-fieldstart":
+                    if field.name.endswith("TERRAIN"):
+                        for old in tuple(self.fields):
+                            if old.name.endswith("TERRAIN"):
+                                del self.fields[old]
+                    self.fields[field] = self.turn
+                else:
+                    self.fields.pop(field, None)
+            elif tag == "-weather" and "[upkeep]" not in parts:
+                self.weather.clear()
+                if parts[2] != "none":
+                    self.weather[_effect(parts[2])] = self.turn
+            elif tag in {"-sidestart", "-sideend"}:
+                own = parts[2][:2] == self.player_role
+                conditions = self.side_conditions if own else self.opponent_side_conditions
+                condition = _effect(parts[3])
+                if tag == "-sideend":
+                    conditions.pop(condition, None)
+                elif condition.name in {"SPIKES", "TOXIC_SPIKES"}:
+                    conditions[condition] = conditions.get(condition, 0) + 1
+                else:
+                    conditions[condition] = self.turn
+            elif tag in {"switch", "drag"}:
+                self._switch(parts)
+            elif len(parts) > 2 and (slot := parts[2][:3]) in self._slots:
+                member = self._slots[slot]
+                if tag == "faint":
+                    self._slots.pop(slot).leave()
+                else:
+                    member.apply(parts)
+
+    def refresh(self, view: BattleView, request: dict[str, Any] | None, lines: list[str]) -> None:
+        if view.player_role != self.player_role:
+            raise ValueError("View belongs to another seat")
+        if request is not None and request["side"]["id"] != self.player_role:
+            raise ValueError("Request belongs to another seat")
+        if (request is None) != view.finished:
+            raise ValueError("Expected a private request until game end")
+        self._read(lines)
+        self.used_mega_evolve = view.used_mega_evolve
+        self.opponent_used_mega_evolve = view.opponent_used_mega_evolve
+        own = tuple(self.team.values())
+        foes = tuple(self.opponent_team.values())
+        for mon in view.team.values():
+            own[mon.row].update(mon)
+        for mon in view.opponent_team.values():
+            foes[mon.row].update(mon)
+        allies, opponents = view.active_pokemon, view.opponent_active_pokemon
+        if not isinstance(allies, list) or not isinstance(opponents, list):
+            raise ValueError("Expected doubles active positions")
+        self.active_pokemon = [own[m.row] if m and not m.fainted else None for m in allies]
+        self.opponent_active_pokemon = [
+            foes[m.row] if m and not m.fainted else None for m in opponents
+        ]
+        self.teampreview = view.teampreview
+        self.wait = False
+        self.can_mega_evolve = [False, False]
+        if request is None:
+            # No new request. The encoder still uses the last switch list for
+            # presence, even if a switch occurred on the final turn.
+            self.decision = GAME_END_DECISION
+            return
+        self._request(request, own)
+
+    def _request(self, request: dict[str, Any], own: tuple[Member, ...]) -> None:
+        self.wait = request.get("wait", False)
+        self.available_switches: list[list[Member]] = [[], []]
+        party = request["side"]["pokemon"]
+        reserves = []
+        for entry in party:
+            member = self.team[entry["ident"]]
+            if "/" in entry["condition"]:
+                hp = int(entry["condition"].split("/")[1].split()[0])
+                member.stats = {"hp": hp, **entry["stats"]}
+            if not entry["active"] and not member.fainted:
+                reserves.append(member)
+        slots = []
+        for i, active in enumerate(self.active_pokemon):
+            data = request["active"][i] if "active" in request and active else {}
+            moves = data.get("moves", [])
+            targets = {}
+            for move in moves:
+                key = move["id"]
+                if active and key in active.moves and "pp" in move:
+                    active.moves[key].current_pp = move["pp"]
+                if not move.get("disabled"):
+                    targets[key] = _targets(move.get("target", ""), i)
+            trapped = data.get("trapped", False)
+            if not trapped:
+                self.available_switches[i] = reserves
+            self.can_mega_evolve[i] = data.get("canMegaEvo", False)
+            slots.append(
+                SlotDecision(
+                    switch_slots=tuple(
+                        j for j, m in enumerate(own) if m in self.available_switches[i]
+                    ),
+                    move_targets=tuple(targets.get(key, ()) for key in active.moves)
+                    if active
+                    else (),
+                    active=active is not None,
+                    trapped=trapped,
+                    force_switch=request.get("forceSwitch", (False, False))[i],
+                    can_mega=self.can_mega_evolve[i],
+                    forced_move=len(moves) == 1
+                    and ("target" not in moves[0] or moves[0]["id"] == "struggle"),
+                )
+            )
+        self.decision = DecisionView((slots[0], slots[1]), self.wait, self.teampreview, len(own))

@@ -25,6 +25,22 @@ PY
 rm -r -- "$ref"
 ```
 
+## Independent seat tracking
+
+[The seat comparison](../test_seat.py) gives each tracker its own Pikapro
+player view, request and visible log, plus the opponent's open sheet. The
+preview roster fixes row identity even after the request drops two members.
+The sheet supplies the opponent's moves and nature for stat estimation.
+The log supplies intermediate HP, event order, field start turns and counters
+that a snapshot alone cannot recover.
+
+For each recorded order, compare all four observation tensors exactly with
+the frozen reference. Waiting and terminal views have no rows in the archive.
+Compare those tensors and both players' pending events with the existing
+tracker on the same game. In particular, checkpoint-0 ends during a switch.
+The terminal encoder still infers roster presence from the last request's
+switch list, even though there is no longer a legal decision.
+
 ## Mechanics coverage
 
 [The mechanics tests](../test_mechanics.py) validate their teams with the pinned
