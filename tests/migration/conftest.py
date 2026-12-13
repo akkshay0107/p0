@@ -18,6 +18,8 @@ from p0.format_config import FORMAT
 from p0.model.observation_builder import ObservationBuilder
 from p0.model.resources import default_runtime_resources
 from p0.model.structured_observation import StructuredObservation
+from p0.pikapro.battle import PikaproBattle
+from p0.pikapro.native import NativeBattle
 from p0.runtime import poke_env_patches
 from p0.runtime.live_event_capture import consume_events
 from p0.runtime.poke_env_battle_adapter import battle_view
@@ -194,3 +196,9 @@ def capture_game(index: int, streams: list[list[str]]) -> Game:
     decisions = [next(seats[int(line[1]) - 1]) for line in record["orders"]]
     seed = bytes.fromhex(record["seed"].removeprefix("sodium,").ljust(64, "0"))
     return Game(teams, seed, decisions, winner, record["turns"])
+
+
+@pytest.fixture(params=[PikaproBattle, NativeBattle], ids=["poke-env", "native"])
+def battle_type(request):
+    """Run the same protocol assertions against both player-state implementations."""
+    return request.param

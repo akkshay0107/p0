@@ -41,6 +41,23 @@ tracker on the same game. In particular, checkpoint-0 ends during a switch.
 The terminal encoder still infers roster presence from the last request's
 switch list, even though there is no longer a legal decision.
 
+The [battle tests](../test_battle.py) run each game through both the current
+training adapter and [NativeBattle](../../../src/p0/pikapro/native.py).
+Both use p0's action codec with their own player view and private request.
+Check both masks and the submitted order against the reference. Also enumerate
+the legal pairs at each recorded decision and require exactly one pair to
+produce the recorded order, with the frozen action IDs. Run both adapters on
+the [special requests](../test_requests.py) and every preview pair.
+
+To repeat these comparisons with the seven Showdown reference checks, run
+
+```bash
+OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 uv run --locked pytest -q -m migration \
+  tests/migration/test_seat.py tests/migration/test_battle.py \
+  tests/migration/test_requests.py tests/migration/test_showdown.py \
+  tests/migration/test_mechanics.py::test_every_preview_pair_selects_exactly_four_distinct_roster_slots_or_is_rejected
+```
+
 ## Mechanics coverage
 
 [The mechanics tests](../test_mechanics.py) validate their teams with the pinned

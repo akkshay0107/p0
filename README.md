@@ -226,6 +226,11 @@ shared parser changes. The suite also checks new collector orders against Showdo
 retries, series history and native PPO updates and resume. It needs the built
 simulator but no server.
 
+The [independent seat tracker](tests/migration/fixtures/README.md#independent-seat-tracking)
+runs alongside the training adapter in the recorded games, special request tests
+and exhaustive team preview check. The broader mechanics and PPO tests still use
+the training adapter with patched poke-env.
+
 The default and heavy suites must pass before a commit. Integration tests need Node.js,
 the Showdown submodule and dependencies, and loopback sockets. The default run excludes
 heavy, stress, migration, network, and GPU tests. Keep the heavy replay workload at 50 games or

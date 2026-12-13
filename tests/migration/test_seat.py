@@ -2,13 +2,15 @@
 
 import json
 
+import numpy as np
 import pytest
 import torch
 
-from p0.battle.legality import GAME_END_DECISION
+from p0.battle.legality import GAME_END_DECISION, legal_actions, second_action_mask
 from p0.model.observation_builder import ObservationBuilder
 from p0.model.resources import default_runtime_resources
 from p0.model.structured_observation import StructuredObservation
+from p0.pikapro.actions import to_choice
 from p0.pikapro.battle import PikaproBattle
 from p0.pikapro.seat import Seat
 from tests.migration.conftest import PLAYERS, Game
@@ -42,7 +44,20 @@ def test_observations_at_recorded_orders(game: Game):
         side = expected.side
         context = f"order {index} seat {side} turn {engine.turn} {expected.order}"
         assert side in reference.acting_sides(), context
+        assert seats[side].decision == reference.view(side).decision, context
         assert_observation(builder.build(seats[side]), expected.observation, context)
+        # Recover the IDs by enumerating the offered joint actions. A second
+        # pair mapping to this order would also break the round trip.
+        seat = seats[side]
+        assert seat.request == expected.request, context
+        order = str(engine.parse_choice(side, expected.order))
+        matches = [
+            (first, int(second))
+            for first in legal_actions(seat.decision, 0)
+            for second in np.flatnonzero(second_action_mask(seat.decision, first))
+            if str(to_choice(seat, expected.request, (first, int(second)))) == order
+        ]
+        assert matches == [expected.actions], context
         reference.submit(side, expected.actions)
         seats[side].consume()
         if cursor == engine.event_count:

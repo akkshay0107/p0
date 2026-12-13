@@ -260,6 +260,7 @@ class Seat:
             raise ValueError("Request belongs to another seat")
         if (request is None) != view.finished:
             raise ValueError("Expected a private request until game end")
+        self.request = request
         self._read(lines)
         self.used_mega_evolve = view.used_mega_evolve
         self.opponent_used_mega_evolve = view.opponent_used_mega_evolve
@@ -290,27 +291,33 @@ class Seat:
         self.wait = request.get("wait", False)
         self.available_switches: list[list[Member]] = [[], []]
         party = request["side"]["pokemon"]
+        reviving = any(entry.get("reviving") for entry in party)
         reserves = []
         for entry in party:
             member = self.team[entry["ident"]]
             if "/" in entry["condition"]:
                 hp = int(entry["condition"].split("/")[1].split()[0])
                 member.stats = {"hp": hp, **entry["stats"]}
-            if not entry["active"] and not member.fainted:
+            if reviving and member.fainted:
+                reserves.append(member)
+            elif not reviving and not entry["active"] and not member.fainted:
                 reserves.append(member)
         slots = []
         for i, active in enumerate(self.active_pokemon):
             data = request["active"][i] if "active" in request and active else {}
+            # Commander leaves all four moves enabled in the request. The
+            # private party flag is the evidence that only a pass is possible.
+            commanding = party[i].get("commanding", False)
             moves = data.get("moves", [])
             targets = {}
             for move in moves:
                 key = move["id"]
                 if active and key in active.moves and "pp" in move:
                     active.moves[key].current_pp = move["pp"]
-                if not move.get("disabled"):
+                if not commanding and not move.get("disabled"):
                     targets[key] = _targets(move.get("target", ""), i)
             trapped = data.get("trapped", False)
-            if not trapped:
+            if not trapped and not commanding:
                 self.available_switches[i] = reserves
             self.can_mega_evolve[i] = data.get("canMegaEvo", False)
             slots.append(
@@ -325,7 +332,8 @@ class Seat:
                     trapped=trapped,
                     force_switch=request.get("forceSwitch", (False, False))[i],
                     can_mega=self.can_mega_evolve[i],
-                    forced_move=len(moves) == 1
+                    forced_move=not commanding
+                    and len(moves) == 1
                     and ("target" not in moves[0] or moves[0]["id"] == "struggle"),
                 )
             )

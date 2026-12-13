@@ -270,7 +270,7 @@ def test_seeded_games_match_every_request_and_battle_event(seed, matchup):
     trace.compare(trace.battle.engine.turn, finished=True)
 
 
-def test_every_preview_pair_selects_exactly_four_distinct_roster_slots_or_is_rejected():
+def test_every_preview_pair_selects_exactly_four_distinct_roster_slots_or_is_rejected(battle_type):
     # Enumerate from the rules and checkpoint layout, independent of both
     # engines' legal-choice generators and the production action codec.
     expected = {
@@ -278,7 +278,7 @@ def test_every_preview_pair_selects_exactly_four_distinct_roster_slots_or_is_rej
         for a, b, c, d in permutations(range(6), 4)
     }
     assert len(expected) == 360
-    battle = PikaproBattle(BASE, bytes(32))
+    battle = battle_type(BASE, bytes(32))
     decision = battle.view(0).decision
     mask = action_mask(decision)
     assert mask.shape == (2, 49)
@@ -290,7 +290,7 @@ def test_every_preview_pair_selects_exactly_four_distinct_roster_slots_or_is_rej
             pair = (first, second)
             assert bool(allowed[second]) == (pair in expected), pair
             if pair in expected:
-                current = PikaproBattle(BASE, bytes(32))
+                current = battle_type(BASE, bytes(32))
                 assert str(current.submit(0, pair)) == expected[pair]
                 assert current.acting_sides() == (1,)
             else:

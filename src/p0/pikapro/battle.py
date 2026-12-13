@@ -9,16 +9,13 @@ from poke_env.battle import DoubleBattle
 from poke_env.teambuilder import Teambuilder
 
 from p0.format_config import FORMAT
+from p0.pikapro.actions import RetryChoice as RetryChoice
 from p0.pikapro.actions import to_choice
 from p0.runtime import poke_env_patches
 from p0.runtime.live_event_capture import consume_events
 from p0.runtime.poke_env_battle_adapter import PokeEnvBattleView, battle_view, current_battle_view
 
 LOGGER = logging.getLogger(__name__)
-
-
-class RetryChoice(ValueError):
-    """An unavailable order revealed new information in this seat's request."""
 
 
 class PikaproBattle:
@@ -84,7 +81,7 @@ class PikaproBattle:
         if side not in self.acting_sides():
             raise ValueError(f"Seat {side} has no pending choice")
         seat = self._seats[side]
-        choice = to_choice(seat, actions)
+        choice = to_choice(current_battle_view(seat), seat.last_request, actions)
         try:
             advanced = self.engine.submit(side, choice)
         except ValueError as exc:
