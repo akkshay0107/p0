@@ -994,6 +994,22 @@
         "|-damage|p1a: Kingambit|158/207"
       ]
     },
+    "flash-fire-activation": {
+      "leads": ["Incineroar-flareblitz", "Lucario-protect", "Heatran-irondefense", "Umbreon-protect"],
+      "actions": [[10, 9], [9, 9]],
+      "orders": ["move 1 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p2a: Heatran|Iron Defense|p2a: Heatran",
+        "|-boost|p2a: Heatran|def|2",
+        "|move|p1a: Incineroar|Flare Blitz|p2a: Heatran",
+        "|-start|p2a: Heatran|ability: Flash Fire"
+      ]
+    },
     "water-absorb-full": {
       "leads": ["Milotic-waterpulse", "Lucario-protect", "Vaporeon-helpinghand", "Umbreon-protect"],
       "actions": [[10, 9], [7, 9]],
@@ -2651,6 +2667,23 @@
         "|-supereffective|p1a: Garchomp|1",
         "|-damage|p1a: Garchomp|83/215",
         "|-boost|p2a: Dondozo|atk|1"
+      ]
+    },
+    "flash-fire-spread": {
+      "leads": ["Charizard-heatwave", "Lucario-protect", "Heatran-irondefense", "Umbreon-protect"],
+      "actions": [[9, 9], [9, 9]],
+      "orders": ["move 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Charizard|Heat Wave|p2a: Heatran|[spread] ",
+        "|-activate|p2b: Umbreon|move: Protect",
+        "|-start|p2a: Heatran|ability: Flash Fire",
+        "|move|p2a: Heatran|Iron Defense|p2a: Heatran",
+        "|-boost|p2a: Heatran|def|2"
       ]
     },
     "no-screen-control": {

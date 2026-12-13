@@ -752,7 +752,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=1.21.6" },
     { name = "omegaconf", specifier = ">=2.3.0" },
     { name = "orjson", specifier = ">=3.11.9" },
-    { name = "pikapro", specifier = "==0.3.0" },
+    { name = "pikapro", git = "https://github.com/spedr/pikapro-engine.git?subdirectory=crates%2Fpikapro-py&rev=bd86e0728a719207e564e6a3e05baf08c35d5f27" },
     { name = "poke-env", specifier = "==0.15.0" },
     { name = "tensorboard", specifier = ">=2.20.0" },
     { name = "torch", marker = "extra == 'cpu'", specifier = ">=2.11", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "p0", extra = "cpu" } },
@@ -795,19 +795,9 @@ wheels = [
 [[package]]
 name = "pikapro"
 version = "0.3.0"
-source = { registry = "https://pypi.org/simple" }
+source = { git = "https://github.com/spedr/pikapro-engine.git?subdirectory=crates%2Fpikapro-py&rev=bd86e0728a719207e564e6a3e05baf08c35d5f27#bd86e0728a719207e564e6a3e05baf08c35d5f27" }
 dependencies = [
     { name = "numpy" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/a8/2b/7fdb0211e7c1749456c413d923e280abf6ceeccb333d58d5a5cf19384422/pikapro-0.3.0.tar.gz", hash = "sha256:8ec1ba8f11d2c552dad1257b80059bb01282ee9889ea10d0d4893f7c47954d18", size = 2646760, upload-time = "2026-12-03T03:01:20.981Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/87/ed/973846112072f640bf62654a47c2d1f8ab86766514e948cb862e7d8a0907/pikapro-0.3.0-cp310-abi3-macosx_10_13_x86_64.whl", hash = "sha256:35d8a475df654eda566f51974a6587f9c787b84e5dab559d1220097089ce72e8", size = 2618490, upload-time = "2026-12-03T03:01:09.877Z" },
-    { url = "https://files.pythonhosted.org/packages/7b/e0/716bf0e4db8a0abe6793887d88029871a030d5de4791a4130973a0270790/pikapro-0.3.0-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:f4dcd6f9231c68c5f6589a55d64e0d279aa55cb868e3971c9ef8c4f1770f30d6", size = 2535064, upload-time = "2026-12-03T03:01:12.052Z" },
-    { url = "https://files.pythonhosted.org/packages/3e/fe/4fa1a6f4a226a68c2c0d15648faadcdfed21c1d54fdfa53bfefb1eb98d9c/pikapro-0.3.0-cp310-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:bbaf1ec11b3716da5646b3f23272ff956a4d7dfc96d30ce326d09a8108a734d3", size = 2645232, upload-time = "2026-12-03T03:01:13.495Z" },
-    { url = "https://files.pythonhosted.org/packages/b2/04/10bd5ba90d23e03c3ad5931419e47a702f236034a59224927945cebdd817/pikapro-0.3.0-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:7aa7145594ae5897d4612c718e9f096ae5a1581a671eea47740ff8f49db6b9d4", size = 2679239, upload-time = "2026-12-03T03:01:15.46Z" },
-    { url = "https://files.pythonhosted.org/packages/0b/c6/b2f74750e0c56b7c0da7397be442ed472eb2e5ab92c80a088efa849ac98c/pikapro-0.3.0-cp310-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:31194b1a7160af494664597955960b1d18aed4c2f7c918c955b9ea7311e80924", size = 2730688, upload-time = "2026-12-03T03:01:16.879Z" },
-    { url = "https://files.pythonhosted.org/packages/d6/42/3541cd3cf776b7d93884be9d4fa7cd2c1d564c2e4f709580dc41a53f4b99/pikapro-0.3.0-cp310-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:f8ea6373d88d6e32f945e5878d66b3937cf543e6ac272b2b8506757d2651bd02", size = 2812175, upload-time = "2026-12-03T03:01:18.303Z" },
-    { url = "https://files.pythonhosted.org/packages/77/6e/7d4418b2de51bfe878ab24fbaf9aa959612870dad8c052be2043f8fdcb6a/pikapro-0.3.0-cp310-abi3-win_amd64.whl", hash = "sha256:ddf9ac80d479f1d3ec1c5e966705a7474081416faf63eca3d01497a0cc1285ca", size = 2683689, upload-time = "2026-12-03T03:01:19.636Z" },
 ]
 
 [[package]]

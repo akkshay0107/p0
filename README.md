@@ -12,7 +12,10 @@ playing strength and training throughput have not been measured.
 
 You need Git, [uv](https://docs.astral.sh/uv/getting-started/installation/),
 Python 3.13 or newer, and Node.js with npm. The pinned Showdown version requires
-Node.js 22.18 or newer. Training uses POSIX file locks; use Linux or macOS.
+Node.js 22.18 or newer. Training uses POSIX file locks on Linux or macOS.
+Install [rustup](https://rustup.rs/) and a native C linker before syncing.
+Pikapro builds from source with upstream's Rust 1.94.1 toolchain. The first
+sync needs network access to fetch the Git revision and build dependencies.
 
 ```bash
 git clone https://github.com/akkshay0107/p0.git
@@ -144,8 +147,9 @@ Pass `--pikapro` on each invocation, including resume. It works with `--reduced`
 Pikapro resolves games in process without starting Showdown servers. Each seat's
 visible events and private requests still go through patched poke-env. Both
 backends use the same collector and PPO update. Evaluation and live play still
-use Showdown. The [migration tests](tests/migration/) exercise a limited set of
-teams and mechanics. Broader parity remains under review.
+use Showdown. We pin [Pikapro bd86e07](https://github.com/spedr/pikapro-engine/commit/bd86e0728a719207e564e6a3e05baf08c35d5f27)
+for [Flash Fire parity](tests/migration/fixtures/flash-fire.md). The release
+wheel and this revision both report 0.3.0. Use the locked Git source.
 
 ### Evaluate or play a checkpoint
 

@@ -396,3 +396,42 @@ def test_encore_replaces_stalwart_spread_move_with_single_target_dragon_pulse():
         "|-damage|p2a: Umbreon|76/100",
         "|-damage|p2a: Umbreon|51/100",
     ]
+
+
+@pytest.mark.parametrize("swap", [False, True], ids=["retain", "skill-swap"])
+def test_flash_fire_boost_survives_ability_loss(swap):
+    houndoom = (
+        "Houndoom|||flashfire|nastyplot,flamethrower,protect,substitute|Hardy|32,,17,,17,||||50|"
+    )
+    arcanine = (
+        "Arcanine|||justified|flamethrower,helpinghand,protect,substitute|Hardy|32,,17,,17,||||50|"
+    )
+    alakazam = "Alakazam|||magicguard|protect,skillswap,calmmind,psychic|Hardy|32,,17,,17,||||50|"
+    trace = opening(
+        interaction_team(houndoom, MECHANICS["sets"]["Lucario-protect"]),
+        interaction_team(arcanine, alakazam),
+    )
+    trace.step({0: (9, 9), 1: (10, 9)})
+    trace.step({0: (15, 9), 1: (12, 15 if swap else 19)})
+    assert trace.orders[2:] == [
+        "p1 move 1, move 1",
+        "p2 move 1 1, move 1",
+        "p1 move 2 1, move 1",
+        "p2 move 2 -2, " + ("move 2 1" if swap else "move 3"),
+    ]
+    # Both lines get the same critical hit. Check the defender's exact HP
+    # separately so an earlier missing activation cannot hide a damage bug.
+    log = trace.battle.engine.log(1)
+    hit = log.index("|move|p1a: Houndoom|Flamethrower|p2a: Arcanine")
+    if swap:
+        assert (
+            log[hit - 1]
+            == "|-activate|p2b: Alakazam|Skill Swap|Flash Fire|Magic Guard|[of] p1a: Houndoom"
+        )
+    assert log[hit + 1 : hit + 4] == [
+        "|-resisted|p2a: Arcanine|1",
+        "|-crit|p2a: Arcanine",
+        "|-damage|p2a: Arcanine|50/197",
+    ]
+    events = trace.compare(3)
+    assert events.count("|-start|p1a: Houndoom|ability: Flash Fire") == 1

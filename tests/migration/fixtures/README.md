@@ -55,8 +55,8 @@ development games. Blind qualification remains open.
 
 ### Interaction catalog
 
-The 145 targeted cases include the original 11, 132 single-turn scenarios in
-[mechanics.json](mechanics.json) and two multi-turn cases in Python. Controls
+The 149 targeted cases include the original 11, 134 single-turn scenarios in
+[mechanics.json](mechanics.json) and four multi-turn cases in Python. Controls
 count as cases. The scenarios exercise overlapping mechanics.
 
 The [Champions research thread](https://www.smogon.com/forums/threads/champions-battle-mechanics-research.3780372/),
@@ -86,6 +86,30 @@ four opening switch-ins, excluding requests, timestamps, turn markers,
 upkeep markers and separators. The live comparison still checks both players'
 full battle sequences and requests. Never refresh expectations from Pikapro.
 
+### Flash Fire discrepancy
+
+See the [root cause, standalone reproducer and upstream fix](flash-fire.md)
+for the comparison with Pikapro PR #3.
+
+Run the focused cases with the following command.
+
+```bash
+uv run pytest -q -m migration tests/migration/test_mechanics.py -k 'flash or 13021'
+```
+
+The [Champions Flash Fire change](https://github.com/smogon/pokemon-showdown/commit/412331b93fce9a8d4d1678a7eca0279de6df6661)
+matters in two ways at Showdown `992df22` versus Pikapro 0.3.0.
+
+* Single-target and spread attacks trigger a visible Flash Fire start event
+  missing in the 0.3.0 release wheel. Seeds 13021, 13024, 13027, 13055, 13065, 13070, 13084
+  and 13093 diverge in the next categorical observation.
+* After Arcanine activates Houndoom's Flash Fire, Alakazam uses Calm Mind
+  or Skill Swap before Houndoom attacks. The same critical Flamethrower leaves
+  Arcanine at 50/197 HP in both Showdown runs. The release wheel leaves 50/197 with
+  Calm Mind and 98/197 with Skill Swap. Check exact defender HP before the
+  earlier observation divergence can mask this failure.
+
+The pinned upstream revision passes these regressions. Keep the same checks when upgrading.
 Further cases to investigate include Illusion breaking during a pivot,
 Transform copying a changed moveset, Commander releasing Tatsugiri mid-turn
 and a natural simultaneous final KO.
