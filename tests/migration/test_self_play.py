@@ -10,7 +10,6 @@ from p0.format_config import DECISION_STEP_LIMIT
 from p0.model.config import ModelConfig
 from p0.model.factory import build_policy
 from p0.model.resources import default_runtime_resources
-from p0.pikapro.battle import PikaproBattle
 from p0.pikapro.native import NativeBattle
 from p0.training.checkpoint import CheckpointStore
 from p0.training.config import PPOConfig
@@ -18,6 +17,7 @@ from p0.training.rollout import RolloutCollector
 from p0.training.vector_env import ThreadVecEnv
 from tests.migration.conftest import PLAYERS, Game, replay_showdown
 from tests.migration.helpers import GOTHITELLE, environment
+from tests.migration.reference_battle import PikaproBattle
 
 pytestmark = pytest.mark.migration
 

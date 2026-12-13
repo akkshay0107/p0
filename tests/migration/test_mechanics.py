@@ -12,9 +12,9 @@ from p0.battle.legality import action_mask, second_action_mask
 from p0.format_config import DECISION_STEP_LIMIT
 from p0.model.observation_builder import ObservationBuilder
 from p0.model.resources import default_runtime_resources
-from p0.pikapro.battle import PikaproBattle
 from p0.pikapro.native import NativeBattle
 from tests.migration.conftest import PLAYERS, ROOT, Decision, _capture, replay_showdown
+from tests.migration.reference_battle import PikaproBattle
 
 pytestmark = pytest.mark.migration
 

@@ -53,7 +53,7 @@ The released Pikapro port predates that rules update in its reference history.
 | [flash_fire_end](https://github.com/spedr/pikapro-engine/blob/v0.3.0/crates/pikapro/src/resolve/abilities/reactive/immunity.rs#L368) | Clears the effect on ability loss unless the holder is Mega in Champions. | In Champions leave the effect in place through ability loss. Preserve normal switch cleanup. |
 | [flash_fire_modify and handler registration](https://github.com/spedr/pikapro-engine/blob/v0.3.0/crates/pikapro/src/resolve/abilities/reactive.rs#L176) | Requires the ability or a Champions Mega and uses modifier priority 0 in Champions. | While the effect is active in Champions, boost Fire moves regardless of current ability. Restore inherited modifier priority 5 for both attacking stats. |
 
-The [p0 adapter](../../../src/p0/pikapro/battle.py) feeds each seat's log
+The [original adapter](../reference_battle.py) feeds each seat's log
 to its own parser. Without the start event, two categorical entries in the
 next observation differ in the control. A policy can therefore see a different
 state before damage diverges. Synthesizing an event in Python would leave

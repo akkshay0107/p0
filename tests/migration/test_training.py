@@ -125,6 +125,7 @@ result = main(["--pikapro", "--config", sys.argv[1]])
 assert result == 0
 assert "p0.pikapro.native" in sys.modules
 assert "p0.pikapro.battle" not in sys.modules
+assert "tests.migration.reference_battle" not in sys.modules
 assert "p0.runtime.showdown" not in sys.modules
 """
     subprocess.run(

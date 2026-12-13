@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from p0.battle.legality import action_mask
-from p0.pikapro.battle import RetryChoice
+from p0.pikapro.actions import RetryChoice
 from tests.migration.conftest import PLAYERS, ROOT, replay_showdown
 from tests.migration.helpers import GOTHITELLE
 

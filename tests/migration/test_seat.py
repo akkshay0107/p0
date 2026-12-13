@@ -11,9 +11,9 @@ from p0.model.observation_builder import ObservationBuilder
 from p0.model.resources import default_runtime_resources
 from p0.model.structured_observation import StructuredObservation
 from p0.pikapro.actions import to_choice
-from p0.pikapro.battle import PikaproBattle
 from p0.pikapro.seat import Seat
 from tests.migration.conftest import PLAYERS, Game
+from tests.migration.reference_battle import PikaproBattle
 
 pytestmark = pytest.mark.migration
 

@@ -42,7 +42,7 @@ The terminal encoder still infers roster presence from the last request's
 switch list, even though there is no longer a legal decision.
 
 The [battle tests](../test_battle.py) run each game through the patched
-poke-env reference and [NativeBattle](../../../src/p0/pikapro/native.py),
+[poke-env reference](../reference_battle.py) and [NativeBattle](../../../src/p0/pikapro/native.py),
 the tracker used by Pikapro training.
 Both use p0's action codec with their own player view and private request.
 Check both masks and the submitted order against the reference. Also enumerate

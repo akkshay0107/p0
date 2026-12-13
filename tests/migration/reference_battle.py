@@ -1,4 +1,4 @@
-"""One M-D game with open sheets and two independent player perspectives."""
+"""Migration reference using the patched poke-env parser on each Pikapro stream."""
 
 import logging
 from collections.abc import Sequence
@@ -9,8 +9,7 @@ from poke_env.battle import DoubleBattle
 from poke_env.teambuilder import Teambuilder
 
 from p0.format_config import FORMAT
-from p0.pikapro.actions import RetryChoice as RetryChoice
-from p0.pikapro.actions import to_choice
+from p0.pikapro.actions import RetryChoice, to_choice
 from p0.runtime import poke_env_patches
 from p0.runtime.live_event_capture import consume_events
 from p0.runtime.poke_env_battle_adapter import PokeEnvBattleView, battle_view, current_battle_view

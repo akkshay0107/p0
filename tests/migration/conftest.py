@@ -26,12 +26,12 @@ from p0.format_config import FORMAT
 from p0.model.observation_builder import ObservationBuilder
 from p0.model.resources import default_runtime_resources
 from p0.model.structured_observation import StructuredObservation
-from p0.pikapro.battle import PikaproBattle
 from p0.pikapro.native import NativeBattle
 from p0.runtime import poke_env_patches
 from p0.runtime.live_event_capture import consume_events
 from p0.runtime.poke_env_battle_adapter import battle_view
 from tests.integration.helpers import canonical_team_actions
+from tests.migration.reference_battle import PikaproBattle
 
 ROOT = Path(__file__).parent
 PLAYERS = ("Alice", "Bob")
