@@ -7,10 +7,11 @@ from typing import NamedTuple
 import numpy as np
 
 from p0.battle.legality import action_mask
+from p0.format_config import DECISION_STEP_LIMIT
 from p0.model.observation_builder import ObservationBuilder
 from p0.model.structured_observation import StructuredObservation
-from p0.pikapro.battle import PikaproBattle, RetryChoice
-from p0.runtime.env import DECISION_STEP_LIMIT
+from p0.pikapro.actions import RetryChoice
+from p0.pikapro.native import NativeBattle
 from p0.teams.corpus import TeamCorpus
 
 
@@ -67,7 +68,7 @@ class PikaproEnv:
         self._steps = 0
         self.retrying = (False, False)
         seed = self._battle_rng.randbytes(16).ljust(32, b"\0")
-        self.battle = PikaproBattle(self._teams, seed)
+        self.battle = NativeBattle(self._teams, seed)
         return self._observe(), {}
 
     def _observe(self):

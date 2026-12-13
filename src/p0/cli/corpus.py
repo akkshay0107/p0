@@ -11,10 +11,12 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
+from poke_env.teambuilder import Teambuilder
+
 from p0.format_config import FORMAT
 from p0.model.tokenizer import PokemonTokenizer
 from p0.paths import DEFAULT_PATHS
-from p0.teams.corpus import SHOWDOWN_TEAMBUILDER, TEAM_SIZE, load_team_corpus
+from p0.teams.corpus import TEAM_SIZE, load_team_corpus
 from p0.teams.corpus_build import (
     audit_corpus,
     build_corpus,
@@ -55,7 +57,7 @@ def _variants_from_showdown(
             f"Showdown text contains {len(blocks)} blocks, not a multiple of {TEAM_SIZE}"
         )
 
-    members = SHOWDOWN_TEAMBUILDER.parse_showdown_team("\n\n".join(blocks))
+    members = Teambuilder.parse_showdown_team("\n\n".join(blocks))
     if not members or len(members) != len(blocks):
         raise ValueError(
             f"Showdown text parsed into {len(members)} members, expected {len(blocks)}"

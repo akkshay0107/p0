@@ -9,11 +9,11 @@ import pytest
 import torch
 
 from p0.battle.legality import action_mask, second_action_mask
+from p0.format_config import DECISION_STEP_LIMIT
 from p0.model.observation_builder import ObservationBuilder
 from p0.model.resources import default_runtime_resources
 from p0.pikapro.battle import PikaproBattle
 from p0.pikapro.native import NativeBattle
-from p0.runtime.env import DECISION_STEP_LIMIT
 from tests.migration.conftest import PLAYERS, ROOT, Decision, _capture, replay_showdown
 
 pytestmark = pytest.mark.migration

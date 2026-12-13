@@ -6,9 +6,9 @@ import logging
 from collections.abc import Callable
 from contextlib import ExitStack
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import torch.optim as optim
-from poke_env import AccountConfiguration
 from torch.amp import GradScaler
 
 from p0.format_config import FORMAT
@@ -18,9 +18,6 @@ from p0.model.observation_builder import ObservationBuilder
 from p0.model.resources import default_runtime_resources
 from p0.paths import DEFAULT_PATHS
 from p0.pikapro.env import PikaproEnv
-from p0.runtime.composition import build_sim_env
-from p0.runtime.env import SimEnv
-from p0.runtime.showdown import start_showdown_servers
 from p0.teams.corpus import load_team_corpus
 from p0.training.checkpoint import (
     DEFAULT_CHECKPOINT_STORE,
@@ -39,6 +36,9 @@ from p0.training.utils import (
     select_optimization_precision,
 )
 from p0.training.vector_env import ThreadVecEnv
+
+if TYPE_CHECKING:
+    from p0.runtime.env import SimEnv
 
 LOGGER = logging.getLogger(__name__)
 PPO_WEIGHT_DECAY = 1e-4
@@ -136,6 +136,11 @@ def run_training(
                             )
                         )
                 else:
+                    from poke_env import AccountConfiguration
+
+                    from p0.runtime.composition import build_sim_env
+                    from p0.runtime.showdown import start_showdown_servers
+
                     servers = stack.enter_context(
                         start_showdown_servers(config.n_envs, log_dir=files.metrics_dir / "logs")
                     )

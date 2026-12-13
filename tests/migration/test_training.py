@@ -2,6 +2,9 @@
 
 import json
 import math
+import os
+import subprocess
+import sys
 from dataclasses import replace
 from pathlib import Path
 
@@ -11,7 +14,6 @@ import torch
 from p0.model.config import ModelConfig
 from p0.model.factory import build_policy
 from p0.model.resources import default_runtime_resources
-from p0.pikapro.battle import PikaproBattle
 from p0.teams.corpus import TeamCorpus
 from p0.teams.corpus_build import write_corpus_manifest
 from p0.training.checkpoint import CheckpointStore
@@ -23,11 +25,23 @@ from tests.team_fixtures import default_test_corpus
 pytestmark = pytest.mark.migration
 
 
-def test_native_training_resumes_without_showdown(tmp_path: Path, monkeypatch):
+@pytest.fixture
+def initial(tmp_path: Path):
+    store = CheckpointStore()
+    initial = tmp_path / "initial.pt"
+    torch.manual_seed(0)
+    policy = build_policy(ModelConfig(32, 4, 1, 64), default_runtime_resources())
+    store.save_policy(initial, policy, metadata={"gamma": 0.99})
+    return initial
+
+
+def test_native_training_resumes_without_showdown(
+    tmp_path: Path, monkeypatch, battle_type, initial
+):
     def unexpected_server(*args, **kwargs):
         pytest.fail("native training tried to start Showdown")
 
-    monkeypatch.setattr("p0.training.ppo_runner.start_showdown_servers", unexpected_server)
+    monkeypatch.setattr("p0.runtime.showdown.start_showdown_servers", unexpected_server)
     all_pool = default_test_corpus()
     opponent = all_pool.teams[0][0]
     reduced = json.loads((ROOT / "fixtures/showdown.json").read_text())["teams"][0]
@@ -39,14 +53,10 @@ def test_native_training_resumes_without_showdown(tmp_path: Path, monkeypatch):
 
     def record_teams(teams, seed):
         sampled.append(tuple(teams))
-        return PikaproBattle(teams, seed)
+        return battle_type(teams, seed)
 
-    monkeypatch.setattr("p0.pikapro.env.PikaproBattle", record_teams)
+    monkeypatch.setattr("p0.pikapro.env.NativeBattle", record_teams)
     store = CheckpointStore()
-    initial = tmp_path / "initial.pt"
-    torch.manual_seed(0)
-    policy = build_policy(ModelConfig(32, 4, 1, 64), default_runtime_resources())
-    store.save_policy(initial, policy, metadata={"gamma": 0.99})
     config = PPOConfig(
         output_dir=tmp_path / "run",
         initial_policy_checkpoint=initial,
@@ -84,3 +94,48 @@ def test_native_training_resumes_without_showdown(tmp_path: Path, monkeypatch):
         assert max(int(s["step"]) for s in states.values()) == sum(
             r["optimizer_updates"] for r in rows[: store.load_episode(checkpoint)]
         )
+
+
+def test_pikapro_cli_trains_with_poke_env_blocked(tmp_path: Path, initial: Path):
+    # The migration suite itself uses poke-env as a reference. Start a fresh
+    # interpreter so those imports cannot conceal a training dependency.
+    write_corpus_manifest(default_test_corpus(), tmp_path / "all")
+    output = tmp_path / "run"
+    config = tmp_path / "train.yaml"
+    config.write_text(
+        f"""enable_optim: false
+ppo:
+  initial_policy_checkpoint: {initial}
+  output_dir: {output}
+  num_episodes: 10
+  n_envs: 1
+  rollout_steps: 24
+"""
+    )
+    script = """
+import sys
+from dataclasses import replace
+from pathlib import Path
+
+sys.modules["poke_env"] = None
+from p0 import paths
+paths.DEFAULT_PATHS = replace(paths.DEFAULT_PATHS, teams_root=Path.cwd())
+from p0.cli.train import main
+result = main(["--pikapro", "--config", sys.argv[1]])
+assert result == 0
+assert "p0.pikapro.native" in sys.modules
+assert "p0.pikapro.battle" not in sys.modules
+assert "p0.runtime.showdown" not in sys.modules
+"""
+    subprocess.run(
+        [sys.executable, "-c", script, str(config)],
+        cwd=tmp_path,
+        env={**os.environ, "CUDA_VISIBLE_DEVICES": ""},
+        check=True,
+    )
+    store = CheckpointStore()
+    trained = store.read(output / "ppo_checkpoint.pt")
+    assert store.load_episode(trained) == 10
+    rows = [json.loads(line) for line in (output / "metrics.jsonl").read_text().splitlines()]
+    assert [row["step"] for row in rows] == list(range(1, 11))
+    assert all(row["optimizer_updates"] > 0 for row in rows)

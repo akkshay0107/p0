@@ -215,3 +215,9 @@ def capture_game(index: int, streams: list[list[str]]) -> Game:
 def battle_type(request):
     """Run the same protocol assertions against both player-state implementations."""
     return request.param
+
+
+@pytest.fixture
+def env_tracker(monkeypatch, battle_type):
+    """Exercise the same collector behavior with both seat trackers."""
+    monkeypatch.setattr("p0.pikapro.env.NativeBattle", battle_type)

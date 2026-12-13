@@ -6,11 +6,12 @@ from pathlib import Path
 import pytest
 import torch
 
+from p0.format_config import DECISION_STEP_LIMIT
 from p0.model.config import ModelConfig
 from p0.model.factory import build_policy
 from p0.model.resources import default_runtime_resources
 from p0.pikapro.battle import PikaproBattle
-from p0.runtime.env import DECISION_STEP_LIMIT
+from p0.pikapro.native import NativeBattle
 from p0.training.checkpoint import CheckpointStore
 from p0.training.config import PPOConfig
 from p0.training.rollout import RolloutCollector
@@ -22,7 +23,7 @@ pytestmark = pytest.mark.migration
 
 
 def test_checkpoint_orders_finish_the_same_game_in_showdown(
-    game: Game, tmp_path: Path, monkeypatch
+    game: Game, tmp_path: Path, monkeypatch, battle_type
 ):
     torch.manual_seed(0)
     policy = build_policy(ModelConfig(32, 4, 1, 64), default_runtime_resources())
@@ -32,9 +33,9 @@ def test_checkpoint_orders_finish_the_same_game_in_showdown(
     loaded = store.load_policy(path, policy.device).eval()
     orders: list[str] = []
     accepted: list[list[tuple[int, int]]] = [[], []]
-    battles: list[PikaproBattle] = []
+    battles: list[PikaproBattle | NativeBattle] = []
 
-    class RecordedBattle(PikaproBattle):
+    class RecordedBattle(battle_type):
         def __init__(self, teams, seed):
             super().__init__(teams, game.seed)
             battles.append(self)
@@ -46,7 +47,7 @@ def test_checkpoint_orders_finish_the_same_game_in_showdown(
                 accepted[side].append(actions)
             return choice
 
-    monkeypatch.setattr("p0.pikapro.env.PikaproBattle", RecordedBattle)
+    monkeypatch.setattr("p0.pikapro.env.NativeBattle", RecordedBattle)
     vec = ThreadVecEnv([environment(game.teams)])
     try:
         vec.reset()
@@ -83,6 +84,7 @@ def test_checkpoint_orders_finish_the_same_game_in_showdown(
     )
 
 
+@pytest.mark.usefixtures("env_tracker")
 @pytest.mark.parametrize("game", [0], indirect=True)
 def test_retry_replaces_the_rejected_training_row_before_truncation(game: Game, monkeypatch):
     trapped = [game.teams[0], GOTHITELLE + "]" + game.teams[1].split("]", 1)[1]]

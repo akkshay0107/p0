@@ -41,8 +41,9 @@ tracker on the same game. In particular, checkpoint-0 ends during a switch.
 The terminal encoder still infers roster presence from the last request's
 switch list, even though there is no longer a legal decision.
 
-The [battle tests](../test_battle.py) run each game through both the current
-training adapter and [NativeBattle](../../../src/p0/pikapro/native.py).
+The [battle tests](../test_battle.py) run each game through the patched
+poke-env reference and [NativeBattle](../../../src/p0/pikapro/native.py),
+the tracker used by Pikapro training.
 Both use p0's action codec with their own player view and private request.
 Check both masks and the submitted order against the reference. Also enumerate
 the legal pairs at each recorded decision and require exactly one pair to
@@ -57,6 +58,23 @@ OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 uv run --locked pytest -q -m migration \
   tests/migration/test_requests.py tests/migration/test_showdown.py \
   tests/migration/test_mechanics.py::test_every_preview_pair_selects_exactly_four_distinct_roster_slots_or_is_rejected
 ```
+
+## Native PPO
+
+Run the collector and optimizer checks from the repository root with
+
+```bash
+OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 uv run --locked pytest -q -m migration \
+  tests/migration/test_env.py tests/migration/test_self_play.py tests/migration/test_training.py
+```
+
+Both trackers exercise recorded rollouts, independent retries, mixed waits and
+resets, series history, truncation, terminal rewards and a controlled draw.
+New checkpoint orders replay in pinned Showdown. The two-environment test
+checks both team pools, changed weights and optimizer steps across resume.
+A separate process blocks poke-env before importing p0, runs the native CLI
+on CPU and checks that all ten episodes updated the policy. These small runs
+check the training workflow. They do not measure playing strength or speed.
 
 ## Mechanics coverage
 

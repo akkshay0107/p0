@@ -18,7 +18,7 @@ from poke_env.player import Player
 
 from p0.battle.legality import action_mask
 from p0.battle.views import BattleView
-from p0.format_config import FORMAT
+from p0.format_config import DECISION_STEP_LIMIT, FORMAT
 from p0.model.observation_builder import ObservationBuilder
 from p0.model.structured_observation import StructuredObservation
 from p0.runtime import poke_env_patches
@@ -28,7 +28,6 @@ from p0.runtime.poke_env_battle_adapter import battle_view, current_battle_view
 from p0.teams.corpus import TeamCorpus
 
 ACT_SIZE = FORMAT.action_size
-DECISION_STEP_LIMIT = 198
 CLIENT_STOP_TIMEOUT = 2.0
 
 

@@ -29,6 +29,7 @@ def validate_artifact_runtime_contract(artifact: Mapping[str, Any]) -> None:
 
 
 _source = orjson.loads((DEFAULT_PATHS.data_root / "champions_dex.json").read_bytes())["source"]
+DECISION_STEP_LIMIT = 198
 FORMAT = FormatSpec(_source["battleFormat"], _source["bo3Format"], ACT_SIZE)
 
 

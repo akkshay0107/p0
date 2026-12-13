@@ -1,15 +1,20 @@
+from __future__ import annotations
+
 import logging
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import numpy as np
 import torch
 
 from p0.format_config import FORMAT
 from p0.model.structured_observation import StructuredObservation
-from p0.pikapro.env import PikaproEnv
-from p0.runtime.env import SimEnv
+
+if TYPE_CHECKING:
+    from p0.pikapro.env import PikaproEnv
+    from p0.runtime.env import SimEnv
 
 ACT_SIZE = FORMAT.action_size
 LOGGER = logging.getLogger(__name__)

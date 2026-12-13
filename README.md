@@ -144,10 +144,12 @@ uv run p0-train --pikapro
 ```
 
 Pass `--pikapro` on each invocation, including resume. It works with `--reduced`.
-Pikapro resolves games in process without starting Showdown servers. Each seat's
-visible events and private requests still go through patched poke-env. Both
-backends use the same collector and PPO update. Evaluation and live play still
-use Showdown. We pin [Pikapro bd86e07](https://github.com/spedr/pikapro-engine/commit/bd86e0728a719207e564e6a3e05baf08c35d5f27)
+With built resources and a packed team corpus, this path runs in process
+without starting Showdown servers or importing poke-env. Each seat gets its
+own Pikapro player view, private request, visible events and the opponent's
+open sheet. Both backends use the same p0 encoder, collector and PPO update.
+Showdown remains the default for training and handles evaluation and live play.
+Corpus construction and other workflows still require poke-env. We pin [Pikapro bd86e07](https://github.com/spedr/pikapro-engine/commit/bd86e0728a719207e564e6a3e05baf08c35d5f27)
 for [Flash Fire parity](tests/migration/fixtures/flash-fire.md). The release
 wheel and this revision both report 0.3.0. Use the locked Git source.
 
@@ -227,9 +229,12 @@ retries, series history and native PPO updates and resume. It needs the built
 simulator but no server.
 
 The [independent seat tracker](tests/migration/fixtures/README.md#independent-seat-tracking)
-runs alongside the training adapter in the recorded games, special request tests,
-exhaustive team preview check and [mechanics comparisons](tests/migration/fixtures/README.md#mechanics-coverage).
-PPO still uses the training adapter with patched poke-env.
+now drives Pikapro training. The suite compares it with the patched poke-env
+reference in the recorded games, special requests, all preview pairs and
+[mechanics comparisons](tests/migration/fixtures/README.md#mechanics-coverage).
+A fresh CPU process also exercises the training CLI with poke-env imports
+blocked. The seeded games are development examples. Blind qualification
+and performance measurements remain open.
 
 The default and heavy suites must pass before a commit. Integration tests need Node.js,
 the Showdown submodule and dependencies, and loopback sockets. The default run excludes

@@ -6,7 +6,6 @@ import numpy as np
 import pytest
 import torch
 
-from p0.pikapro.battle import PikaproBattle
 from p0.training.vector_env import ThreadVecEnv
 from tests.migration.conftest import Game, capture_game
 from tests.migration.helpers import GOTHITELLE, environment
@@ -14,10 +13,10 @@ from tests.migration.helpers import GOTHITELLE, environment
 pytestmark = pytest.mark.migration
 
 
-def test_recorded_rollout(game: Game, monkeypatch):
+def test_recorded_rollout(game: Game, monkeypatch, battle_type):
     # Substitute only the simulator seed. The environment samples the teams.
     monkeypatch.setattr(
-        "p0.pikapro.env.PikaproBattle", lambda teams, seed: PikaproBattle(teams, game.seed)
+        "p0.pikapro.env.NativeBattle", lambda teams, seed: battle_type(teams, game.seed)
     )
     env = environment(game.teams)
     vec = ThreadVecEnv([env])
@@ -55,6 +54,7 @@ def test_recorded_rollout(game: Game, monkeypatch):
         vec.shutdown()
 
 
+@pytest.mark.usefixtures("env_tracker")
 @pytest.mark.parametrize("game", [0], indirect=True)
 def test_two_environments_retry_independently(game: Game):
     trapped = [game.teams[0], GOTHITELLE + "]" + game.teams[1].split("]", 1)[1]]
@@ -78,6 +78,7 @@ def test_two_environments_retry_independently(game: Game):
         vec.shutdown()
 
 
+@pytest.mark.usefixtures("env_tracker")
 @pytest.mark.parametrize("game", [0], indirect=True)
 def test_step_cap_preserves_final_view_and_finishes_series_after_three_games(
     game: Game, monkeypatch
@@ -102,13 +103,13 @@ def test_step_cap_preserves_final_view_and_finishes_series_after_three_games(
         vec.shutdown()
 
 
-def test_reset_during_another_games_forced_replacement(showdown_streams, monkeypatch):
+def test_reset_during_another_games_forced_replacement(showdown_streams, monkeypatch, battle_type):
     # At step 20 the fourth game ends as the first requests a one-sided switch.
     games = [capture_game(i, showdown_streams[i]) for i in (0, 3)]
     envs = [environment(game.teams) for game in games]
     seeds = {tuple(g.teams): g.seed for g in games}
     monkeypatch.setattr(
-        "p0.pikapro.env.PikaproBattle", lambda teams, seed: PikaproBattle(teams, seeds[teams])
+        "p0.pikapro.env.NativeBattle", lambda teams, seed: battle_type(teams, seeds[teams])
     )
     vec = ThreadVecEnv(envs)
     try:
@@ -137,6 +138,7 @@ def test_reset_during_another_games_forced_replacement(showdown_streams, monkeyp
         vec.shutdown()
 
 
+@pytest.mark.usefixtures("env_tracker")
 @pytest.mark.parametrize("game", [0], indirect=True)
 def test_draw_counts_as_a_finished_game_without_awarding_a_win(game: Game, monkeypatch):
     # Simulate only the terminal outcome. This tests environment accounting,
