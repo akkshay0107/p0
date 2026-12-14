@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from copy import copy
+from copy import copy, deepcopy
 from dataclasses import dataclass
 from typing import Any, NamedTuple
 
@@ -13,6 +13,7 @@ from p0.battle.events import SpatialEventRecorder, get_hp_fraction
 from p0.battle.legality import GAME_END_DECISION, DecisionView, SlotDecision
 from p0.model.resources import default_runtime_resources
 from p0.model.tokenizer import tokenizer
+from p0.replays.reconstruction.contract import COPYABLE_VOLATILES
 from p0.teams.stat_points import STAT_NAMES, BaseStats, StatPoints, calculate_stats
 
 _DEX = default_runtime_resources().dex
@@ -58,6 +59,11 @@ class Move:
         return cls(move_id, Name(move["type"]), Name(move["category"]), pp, pp)
 
 
+_CALLERS = {
+    "[from] move: Copycat": "copycat",
+    "[from] move: Sleep Talk": "sleeptalk",
+    "[from] Sleep Talk": "sleeptalk",
+}
 _GUARDS = {"wideguard", "quickguard"}
 _TURN_COUNTERS = frozenset(
     "BIDE BIND CLAMP DISABLE DOOMDESIRE EMBARGO ENCORE FIRESPIN FUTURESIGHT GRAVITY "
@@ -67,7 +73,7 @@ _TURN_COUNTERS = frozenset(
 _ONE_TURN = frozenset(
     "AFTERYOU BANEFULBUNKER BEAKBLAST BURNINGBULWARK CRAFTYSHIELD FEINT FLINCH "
     "FOCUSPUNCH FOLLOWME KINGSSHIELD CUSTAPBERRY MINDREADER MAGICCOAT OBSTRUCT "
-    "PROTECT QUASH QUICKCLAW QUICKDRAW QUICKGUARD RAGEPOWDER ROOST SPIKYSHIELD "
+    "PROTECT QUASH QUICKCLAW QUICKDRAW QUICKGUARD RAGEPOWDER SPIKYSHIELD "
     "SPOTLIGHT WIDEGUARD INSTRUCT".split()
 )
 
@@ -88,18 +94,28 @@ class Member:
             self.ability = to_id(ability) or None
             moves = [to_id(move) for move in ids.split(",")]
         self.sheet_ability = self.ability
+        self.status: Name | None = None
+        self.status_counter = 0
         self.revealed = False
-        self.illusion_cleared = False
+        self.boosts: dict[str, int] = {}
+        self.current_hp_fraction = 0.0
         self.base_moves = {key: Move.from_id(key) for key in moves}
         # Like the live adapter, leave selection to the encoder's evidence
         # from active slots, available switches and faints.
         self.selected_in_teampreview = False
         self.effects: dict[Name, int] = {}
+        self.untransformed_stats: dict[str, int] | None = None
         self.leave()
 
     def leave(self) -> None:
+        if self.untransformed_stats is not None:
+            # A terminal faint has no subsequent request to restore these.
+            self.stats = self.untransformed_stats
+            self.untransformed_stats = None
         self.transformed: Member | None = None
         self.moves = self.base_moves
+        self.type_change: tuple[Name, ...] | None = None
+        self.swapped_ability: str | None = None
         self.active_turns = 0
         self.effects.clear()
         self.last_move: Move | None = None
@@ -113,6 +129,7 @@ class Member:
     def transform(self, target: Member) -> None:
         # Copy the visible form at this instant, including its current moves.
         # Later changes to the target must not rewrite this snapshot.
+        self.untransformed_stats = self.stats
         self.transformed = copy(target)
         self.moves = {}
         for key, move in target.moves.items():
@@ -126,6 +143,8 @@ class Member:
 
     def next_turn(self) -> None:
         self.active_turns += 1
+        if self.status == Name("TOX"):
+            self.status_counter += 1
         for effect in tuple(self.effects):
             if effect.name in _ONE_TURN:
                 del self.effects[effect]
@@ -134,29 +153,26 @@ class Member:
 
     def apply(self, parts: list[str], pressure: int) -> None:
         tag = parts[1]
-        if tag in {"-damage", "-heal", "-sethp"}:
-            self.current_hp_fraction = get_hp_fraction(parts[3])
+        # Count visible sleep attempts and toxic turn boundaries. Snapshot
+        # counters instead describe the simulator's residual damage timing.
+        if tag == "-status":
+            self.status = Name(parts[3].upper())
+        elif tag == "-curestatus":
+            self.status = None
+            self.status_counter = 0
+        elif tag in {"cant", "move"} and self.status == Name("SLP"):
+            self.status_counter += 1
+        if tag == "-enditem":
+            self.item = None
+        elif tag == "-item":
+            self.item = to_id(parts[3])
+        elif tag in {"-boost", "-unboost", "-setboost"}:
+            stat, amount = parts[3], int(parts[4])
+            if tag != "-setboost":
+                amount = self.boosts.get(stat, 0) + (amount if tag == "-boost" else -amount)
+            self.boosts[stat] = max(-6, min(6, amount))
         elif tag == "move":
-            move_id = to_id(parts[3])
-            if parts[-1] in {"[from] ability: Magic Bounce", "[from] ability: Dancer"}:
-                return
-            move = self.moves.get(move_id)
-            if move:
-                move.current_pp = max(0, move.current_pp - 1 - pressure)
-            self.last_move = move
-            self.preparing = False
-            # These tokens describe what the checkpoint last observed. The
-            # engine separately determines whether a boost still affects damage.
-            if move and _MOVES[move_id]["basePower"] > 0:
-                if move.type.name == "Fire":
-                    self.effects.pop(Name("FLASHFIRE"), None)
-                if move.type.name == "Electric":
-                    self.effects.pop(Name("CHARGE"), None)
-            guarding = _MOVES[move_id].get("stallingMove") or move_id in _GUARDS
-            if guarding and parts[-1] not in {"[still]", "[miss]", "[notarget]"}:
-                self.protect_counter += 1
-            else:
-                self.protect_counter = 0
+            self._move(parts, pressure)
         elif tag == "cant":
             self.protect_counter = 0
         elif tag == "-prepare":
@@ -165,8 +181,23 @@ class Member:
             move = self.moves[to_id(parts[4])]
             recovery = 20 if self.ability == "ripen" else 10
             move.current_pp = min(move.max_pp, move.current_pp + recovery)
+        elif tag == "-endability":
+            self.effects[Name("GASTROACID")] = 0
+        elif tag == "-activate" and parts[3] in {
+            "move: Trick",
+            "ability: Wandering Spirit",
+            "ability: Symbiosis",
+        }:
+            # These update items or abilities, without adding a volatile.
+            return
         elif tag in {"-singleturn", "-singlemove", "-start", "-activate"}:
             effect = _effect(parts[3])
+            if effect.name == "TYPECHANGE" and "???" in parts[4]:
+                # Burn Up and Double Shock preserve the lost type's position.
+                self.type_change = tuple(
+                    Name("THREE_QUESTION_MARKS" if t == "???" else t.upper())
+                    for t in parts[4].split("/")
+                )
             if effect.name in {
                 "FEINT",
                 "SHADOWFORCE",
@@ -175,36 +206,82 @@ class Member:
                 "HYPERSPACEHOLE",
             }:
                 self.protect_counter = 0
-            self.effects[effect] = 0
+            self.effects.setdefault(effect, 0)
         elif tag == "-end":
             self.effects.pop(_effect(parts[3]), None)
 
-    def update(self, pokemon: PokemonView) -> None:
+    def _move(self, parts: list[str], pressure: int) -> None:
+        move_id = to_id(parts[3])
+        if move_id == "minimize":
+            # There is no separate -start announcement for Minimize.
+            self.effects.setdefault(Name("MINIMIZE"), 0)
+        if parts[-1] in {"[from] ability: Magic Bounce", "[from] ability: Dancer"}:
+            return
+        self.preparing = False
+        if move_id == "struggle":
+            self.last_move = None
+            self.protect_counter = 0
+            return
+        # A continuation (e.g. Solar Blade or Uproar) has already paid PP.
+        if "[from] lockedmove" in parts or "[from]lockedmove" in parts:
+            self.protect_counter = 0
+            return
+        # Called moves leave the caller as the last move. Its base PP
+        # was spent on the first line. Pressure applies to the target
+        # of the called move, even when that move is also on the sheet.
+        for source in parts[4:]:
+            if caller_id := _CALLERS.get(source):
+                caller = self.moves.get(caller_id)
+                if caller:
+                    caller.current_pp = max(0, caller.current_pp - pressure)
+                self.protect_counter = 0
+                return
+        move = self.moves.get(move_id)
+        # The reference records a chained Round as a called move, with
+        # PP spent only when the call is the final protocol argument.
+        chained = "[from] move: Round" in parts
+        if move and (not chained or parts[-1] == "[from] move: Round"):
+            move.current_pp = max(0, move.current_pp - 1 - pressure)
+        if not chained:
+            self.last_move = move
+        # These tokens describe what the checkpoint last observed. The
+        # engine separately determines whether a boost still affects damage.
+        if move and _MOVES[move_id]["basePower"] > 0:
+            if move.type.name == "Fire":
+                self.effects.pop(Name("FLASHFIRE"), None)
+            if move.type.name == "Electric":
+                self.effects.pop(Name("CHARGE"), None)
+        guarding = _MOVES[move_id].get("stallingMove") or move_id in _GUARDS
+        if guarding and parts[-1] not in {"[still]", "[miss]", "[notarget]"}:
+            self.protect_counter += 1
+        else:
+            self.protect_counter = 0
+
+    def update(self, pokemon: PokemonView, *, shared_display: bool = False) -> None:
         self.species = pokemon.species
+        if self.species == "greninja" and (pokemon.ability or self.sheet_ability) == "battlebond":
+            self.species = "greninjabond"
         self.base_species = pokemon.base_species or self.species
         self.weight = _WEIGHTS[self.species]
         self.base_stats = pokemon.base_stats
         self.level = pokemon.level
-        self.types = tuple(Name(t.upper()) for t in pokemon.types)
-        self.type_1 = self.types[0]
+        self.types = self.type_change or tuple(Name(t.upper()) for t in pokemon.types)
+        self.type_1 = self.types[0] if self.types else Name("THREE_QUESTION_MARKS")
         self.type_2 = self.types[1] if len(self.types) > 1 else None
-        self.boosts = pokemon.boosts
+        # Pikapro collapses identical Illusion displays onto one roster row.
+        # While both are on the field, only the log identifies who was boosted.
+        if not shared_display:
+            self.boosts = dict(pokemon.boosts)
         self.status = Name(pokemon.status.upper()) if pokemon.status else None
-        self.status_counter = pokemon.status_counter
-        if pokemon.status == "tox" and pokemon.active:
-            # The checkpoint counts the turn boundary after the status appears.
-            self.status_counter += 1
         self.revealed |= pokemon.revealed or pokemon.active
         self.fainted = pokemon.fainted
-        # An unseen opponent has no HP reading in the checkpoint's representation.
-        self.current_hp_fraction = (
-            pokemon.current_hp_fraction
-            if pokemon.own or (self.revealed and not self.illusion_cleared)
-            else 0.0
-        )
-        if pokemon.item != "unknown_item":
-            self.item = pokemon.item or None
-        self.ability = pokemon.ability or self.sheet_ability
+        # The public log assigns HP and items to the displayed slot. Only
+        # our own private snapshot can override those readings after a reveal.
+        if pokemon.own:
+            self.current_hp_fraction = pokemon.current_hp_fraction
+            if pokemon.item != "unknown_item":
+                self.item = pokemon.item or None
+        self.ability = self.swapped_ability or pokemon.ability or self.sheet_ability
         target = self.transformed
         if target:
             self.species = target.species
@@ -242,6 +319,7 @@ class Seat:
             for entry, mon in zip(request["side"]["pokemon"], view.team.values(), strict=True)
         }
         _, _, role, packed = opponent_sheet.split("|", 3)
+        self.opponent_role = role
         if role == self.player_role:
             raise ValueError("Expected the opponent's open team sheet")
         self.opponent_team = {
@@ -268,8 +346,15 @@ class Seat:
     def last_move(self, pokemon: Member) -> str | None:
         return pokemon.last_move.id if pokemon.last_move else None
 
+    def _visible_member(self, ident: str) -> Member | None:
+        # Revival Blessing names a reserve without an active slot.
+        if ident[2:4] == ": ":
+            roster = self.team if ident[:2] == self.player_role else self.opponent_team
+            return roster.get(ident)
+        return self._slots.get(ident[:3])
+
     def _hp_before(self, ident: str) -> float | None:
-        mon = self._slots.get(ident[:3])
+        mon = self._visible_member(ident)
         return mon.current_hp_fraction if mon else None
 
     def _shown_member(self, parts: list[str]) -> Member:
@@ -279,14 +364,42 @@ class Seat:
         if role == self.player_role:
             return self.team[role + parts[2][3:]]
         species = to_id(parts[3].split(",")[0])
-        return next(m for m in self.opponent_team.values() if m.species == species)
+        return next(
+            m
+            for m in self.opponent_team.values()
+            if m.species == species or (m.species == "greninjabond" and species == "greninja")
+        )
 
     def _switch(self, parts: list[str]) -> None:
         slot = parts[2][:3]
-        if slot in self._slots:
-            self._slots[slot].leave()
         member = self._shown_member(parts)
-        member.illusion_cleared = False
+        if outgoing := self._slots.get(slot):
+            causes = {to_id(value.removeprefix("[from]")) for value in parts[5:]}
+            if causes & {"batonpass", "movebatonpass"}:
+                member.effects.update(
+                    {
+                        key: value
+                        for key, value in outgoing.effects.items()
+                        if to_id(key.name) in COPYABLE_VOLATILES
+                    }
+                )
+            elif causes & {"shedtail", "moveshedtail"} and Name("SUBSTITUTE") in outgoing.effects:
+                member.effects[Name("SUBSTITUTE")] = outgoing.effects[Name("SUBSTITUTE")]
+            if outgoing.status == Name("TOX"):
+                outgoing.status_counter = 0
+            if slot[:2] != self.player_role and outgoing.ability == "regenerator":
+                # Frozen p0 applies the public switch-out estimate even after
+                # a silent healing line. The next switch supplies actual HP.
+                outgoing.current_hp_fraction = min(1.0, outgoing.current_hp_fraction + 0.33)
+            outgoing.leave()
+        partner = slot[:2] + ("b" if slot[2] == "a" else "a")
+        if self._slots.get(partner) is member:
+            # An Illusion user and its model can occupy both active slots.
+            # Keep the previous display independent until a public reveal.
+            self._slots[partner] = deepcopy(member)
+            member.leave()
+            member.boosts = dict.fromkeys(member.boosts, 0)
+        member.revealed = True
         member.current_hp_fraction = get_hp_fraction(parts[4])
         self._slots[slot] = member
 
@@ -320,7 +433,7 @@ class Seat:
         member.effects.update(shown.effects)
         member.current_hp_fraction = shown.current_hp_fraction
         shown.leave()
-        shown.illusion_cleared = True
+        shown.current_hp_fraction = 0.0
         self._slots[slot] = member
 
     def _read(self, lines: list[str]) -> None:
@@ -332,6 +445,9 @@ class Seat:
                 continue
             self._events.apply_line(parts, tokenizer, self._hp_before)
             if tag in {"upkeep", "turn"}:
+                # A forced replacement can precede the next turn marker.
+                for active in self._slots.values():
+                    active.effects.pop(Name("ROOST"), None)
                 for guard in _GUARDS:
                     self.side_conditions.pop(_effect(guard), None)
                     self.opponent_side_conditions.pop(_effect(guard), None)
@@ -371,6 +487,9 @@ class Seat:
                     conditions[condition] = self.turn
             elif tag in {"switch", "drag"}:
                 self._switch(parts)
+            elif tag in {"-damage", "-heal", "-sethp"}:
+                if member := self._visible_member(parts[2]):
+                    member.current_hp_fraction = get_hp_fraction(parts[3])
             elif len(parts) > 2 and (slot := parts[2][:3]) in self._slots:
                 member = self._slots[slot]
                 if tag == "swap":
@@ -380,6 +499,34 @@ class Seat:
                     self._slots[slot], self._slots[other] = self._slots[other], member
                 elif tag == "replace":
                     self._identify(slot, self._shown_member(parts))
+                elif tag == "-activate" and parts[3] == "ability: Mummy":
+                    target = parts[-1] if parts[-1].startswith("[of] ") else parts[4]
+                    self._slots[target.removeprefix("[of] ")[:3]].swapped_ability = None
+                elif (
+                    tag == "-activate"
+                    and parts[3] in {"Skill Swap", "move: Skill Swap"}
+                    and parts[-1].startswith("[of] ")
+                ):
+                    # Allied swaps omit the two names. Both abilities were
+                    # already disclosed on the sheets.
+                    other = self._slots[parts[-1].removeprefix("[of] ")[:3]]
+                    if parts[4:6] == ["", ""]:
+                        # At zero HP the public parser has already cleared
+                        # temporary abilities. The private party still knows them.
+                        member.swapped_ability, other.swapped_ability = (
+                            other.ability
+                            if other.current_hp_fraction or slot[:2] == self.player_role
+                            else other.sheet_ability,
+                            member.ability,
+                        )
+                    else:
+                        member.swapped_ability, other.swapped_ability = (
+                            to_id(parts[4]),
+                            to_id(parts[5]),
+                        )
+                        member.apply(parts, 0)
+                    member.ability = member.swapped_ability
+                    other.ability = other.swapped_ability
                 elif tag == "-transform":
                     member.transform(self._slots[parts[3][:3]])
                 elif tag == "faint":
@@ -387,6 +534,7 @@ class Seat:
                         for pos, partner in self._slots.items():
                             if pos[:2] == slot[:2]:
                                 partner.effects.pop(Name("COMMANDER"), None)
+                    member.current_hp_fraction = 0.0
                     self._slots.pop(slot).leave()
                 else:
                     member.apply(parts, self._pressure(parts) if tag == "move" else 0)
@@ -406,28 +554,38 @@ class Seat:
             for pos, entry in zip("ab", request["side"]["pokemon"]):
                 slot = self.player_role + pos
                 if entry["active"] and slot in self._slots:
-                    self._identify(slot, self.team[entry["ident"]])
+                    ident = entry["ident"]
+                    shown = self._slots[slot]
+                    if shown.species == self.team[ident].species:
+                        # The private request identifies the original of two copies.
+                        self.team[ident] = shown
+                    else:
+                        self._identify(slot, self.team[ident])
         self.used_mega_evolve = view.used_mega_evolve
         self.opponent_used_mega_evolve = view.opponent_used_mega_evolve
         own = tuple(self.team.values())
         foes = tuple(self.opponent_team.values())
         for mon in view.team.values():
             own[mon.row].update(mon)
-        for mon in view.opponent_team.values():
-            foes[mon.row].update(mon)
-        allies, opponents = view.active_pokemon, view.opponent_active_pokemon
-        if not isinstance(allies, list) or not isinstance(opponents, list):
+        allies = view.active_pokemon
+        if not isinstance(allies, list):
             raise ValueError("Expected doubles active positions")
         self.active_pokemon = [own[m.row] if m and not m.fainted else None for m in allies]
-        self.opponent_active_pokemon = [
-            foes[m.row] if m and not m.fainted else None for m in opponents
-        ]
+        self.opponent_active_pokemon = [self._slots.get(self.opponent_role + pos) for pos in "ab"]
+        # Only the temporary copy made in _switch is outside the roster.
+        shared = any(m is not None and m not in foes for m in self.opponent_active_pokemon)
+        for mon in view.opponent_team.values():
+            member = foes[mon.row]
+            member.update(mon, shared_display=shared and member in self.opponent_active_pokemon)
         self.teampreview = view.teampreview
-        self.wait = False
         self.can_mega_evolve = [False, False]
         if request is None:
-            # No new request. The encoder still uses the last switch list for
-            # presence, even if a switch occurred on the final turn.
+            self.wait = False
+            # The terminal encoder uses the last switch list and any forced
+            # move on the previous request, even after a final-turn switch.
+            for i, active in enumerate(self.active_pokemon):
+                if active and (called := self._sole_moves[i]) and called.id not in active.moves:
+                    active.moves = {called.id: called}
             self.decision = GAME_END_DECISION
             return
         self._request(request, own)
@@ -443,7 +601,11 @@ class Seat:
             if "/" in entry["condition"]:
                 hp = int(entry["condition"].split("/")[1].split()[0])
                 member.stats = {"hp": hp, **entry["stats"]}
-                if target := member.transformed:
+                target = member.transformed
+                if target and target.stats is not None:
+                    # An ally's exact stats are known from our own request.
+                    member.stats = {**target.stats, "hp": hp}
+                elif target:
                     # Frozen p0 substitutes the open sheet's zero-point stats
                     # for copied non-HP stats. Never use the opponent's request.
                     copied = calculate_stats(
@@ -461,16 +623,21 @@ class Seat:
             elif not reviving and not entry["active"] and not member.fainted:
                 reserves.append(member)
         slots = []
+        self._sole_moves: list[Move | None] = [None, None]
         for i, active in enumerate(self.active_pokemon):
             data = request["active"][i] if "active" in request and active else {}
             # Commander leaves all four moves enabled in the request. The
             # private party flag is the evidence that only a pass is possible.
-            commanding = party[i].get("commanding", False)
+            commanding = bool(data) and party[i].get("commanding", False)
             moves = data.get("moves", [])
             if active and not active.is_transformed:
                 active.moves = active.base_moves
-                if len(moves) == 1 and (called := moves[0]["id"]) not in active.moves:
-                    active.moves = {called: Move.from_id(called)}
+                available = [m["id"] for m in moves if not m.get("disabled")]
+                if len(available) == 1:
+                    called = available[0]
+                    if called not in active.moves:
+                        active.moves = {called: Move.from_id(called)}
+                    self._sole_moves[i] = active.moves[called]
             targets = {}
             for move in moves:
                 key = move["id"]

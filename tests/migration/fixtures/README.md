@@ -104,8 +104,8 @@ selected. All other pairs must fail without consuming the decision.
 
 The 100 complete games exercise each ordered pairing of five development teams
 five times with seeds 13000–13099. Choices depend on the available masks.
-Retain the first failing orders when investigating a divergence. These are
-development games. Blind qualification remains open.
+Retain the first failing orders when investigating a divergence. Exclude these
+development games from blind comparisons.
 
 ### Interaction catalog
 
@@ -143,6 +143,22 @@ The frozen events came from pinned Showdown's first player stream after the
 four opening switch-ins, excluding requests, timestamps, turn markers,
 upkeep markers and separators. The live comparison still checks both players'
 full battle sequences and requests. Never refresh expectations from Pikapro.
+
+### Seat regressions
+
+Run the following 18 seeded regressions with the same prerequisites.
+
+```bash
+uv run --locked pytest -q -m migration tests/migration/test_mechanics.py -k seat_regression
+```
+
+[These inputs](seat-regressions.json) came from generated M-D games and
+local team comparisons. They contain packed teams, ordered matchups and
+seeds. Each game draws a 16-byte battle seed followed by legal action pairs
+from the same Python random stream. The pinned Showdown replay supplies
+independent requests and events for both sides. For a trapped switch, verify
+the rejected order, error position, revised request and both decisions.
+Keep these games out of future blind sets.
 
 ### Flash Fire discrepancy
 

@@ -12,6 +12,7 @@ from p0.battle.legality import action_mask, second_action_mask
 from p0.format_config import DECISION_STEP_LIMIT
 from p0.model.observation_builder import ObservationBuilder
 from p0.model.resources import default_runtime_resources
+from p0.pikapro.actions import RetryChoice, to_choice
 from p0.pikapro.native import NativeBattle
 from tests.migration.conftest import PLAYERS, ROOT, Decision, _capture, replay_showdown
 from tests.migration.reference_battle import PikaproBattle
@@ -49,6 +50,7 @@ class Trace:
         self.sheets = self.native.engine.open_team_sheets()
         self.requests: list[list[dict]] = [[], []]
         self.orders: list[str] = []
+        self.errors: list[list[tuple[int, str]]] = [[], []]
         self.builder = ObservationBuilder(default_runtime_resources())
         self.decisions: list[list[Decision]] = [[], []]
 
@@ -80,7 +82,7 @@ class Trace:
                     msg=lambda detail: f"{context} {field} {detail}",
                 )
 
-    def step(self, actions: dict[int, tuple[int, int]]):
+    def step(self, actions: dict[int, tuple[int, int]], *, retry_rng: random.Random | None = None):
         engine = self.battle.engine
         assert not engine.over and actions
         assert tuple(actions) == self.battle.acting_sides()
@@ -89,21 +91,40 @@ class Trace:
             assert (side in actions) == (not request.get("wait"))
             self.requests[side].append(request)
         for side, pair in actions.items():
+            self._submit(side, pair, retry_rng)
+        self.check_views()
+
+    def _submit(self, side: int, pair: tuple[int, int], retry_rng: random.Random | None):
+        engine = self.battle.engine
+        while True:
             view = self.battle.view(side)
             observation = self.builder.build(view)
             mask = action_mask(view.decision)
             second = second_action_mask(view.decision, pair[0])
             assert mask[0, pair[0]] and second[pair[1]]
-            choice = self.battle.submit(side, pair)
-            assert str(self.native.submit(side, pair)) == str(choice)
+            request = self.requests[side][-1]
+            choice = to_choice(view, request, pair)
             self.decisions[side].append(
-                Decision(
-                    side, self.requests[side][-1], str(choice), pair, observation, mask, second
-                )
+                Decision(side, request, str(choice), pair, observation, mask, second)
             )
             self.orders.append(f"p{side + 1} {choice}")
-
-        self.check_views()
+            try:
+                accepted = self.battle.submit(side, pair)
+            except RetryChoice as error:
+                if retry_rng is None:
+                    raise
+                with pytest.raises(RetryChoice) as native:
+                    self.native.submit(side, pair)
+                assert str(native.value) == str(error)
+                self.errors[side].append((len(self.requests[side]), f"|error|{error}"))
+            else:
+                assert str(self.native.submit(side, pair)) == str(accepted) == str(choice)
+                return
+            revised = json.loads(engine.request_json(side))
+            assert revised != request
+            self.requests[side].append(revised)
+            self.check_views()
+            pair = sample_pair(self, side, retry_rng)
 
     def compare(self, turn: int, *, finished: bool = False):
         engine = self.battle.engine
@@ -114,16 +135,27 @@ class Trace:
             turns=turn,
             partial=not finished,
             validateTeams=True,
+            retry=any(self.errors),
         )
         (streams,) = replay_showdown(dict(teams=self.teams, games=[record]))
         for side, lines in enumerate(streams):
-            expected = [json.loads(line[9:]) for line in lines if line.startswith("|request|")]
+            # Rejected orders are decisions too. Verify the error and its
+            # position before comparing both original and revised requests.
+            expected, errors = [], []
+            for line in lines:
+                if line.startswith("|request|"):
+                    expected.append(json.loads(line[9:]))
+                elif line.startswith("|error|"):
+                    errors.append((len(expected), line))
+            assert errors == self.errors[side]
+            if errors:
+                lines = [line for line in lines if not line.startswith("|error|")]
             actual = self.requests[side].copy()
             if not finished:
                 actual.append(json.loads(engine.request_json(side)))
             for i, (received, reference) in enumerate(zip(actual, expected, strict=True)):
                 assert received == reference, (side, i, self.seed.hex())
-            # Independently decode each accepted order from Showdown party/move
+            # Independently decode each submitted order from Showdown party/move
             # positions. A wrong but legal target can otherwise replay perfectly.
             orders = [d.order for d in self.decisions[side]]
             submitted = (
@@ -290,20 +322,42 @@ TEAMS = [
     "seed,matchup", enumerate(list(permutations(range(len(TEAMS)), 2)) * 5, start=13000)
 )
 def test_seeded_games_match_every_request_and_battle_event(seed, matchup):
+    play_seeded([TEAMS[i] for i in matchup], seed)
+
+
+def sample_pair(trace: Trace, side: int, rng: random.Random) -> tuple[int, int]:
+    decision = trace.battle.view(side).decision
+    first = int(rng.choice(np.flatnonzero(action_mask(decision)[0])))
+    second = int(rng.choice(np.flatnonzero(second_action_mask(decision, first))))
+    return first, second
+
+
+def play_seeded(teams: list[str], seed: int, *, retries: bool = False) -> Trace:
     rng = random.Random(seed)
-    trace = Trace([TEAMS[i] for i in matchup], rng.randbytes(16))
+    trace = Trace(teams, rng.randbytes(16))
     for _ in range(DECISION_STEP_LIMIT):
-        actions = {}
-        for side in trace.battle.acting_sides():
-            decision = trace.battle.view(side).decision
-            first = int(rng.choice(np.flatnonzero(action_mask(decision)[0])))
-            second = int(rng.choice(np.flatnonzero(second_action_mask(decision, first))))
-            actions[side] = (first, second)
-        trace.step(actions)
+        actions = {side: sample_pair(trace, side, rng) for side in trace.battle.acting_sides()}
+        trace.step(actions, retry_rng=rng if retries else None)
         if trace.battle.engine.over:
             break
     assert trace.battle.engine.over
+    for side in (0, 1):
+        assert trace.battle.engine.log(side) == trace.native.engine.log(side)
     trace.compare(trace.battle.engine.turn, finished=True)
+    return trace
+
+
+REGRESSIONS = json.loads((ROOT / "fixtures/seat-regressions.json").read_text())
+
+
+@pytest.mark.parametrize("case", REGRESSIONS["games"])
+def test_seat_regression(case):
+    game = REGRESSIONS["games"][case]
+    teams = [REGRESSIONS["teams"][i] for i in game["matchup"]]
+    trace = play_seeded(teams, game["seed"], retries=case == "trapped-switch")
+    if case == "trapped-switch":
+        assert sum(map(len, trace.errors)) == 1
+        assert "trapped" in next(error for seat in trace.errors for _, error in seat)
 
 
 def test_every_preview_pair_selects_exactly_four_distinct_roster_slots_or_is_rejected(battle_type):
