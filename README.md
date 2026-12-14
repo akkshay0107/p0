@@ -152,6 +152,8 @@ Showdown remains the default for training and handles evaluation and live play.
 Corpus construction and other workflows still require poke-env. We pin [Pikapro bd86e07](https://github.com/spedr/pikapro-engine/commit/bd86e0728a719207e564e6a3e05baf08c35d5f27)
 for [Flash Fire parity](tests/migration/fixtures/flash-fire.md). The release
 wheel and this revision both report 0.3.0. Use the locked Git source.
+A [Commander targeting discrepancy](tests/migration/fixtures/commander.md)
+affects visible events and can change HP on this revision.
 
 ### Evaluate or play a checkpoint
 
@@ -233,8 +235,9 @@ now drives Pikapro training. The suite compares it with the patched poke-env
 reference in the recorded games, special requests, all preview pairs and
 [mechanics comparisons](tests/migration/fixtures/README.md#mechanics-coverage).
 A fresh CPU process also exercises the training CLI with poke-env imports
-blocked. The seeded games are development examples. Blind qualification
-and performance measurements remain open.
+blocked. Treat all checked-in games as development examples and use
+fresh teams and seeds for blind comparisons. Training performance remains
+unmeasured.
 
 The default and heavy suites must pass before a commit. Integration tests need Node.js,
 the Showdown submodule and dependencies, and loopback sockets. The default run excludes

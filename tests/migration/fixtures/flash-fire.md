@@ -138,5 +138,5 @@ alone breaks observation parity.
 The [upstream changes](https://github.com/spedr/pikapro-engine/blob/bd86e0728a719207e564e6a3e05baf08c35d5f27/crates/pikapro-py/CHANGELOG.md)
 also affect Commander, Order Up, team generation and validation. Before
 moving back to a release wheel, repeat the unchanged parity checks and
-the README checks on that wheel. Broader held-out qualification remains
-open before switching training defaults.
+the README checks on that wheel. Include the [Commander targeting
+comparison](commander.md) before switching training defaults.
