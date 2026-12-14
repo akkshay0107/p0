@@ -149,9 +149,9 @@ without starting Showdown servers or importing poke-env. Each seat gets its
 own Pikapro player view, private request, visible events and the opponent's
 open sheet. Both backends use the same p0 encoder, collector and PPO update.
 Showdown remains the default for training and handles evaluation and live play.
-Corpus construction and other workflows still require poke-env. We pin [Pikapro bd86e07](https://github.com/spedr/pikapro-engine/commit/bd86e0728a719207e564e6a3e05baf08c35d5f27)
-for [Flash Fire parity](tests/migration/fixtures/flash-fire.md). The release
-wheel and this revision both report 0.3.0. Use the locked Git source.
+Corpus construction and other workflows still require poke-env.
+Use the [locked Pikapro revision](pyproject.toml) for the Flash Fire fix.
+The release wheel reports the same version but lacks that fix.
 A [Commander targeting discrepancy](tests/migration/fixtures/commander.md)
 affects visible events and can change HP on this revision.
 
@@ -221,23 +221,11 @@ git diff --check
 uv build
 ```
 
-The temporary `migration` suite replays seven recorded M-D games with pinned Showdown.
-It rebuilds each seat’s requests, observations and legal masks from the accepted orders
-in `tests/migration/fixtures/showdown.json` and compares them with Pikapro.
-Frozen p0 (`5166934`) tensors, masks, action IDs
-and requests in [the reference fixtures](tests/migration/fixtures/) guard against
-shared parser changes. The suite also checks new collector orders against Showdown,
-retries, series history and native PPO updates and resume. It needs the built
-simulator but no server.
-
-The [independent seat tracker](tests/migration/fixtures/README.md#independent-seat-tracking)
-now drives Pikapro training. The suite compares it with the patched poke-env
-reference in the recorded games, special requests, all preview pairs and
-[mechanics comparisons](tests/migration/fixtures/README.md#mechanics-coverage).
-A fresh CPU process also exercises the training CLI with poke-env imports
-blocked. Treat all checked-in games as development examples and use
-fresh teams and seeds for blind comparisons. Training performance remains
-unmeasured.
+The [migration suite](tests/migration/) needs the built Showdown simulator
+but no server. It checks Pikapro against pinned Showdown for battle mechanics
+and [frozen p0 decisions](tests/migration/fixtures/decisions.npz) from
+`5166934` for checkpoint compatibility. It also tests native PPO training
+and resume. Use fresh teams and seeds for blind comparisons.
 
 The default and heavy suites must pass before a commit. Integration tests need Node.js,
 the Showdown submodule and dependencies, and loopback sockets. The default run excludes
