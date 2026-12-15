@@ -89,6 +89,13 @@ uv run p0-replays scrape --limit-games 50
 uv run p0-replays build-shards
 ```
 
+Reconstruction takes the public log and open sheets. For Illusion, it uses
+Pikapro's channel tracker to keep each opponent display separate until the
+reveal. p0 infers decision boundaries and preserves exact, partial and unknown
+choices. Rebuilding shards and training BC require neither a running Showdown
+server nor poke-env. Use `p0-replays build-shards --force-reconstruct` once
+when moving an existing cache to this tracker.
+
 `build-shards` publishes a dataset folder holding `manifest.json` and `splits.json`,
 and prints the `manifest_path`. Use `create-splits` only when you intentionally want to
 change assignments. BC trains on the newest dataset in `bc.dataset_dir`, which defaults
@@ -227,7 +234,9 @@ and [frozen p0 decisions](tests/migration/fixtures/decisions.npz) from
 `5166934` for checkpoint compatibility. It also tests native PPO training
 and resume. The [replay fixtures](tests/migration/fixtures/replay.md) pair
 public logs with accepted orders and check linked series through shard building,
-CPU BC training and checkpoint evaluation. Run those checks separately with
+CPU BC training and checkpoint evaluation. A fresh process blocks poke-env,
+resumes BC and initializes native PPO from the best BC policy. Run those
+checks separately with
 
 ```bash
 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 uv run pytest -q -m migration \

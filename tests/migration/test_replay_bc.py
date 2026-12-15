@@ -3,6 +3,9 @@
 import gzip
 import json
 import math
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -14,9 +17,11 @@ from p0.format_config import FORMAT
 from p0.replays.compile import compile_payloads
 from p0.replays.dataset import LazyReplayDataset, load_split_manifest
 from p0.replays.scrape import ReplayFetcher, ScrapeConfig
+from p0.teams.corpus_build import write_corpus_manifest
 from p0.teams.spread_usage import SpreadTable
 from p0.training.checkpoint import CheckpointStore
 from tests.migration.conftest import ROOT
+from tests.team_fixtures import default_test_corpus
 
 pytestmark = pytest.mark.migration
 SERIES = ROOT.parent / "fixtures/replays/series"
@@ -120,3 +125,73 @@ def test_bc_cli_trains_and_loads_on_separate_series(tmp_path, catalog, capsys, m
         assert (metrics["decisions"], metrics["exact_count"], metrics["partial_count"]) == counts
         assert metrics["non_finite_values"] == 0
         assert all(math.isfinite(v) for v in metrics.values())
+
+
+def test_replay_to_native_ppo_without_poke_env(tmp_path, catalog):
+    """A fresh interpreter must build, train, resume and transfer the BC policy."""
+    write_corpus_manifest(default_test_corpus(), tmp_path / "all")
+    config = tmp_path / "training.yaml"
+    config.write_text(
+        f"""enable_optim: false
+bc:
+  dataset_dir: {tmp_path / "datasets"}
+  output_dir: {tmp_path / "bc"}
+  batch_decisions: 32
+ppo:
+  initial_policy_checkpoint: {tmp_path / "bc/bc_best_policy.pt"}
+  output_dir: {tmp_path / "ppo"}
+  num_episodes: 10
+  n_envs: 1
+  rollout_steps: 24
+"""
+    )
+    resume = tmp_path / "resume.yaml"
+    resume.write_text(
+        f"""enable_optim: false
+bc:
+  dataset_dir: {tmp_path / "datasets"}
+  output_dir: {tmp_path / "bc"}
+  batch_decisions: 32
+  epochs: 2
+  resume_checkpoint: {tmp_path / "bc/bc_latest_training.pt"}
+"""
+    )
+    script = """
+import sys
+from dataclasses import replace
+from pathlib import Path
+
+sys.modules["poke_env"] = None
+from p0 import paths
+paths.DEFAULT_PATHS = replace(paths.DEFAULT_PATHS, teams_root=Path.cwd())
+from p0.cli import bc, replays, train
+from p0.model.config import ModelConfig
+ModelConfig.baseline = staticmethod(lambda: ModelConfig(32, 4, 1, 64))
+
+replays.main(["build-shards", "--force-reconstruct", "--cache-dir", sys.argv[1],
+              "--output-dir", str(Path.cwd() / "datasets")])
+assert "p0.pikapro.seat" in sys.modules
+for config in sys.argv[2:]:
+    bc.main(["train", "--config", config, "--device", "cpu"])
+assert train.main(["--pikapro", "--config", sys.argv[2]]) == 0
+assert "p0.pikapro.native" in sys.modules
+assert "p0.runtime.showdown" not in sys.modules
+assert "p0.runtime.poke_env_patches" not in sys.modules
+"""
+    subprocess.run(
+        [sys.executable, "-c", script, str(catalog), str(config), str(resume)],
+        cwd=tmp_path,
+        env={**os.environ, "CUDA_VISIBLE_DEVICES": ""},
+        check=True,
+    )
+    store = CheckpointStore()
+    latest = tmp_path / "bc/bc_latest_training.pt"
+    best = tmp_path / "bc/bc_best_policy.pt"
+    assert store.load_episode(latest) == 2
+    for key in ("dataset_id", "split_id"):
+        assert store.load_metadata(latest)[key] == store.load_metadata(best)[key]
+    trained = store.read(tmp_path / "ppo/ppo_checkpoint.pt")
+    assert store.load_episode(trained) == 10
+    metrics = (tmp_path / "ppo/metrics.jsonl").read_text().splitlines()
+    assert [json.loads(row)["step"] for row in metrics] == list(range(1, 11))
+    assert all(json.loads(row)["optimizer_updates"] > 0 for row in metrics)
