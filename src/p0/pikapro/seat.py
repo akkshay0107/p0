@@ -96,6 +96,7 @@ class Member:
         self.sheet_ability = self.ability
         self.status: Name | None = None
         self.status_counter = 0
+        self.fainted = False
         self.revealed = False
         self.boosts: dict[str, int] = {}
         self.current_hp_fraction = 0.0
@@ -237,6 +238,10 @@ class Member:
                 self.protect_counter = 0
                 return
         move = self.moves.get(move_id)
+        # A disguise can use moves outside the displayed sheet. Frozen p0
+        # retains these for stat estimation even beyond the four move tokens.
+        if move is None and self.sheet_ability and not self.is_transformed:
+            move = self.moves[move_id] = Move.from_id(move_id)
         # The reference records a chained Round as a called move, with
         # PP spent only when the call is the final protocol argument.
         chained = "[from] move: Round" in parts
@@ -274,10 +279,10 @@ class Member:
             self.boosts = dict(pokemon.boosts)
         self.status = Name(pokemon.status.upper()) if pokemon.status else None
         self.revealed |= pokemon.revealed or pokemon.active
-        self.fainted = pokemon.fainted
         # The public log assigns HP and items to the displayed slot. Only
         # our own private snapshot can override those readings after a reveal.
         if pokemon.own:
+            self.fainted = pokemon.fainted
             self.current_hp_fraction = pokemon.current_hp_fraction
             if pokemon.item != "unknown_item":
                 self.item = pokemon.item or None
@@ -328,6 +333,10 @@ class Seat:
         }
         self._events = SpatialEventRecorder(player_role=self.player_role)
         self._slots: dict[str, Member] = {}
+        self._twins: dict[Member, Member] = {}
+        self._illusion = next(
+            (m for m in self.opponent_team.values() if m.sheet_ability == "illusion"), None
+        )
         self.stat_cache: dict[Any, Any] = {}
         self.fields: dict[Name, int] = {}
         self.weather: dict[Name, int] = {}
@@ -370,6 +379,26 @@ class Seat:
             if m.species == species or (m.species == "greninjabond" and species == "greninja")
         )
 
+    def _depart(self, slot: str, leaving: Member) -> None:
+        # The remaining active display takes the roster row when its
+        # same-species partner leaves. Keep both histories until a reveal.
+        if slot[:2] != self.opponent_role or self._illusion is None:
+            return
+        partner = self._slots.get(slot[:2] + ("b" if slot[2] == "a" else "a"))
+        if partner and partner.base_species == leaving.base_species:
+            for key, member in self.opponent_team.items():
+                if member is leaving:
+                    self.opponent_team[key] = partner
+            self._twins[partner] = leaving
+
+    def _reveal(self, shown: Member) -> None:
+        # Mirror the frozen public tracker. A revealed disguise returns its
+        # row to the other display, including that display's recorded item.
+        for key, member in self.opponent_team.items():
+            twin = self._twins.get(member)
+            if twin and (member is shown or twin.fainted):
+                self.opponent_team[key] = self._twins.pop(member)
+
     def _switch(self, parts: list[str]) -> None:
         slot = parts[2][:3]
         member = self._shown_member(parts)
@@ -392,13 +421,25 @@ class Seat:
                 # a silent healing line. The next switch supplies actual HP.
                 outgoing.current_hp_fraction = min(1.0, outgoing.current_hp_fraction + 0.33)
             outgoing.leave()
+            self._depart(slot, outgoing)
         partner = slot[:2] + ("b" if slot[2] == "a" else "a")
-        if self._slots.get(partner) is member:
+        if self._slots.get(partner) is member and member in self._twins:
+            key = next(k for k, m in self.opponent_team.items() if m is member)
+            member = self.opponent_team[key] = self._twins.pop(member)
+        elif self._slots.get(partner) is member:
             # An Illusion user and its model can occupy both active slots.
             # Keep the previous display independent until a public reveal.
             self._slots[partner] = deepcopy(member)
             member.leave()
             member.boosts = dict.fromkeys(member.boosts, 0)
+        if member is self._illusion:
+            self._reveal(member)
+        elif member.fainted and self._illusion and slot[:2] == self.opponent_role:
+            # A displayed faint cannot belong to a returning member. A
+            # Revival Blessing heal would already have cleared the faint.
+            self._illusion.fainted = True
+            self._illusion.current_hp_fraction = 0.0
+        member.fainted = False
         member.revealed = True
         member.current_hp_fraction = get_hp_fraction(parts[4])
         self._slots[slot] = member
@@ -432,6 +473,9 @@ class Seat:
         member.preparing = shown.preparing
         member.effects.update(shown.effects)
         member.current_hp_fraction = shown.current_hp_fraction
+        if slot[:2] == self.opponent_role:
+            self._depart(slot, shown)
+            self._reveal(shown)
         shown.leave()
         shown.current_hp_fraction = 0.0
         self._slots[slot] = member
@@ -490,6 +534,8 @@ class Seat:
             elif tag in {"-damage", "-heal", "-sethp"}:
                 if member := self._visible_member(parts[2]):
                     member.current_hp_fraction = get_hp_fraction(parts[3])
+                    if tag == "-heal" and member.current_hp_fraction:
+                        member.fainted = False
             elif len(parts) > 2 and (slot := parts[2][:3]) in self._slots:
                 member = self._slots[slot]
                 if tag == "swap":
@@ -535,7 +581,9 @@ class Seat:
                             if pos[:2] == slot[:2]:
                                 partner.effects.pop(Name("COMMANDER"), None)
                     member.current_hp_fraction = 0.0
+                    member.fainted = True
                     self._slots.pop(slot).leave()
+                    self._depart(slot, member)
                 else:
                     member.apply(parts, self._pressure(parts) if tag == "move" else 0)
 
