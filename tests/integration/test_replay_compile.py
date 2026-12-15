@@ -32,7 +32,11 @@ _GOLDEN_REPLAY_PATHS = tuple(
     sorted(
         path
         for format_id in (FORMAT.battle_format, FORMAT.bo3_format)
-        for path in _GOLDEN_REPLAY_DIRECTORY.glob(f"{format_id}-*.json")
+        for directory in (
+            _GOLDEN_REPLAY_DIRECTORY,
+            Path(__file__).parents[1] / "fixtures/replays/series",
+        )
+        for path in directory.glob(f"{format_id}-*.json")
     )
 )
 

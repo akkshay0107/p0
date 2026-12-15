@@ -225,7 +225,17 @@ The [migration suite](tests/migration/) needs the built Showdown simulator
 but no server. It checks Pikapro against pinned Showdown for battle mechanics
 and [frozen p0 decisions](tests/migration/fixtures/decisions.npz) from
 `5166934` for checkpoint compatibility. It also tests native PPO training
-and resume. Use fresh teams and seeds for blind comparisons.
+and resume. The [replay fixtures](tests/migration/fixtures/replay.md) pair
+public logs with accepted orders and check linked series through shard building,
+CPU BC training and checkpoint evaluation. Run those checks separately with
+
+```bash
+OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 uv run pytest -q -m migration \
+  tests/migration/test_public_replay.py tests/migration/test_replay_mechanics.py \
+  tests/migration/test_replay_bc.py
+```
+
+Use fresh teams, seeds and series for blind comparisons.
 
 The default and heavy suites must pass before a commit. Integration tests need Node.js,
 the Showdown submodule and dependencies, and loopback sockets. The default run excludes

@@ -684,3 +684,11 @@ def test_simultaneous_last_faints_use_showdown_result():
     assert events[-1] == "|win|Bob"
     assert trace.native.engine.winner == 1
     assert not trace.native.acting_sides()
+
+
+@pytest.mark.parametrize("seed", [13121412, 13121413])
+def test_illusion_reveals_beside_mega_and_after_item_consumption(seed):
+    from tests.migration.test_requests import ZOROARK
+
+    trace = play_seeded([team(ZOROARK, INDEEDEE), team(MILO, BIRD)], seed)
+    assert any(line.startswith("|replace|p1") for line in trace.native.engine.log(1))

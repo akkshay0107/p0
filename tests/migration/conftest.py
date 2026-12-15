@@ -53,6 +53,7 @@ class Game(NamedTuple):
     decisions: list[Decision]
     winner: int
     turns: int
+    spectator: list[str]
 
 
 def _slot_action(battle: DoubleBattle, position: int, choice: str) -> int:
@@ -148,7 +149,10 @@ def replay_showdown(fixture: dict[str, Any]) -> list[list[list[str]]]:
 
 @pytest.fixture(scope="session")
 def showdown_streams(showdown_assets):
-    return replay_showdown(json.loads((ROOT / "fixtures/showdown.json").read_text()))
+    fixture = json.loads((ROOT / "fixtures/showdown.json").read_text())
+    for record in fixture["games"]:
+        record["spectator"] = True
+    return replay_showdown(fixture)
 
 
 @pytest.fixture(
@@ -202,13 +206,14 @@ def capture_game(index: int, streams: list[list[str]]) -> Game:
     teams = record.get("teams", fixture["teams"])
     winner = int(record["winner"][1]) - 1
     seats = []
-    for side, lines in enumerate(streams):
+    p1, p2, spectator = streams
+    for side, lines in enumerate((p1, p2)):
         assert f"|win|{PLAYERS[winner]}" in lines
         orders = [line[3:] for line in record["orders"] if line.startswith(f"p{side + 1} ")]
         seats.append(iter(_capture(side, teams[side], lines, orders)))
     decisions = [next(seats[int(line[1]) - 1]) for line in record["orders"]]
     seed = bytes.fromhex(record["seed"].removeprefix("sodium,").ljust(64, "0"))
-    return Game(teams, seed, decisions, winner, record["turns"])
+    return Game(teams, seed, decisions, winner, record["turns"], spectator)
 
 
 @pytest.fixture(params=[PikaproBattle, NativeBattle], ids=["poke-env", "native"])

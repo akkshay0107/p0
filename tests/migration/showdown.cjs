@@ -15,8 +15,10 @@ async function collect(stream, allowErrors) {
 
 async function replay(game) {
     const stream = new BattleStream({noCatch: true, keepAlive: true});
-    const {p1, p2} = getPlayerStreams(stream);
-    const views = Promise.all([collect(p1, game.retry), collect(p2, game.retry)]);
+    const {p1, p2, spectator} = getPlayerStreams(stream);
+    const channels = [collect(p1, game.retry), collect(p2, game.retry)];
+    if (game.spectator) channels.push(collect(spectator, false));
+    const views = Promise.all(channels);
     const start = {formatid: process.argv[2], seed: game.seed};
     await stream.write(">start " + JSON.stringify(start));
     for (const [i, team] of (game.teams ?? teams).entries()) {
