@@ -61,6 +61,30 @@ class TestReplayProtocolAndGrouping:
 
 
 class TestReplayInputContract:
+    def test_array_entry_cannot_implicitly_feed_a_second_event(self) -> None:
+        payload = sample_replay_payload("multi")
+        lines = str(payload["log"]).splitlines()
+        array_payload = {**payload, "log": lines}
+        string_doc = parse_replay_payload(payload)
+        array_doc = parse_replay_payload(array_payload)
+        for source, document in ((payload, string_doc), (array_payload, array_doc)):
+            expected = json.dumps(source, sort_keys=True, separators=(",", ":")).encode()
+            assert document.raw_payload == expected
+        assert replace(array_doc, raw_payload=string_doc.raw_payload) == string_doc
+        lines[0] += '\n|request|{"wait":true}'
+        with pytest.raises(ReplayParseError, match="one protocol line"):
+            parse_replay_payload({**payload, "log": lines})
+
+    @pytest.mark.parametrize("field", ["name", "species"])
+    def test_decoded_sheet_identifier_cannot_add_protocol_fields(self, field) -> None:
+        payload = sample_replay_payload("sheet")
+        lines = str(payload["log"]).splitlines()
+        team = json.loads(lines[2].removeprefix("|showteam|p1|"))
+        team[0][field] = "Pikachu\n|turn|42"
+        lines[2] = "|showteam|p1|" + json.dumps(team)
+        with pytest.raises(ReplayParseError, match="protocol delimiters"):
+            parse_replay_payload({**payload, "log": lines})
+
     @pytest.mark.parametrize(
         "chat_lines",
         (

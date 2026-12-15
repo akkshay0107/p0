@@ -196,6 +196,10 @@ def _protocol_lines(log: Any) -> tuple[ProtocolLine, ...]:
     if isinstance(log, list):
         if not all(isinstance(line, str) for line in log):
             raise ReplayParseError("Replay log arrays must contain strings")
+        # A channel accepts multiple messages per feed. Each array element
+        # must be exactly one event so none can bypass classification.
+        if any("\n" in line or "\r" in line for line in log):
+            raise ReplayParseError("Expected one protocol line per replay log entry")
         lines = log
     elif isinstance(log, str):
         lines = log.splitlines()
@@ -291,6 +295,8 @@ def _parse_mapping_ots_member(
     if nickname_value is not None and not isinstance(nickname_value, str):
         raise ReplayParseError("OTS name must be a string when present")
     nickname = nickname_value or species
+    if any(c in value for value in (nickname, species) for c in "|\r\n"):
+        raise ReplayParseError("OTS identifiers cannot contain protocol delimiters")
     raw = orjson.dumps(entry, option=orjson.OPT_SORT_KEYS).decode("utf-8")
     return OTSMember(
         member_id=ReplayMemberId(side, roster_index),
