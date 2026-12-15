@@ -1651,7 +1651,7 @@ def reduce_replay_state(
     any_illusion = any(illusion_sides)
     initial = reducer.snapshot(-1).members if any_illusion else ()
     public = tuple(
-        PublicReplayTracker(replay_id, ots, initial, perspective=1 - side) if has_illusion else None
+        PublicReplayTracker(ots, initial, perspective=1 - side) if has_illusion else None
         for side, has_illusion in enumerate(illusion_sides)
     )
     snapshots: list[ReplayBattleState] = []

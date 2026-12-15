@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import logging
 from functools import lru_cache
 
-from poke_env.battle import DoubleBattle, Pokemon
-from poke_env.teambuilder.teambuilder_pokemon import TeambuilderPokemon
+import orjson
+from pikapro.rl import ChannelSession
 
-from p0.battle.views import PokemonView
+from p0.format_config import FORMAT
+from p0.pikapro.seat import Member, VisibleState
 from p0.replays.identity import normalize_showdown_id
 from p0.replays.reconstruction.resolution import ResolvedProtocolEvent
 from p0.replays.reconstruction.state import (
@@ -21,60 +21,68 @@ from p0.replays.reconstruction.state import (
     move_state,
 )
 from p0.replays.schema import OTSData
-from p0.runtime.poke_env_battle_adapter import PokeEnvBattleView
-from p0.runtime.poke_env_patches import install
-
-_LOGGER = logging.getLogger(__name__)
 
 
 class PublicReplayTracker:
-    """Use the owner's known identities and chronological public opponent displays."""
+    """Track the opponent's displayed identities independently of later reveals."""
 
     def __init__(
         self,
-        replay_id: str,
         ots: tuple[OTSData, OTSData],
         initial: tuple[ReplayPokemonState, ...],
         *,
         perspective: int,
     ) -> None:
-        install()
-        self._battle = DoubleBattle(replay_id, "public-reconstruction", _LOGGER, gen=9)
-        for side in (0, 1):
-            username = "public-reconstruction" if side == perspective else "public-opponent"
-            self._battle.parse_message(["", "player", f"p{side + 1}", username, "", ""])
-        self._view = PokeEnvBattleView(self._battle)
-        self._perspective = perspective
-        self._ots = ots
-        initial_by_member = {member.member_id: member for member in initial}
-        self._initial: dict[str, ReplayPokemonState] = {}
-        self._snapshots: dict[Pokemon, tuple[tuple[object, ...], ReplayPokemonState]] = {}
-        for sheet in ots:
-            role = sheet.side.value
-            for member in sheet.members:
-                key = f"{role}: {member.nickname}"
-                mon = self._battle.get_pokemon(key, details=f"{member.species}, L{member.level}")
-                team_member = TeambuilderPokemon(
-                    nickname=member.nickname,
-                    species=member.species,
+        own, foe = ots[perspective], ots[1 - perspective]
+        self._own = own
+        self._initial = tuple(m for m in initial if m.member_id.side == foe.side)
+        self._channel = ChannelSession(FORMAT.bo3_format)
+        self._channel.feed_many(
+            f"|poke|{foe.side}|{member.species}, L{member.level}|" for member in foe.members
+        )
+        # ChannelSession buffers events until a request identifies the observer.
+        # Bootstrap with only sheet identifiers. No HP, stats, selection or legal
+        # choices enter this wait message. It never defines a replay decision.
+        party = [
+            {
+                "ident": f"{own.side}: {member.nickname}",
+                "details": f"{member.species}, L{member.level}",
+            }
+            for member in own.members
+        ]
+        wait = {"wait": True, "side": {"id": own.side, "pokemon": party}}
+        self._channel.feed("|request|" + orjson.dumps(wait).decode())
+        view = self._channel.view
+        rosters = []
+        for sheet, team in ((own, view.team), (foe, view.opponent_team)):
+            roster = {}
+            for member, pokemon in zip(sheet.members, team.values(), strict=True):
+                mon = Member(
+                    pokemon,
+                    moves=member.moves,
                     item=member.item,
                     ability=member.ability,
-                    moves=list(member.moves),
                     nature=member.nature,
-                    level=member.level,
                 )
-                self._battle.apply_teambuilder_team(role, [team_member], [mon])
-                if sheet.side.side_index != perspective:
-                    self._initial[mon.base_species] = initial_by_member[member.member_id]
+                if sheet is own:
+                    # Own displays matter for Pressure and Transform. A wait
+                    # without private stats carries no ability information.
+                    mon.update(pokemon)
+                    mon.ability = mon.sheet_ability
+                roster[f"{sheet.side}: {member.nickname}"] = mon
+            rosters.append(roster)
+        self._state = VisibleState(own.side, rosters[0], rosters[1])
+        self._state.update_opponents(view)
+        self._snapshots: dict[Member, ReplayPokemonState] = {}
 
     def apply(self, resolved: ResolvedProtocolEvent) -> None:
         event = resolved.event
         parts = event.raw_line.split("|")
         for reference in resolved.pokemon_refs:
             member_id = reference.member_id
-            if member_id is None or member_id.side.side_index != self._perspective:
+            if member_id is None or member_id.side != self._own.side:
                 continue
-            member = self._ots[self._perspective].members[member_id.roster_index]
+            member = self._own.members[member_id.roster_index]
             index = reference.argument_index + 2
             prefix = parts[index].split(":", 1)[0]
             parts[index] = f"{prefix}: {member.nickname}"
@@ -84,119 +92,72 @@ class PublicReplayTracker:
                 and normalize_showdown_id(member.ability) == "illusion"
             ):
                 parts[3] = f"{member.species}, L{member.level}"
-        self._battle.parse_message(parts)
+        line = "|".join(parts)
+        self._state.read_lines([line])
+        self._channel.feed(line)
+        self._state.update_opponents(self._channel.view)
 
     def snapshot(self) -> PublicSideState:
-        team = self._battle.opponent_team
-        active = self._battle.opponent_active_pokemon
-        shown = self._view.opponent_active_pokemon
-        by_base = {mon.base_species: mon for mon in team.values()}
-        entries = tuple(by_base[base] for base in self._initial)
-        views = dict(zip(active, shown, strict=True))
+        entries = self._state.opponent_team.values()
+        active = self._state.opponent_active_pokemon
         snapshots = {
-            mon: self._snapshot(mon, views.get(mon, mon))
+            mon: self._snapshot(mon)
             for mon in dict.fromkeys((*entries, *active))
             if mon is not None
         }
         active_states = tuple(None if mon is None else snapshots[mon] for mon in active)
-        self._snapshots = {mon: self._snapshots[mon] for mon in snapshots}
+        self._snapshots = snapshots
         return PublicSideState(
             tuple(snapshots[mon] for mon in entries), (active_states[0], active_states[1])
         )
 
-    def _snapshot(self, raw: Pokemon, view: PokemonView) -> ReplayPokemonState:
-        """
-        Copy changed public values, retaining an earlier immutable state otherwise.
-
-        Arguments:
-          raw: tracked Pokemon, including separate copies of the same disguise
-          view: live values, with the live adapter's Transform handling
-
-        Returns:
-          an immutable member state shared while its tracked values stay equal
-        """
-        form_name, base_name = view.species, view.base_species
-        nature, hp, status = view.nature, view.current_hp_fraction, view.status
-        item, ability = view.item, view.ability or "unknown"
-        types, base_stats, weight = tuple(view.types), tuple(view.base_stats.items()), view.weight
-        moves = tuple((move.id, move.current_pp, move.max_pp) for move in view.moves.values())
-        boosts, effects = tuple(view.boosts.items()), tuple(view.effects.items())
-        transformed, revealed, fainted = raw.transformed, view.revealed, view.fainted
-        first_turn, status_counter = view.first_turn, view.status_counter
-        protect_counter, preparing = view.protect_counter, view.preparing
-        last_move = None if view.last_move is None else view.last_move.id
-        values = (
-            form_name,
-            base_name,
-            nature,
-            hp,
-            status,
-            item,
-            ability,
-            types,
-            base_stats,
-            weight,
-            moves,
-            boosts,
-            effects,
-            transformed,
-            revealed,
-            fainted,
-            first_turn,
-            status_counter,
-            protect_counter,
-            preparing,
-            last_move,
-        )
-        previous = self._snapshots.get(raw)
-        if previous is not None and previous[0] == values:
-            return previous[1]
-
-        initial = self._initial[raw.base_species]
+    def _snapshot(self, view: Member) -> ReplayPokemonState:
+        # Transform changes the displayed species. A duplicate display can
+        # share a roster index, but never the other display's snapshot.
+        initial = self._initial[view.row]
         species = dex_indexes()[0]
-        form = species[normalize_showdown_id(form_name or initial.current_form)].species
-        type_names = tuple(value.name.title() for value in types)
-        move_states = tuple(_public_move(*move) for move in moves)
+        form = species[view.species].species
+        moves = tuple(_public_move(m.id, m.current_pp, m.max_pp) for m in view.moves.values())
+        ability = view.ability or "unknown"
         transform = (
             TransformSnapshot(
                 form,
-                weight,
-                tuple((name, value) for name, value in base_stats if name != "hp"),
+                view.weight,
+                tuple((name, value) for name, value in view.base_stats.items() if name != "hp"),
                 ability,
-                move_states,
+                moves,
             )
-            if transformed
+            if view.is_transformed
             else None
         )
-        state = ReplayPokemonState(
-            member_id=initial.member_id,
-            nickname=initial.nickname,
-            original_species=species[normalize_showdown_id(base_name)].base_species,
+        state = initial._replace(
+            original_species=species[view.base_species].base_species,
             current_form=form,
-            nature=nature or "",
-            level=initial.level,
-            hp_fraction=hp,
-            status=None if status is None else status.name.lower(),
-            item=item,
+            nature=view.nature or "",
+            hp_fraction=view.current_hp_fraction,
+            status=None if view.status is None else view.status.name.lower(),
+            item=view.item,
             ability=AbilityState(ability),
-            current_types=type_names,
-            base_stats=base_stats,
-            weight=weight,
-            moves=move_states,
-            boosts=boosts,
-            effects=tuple((normalize_showdown_id(effect.name), count) for effect, count in effects),
+            current_types=tuple(t.name.title() for t in view.types),
+            base_stats=tuple(view.base_stats.items()),
+            weight=view.weight,
+            moves=moves,
+            boosts=tuple(view.boosts.items()),
+            effects=tuple(
+                (normalize_showdown_id(effect.name), count)
+                for effect, count in view.effects.items()
+            ),
             transform=transform,
-            revealed=revealed,
-            selected=initial.selected,
-            fainted=fainted,
-            active_turns=int(first_turn),
-            status_counter=status_counter,
-            protect_counter=protect_counter,
-            preparing="preparing" if preparing else None,
-            last_move=last_move,
+            revealed=view.revealed,
+            fainted=view.fainted,
+            active_turns=int(view.first_turn),
+            status_counter=view.status_counter,
+            protect_counter=view.protect_counter,
+            preparing="preparing" if view.preparing else None,
+            last_move=None if view.last_move is None else view.last_move.id,
         )
-        self._snapshots[raw] = (values, state)
-        return state
+        previous = self._snapshots.get(view)
+        return previous if previous is not None and previous == state else state
 
 
 @lru_cache(maxsize=1 << 14)
