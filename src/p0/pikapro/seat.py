@@ -81,18 +81,22 @@ _ONE_TURN = frozenset(
 class Member:
     """A stable roster row, including the two allies omitted after preview."""
 
-    def __init__(self, pokemon: PokemonView, sheet: str | None = None):
+    def __init__(
+        self,
+        pokemon: PokemonView,
+        *,
+        moves: tuple[str, ...] | None = None,
+        nature: str = "",
+        item: str = "",
+        ability: str = "",
+    ):
+        self.row = pokemon.row
         self.stats: dict[str, int] | None = None
-        self.nature: str | None = None
-        self.item: str | None = None
-        self.ability: str | None = None
-        moves = list(pokemon.moves)
-        if sheet is not None:
-            _, _, item, ability, ids, nature, *_ = sheet.split("|")
-            self.nature = to_id(nature) or None
-            self.item = to_id(item) or None
-            self.ability = to_id(ability) or None
-            moves = [to_id(move) for move in ids.split(",")]
+        self.nature = to_id(nature) or None
+        self.item = to_id(item) or None
+        self.ability = to_id(ability) or None
+        if moves is None:
+            moves = tuple(pokemon.moves)
         self.sheet_ability = self.ability
         self.status: Name | None = None
         self.status_counter = 0
@@ -100,13 +104,18 @@ class Member:
         self.revealed = False
         self.boosts: dict[str, int] = {}
         self.current_hp_fraction = 0.0
-        self.base_moves = {key: Move.from_id(key) for key in moves}
+        self.base_moves = {key: Move.from_id(key) for key in map(to_id, moves)}
         # Like the live adapter, leave selection to the encoder's evidence
         # from active slots, available switches and faints.
         self.selected_in_teampreview = False
         self.effects: dict[Name, int] = {}
         self.untransformed_stats: dict[str, int] | None = None
         self.leave()
+
+    @classmethod
+    def from_packed(cls, pokemon: PokemonView, sheet: str) -> Member:
+        _, _, item, ability, ids, nature, *_ = sheet.split("|")
+        return cls(pokemon, moves=tuple(ids.split(",")), nature=nature, item=item, ability=ability)
 
     def leave(self) -> None:
         if self.untransformed_stats is not None:
@@ -118,6 +127,7 @@ class Member:
         self.type_change: tuple[Name, ...] | None = None
         self.swapped_ability: str | None = None
         self.active_turns = 0
+        self.boosts = dict.fromkeys(self.boosts, 0)
         self.effects.clear()
         self.last_move: Move | None = None
         self.preparing = False
@@ -141,6 +151,13 @@ class Member:
     @property
     def first_turn(self) -> bool:
         return self.active_turns == 1
+
+    def set_condition(self, condition: str) -> None:
+        # A switch can reuse a previously statused display for a healthy
+        # disguise. Follow the slot until replace identifies the actor.
+        self.current_hp_fraction = get_hp_fraction(condition)
+        status = condition.partition(" ")[2]
+        self.status = Name(status.upper()) if status else None
 
     def next_turn(self) -> None:
         self.active_turns += 1
@@ -277,11 +294,11 @@ class Member:
         # While both are on the field, only the log identifies who was boosted.
         if not shared_display:
             self.boosts = dict(pokemon.boosts)
-        self.status = Name(pokemon.status.upper()) if pokemon.status else None
         self.revealed |= pokemon.revealed or pokemon.active
         # The public log assigns HP and items to the displayed slot. Only
         # our own private snapshot can override those readings after a reveal.
         if pokemon.own:
+            self.status = Name(pokemon.status.upper()) if pokemon.status else None
             self.fainted = pokemon.fainted
             self.current_hp_fraction = pokemon.current_hp_fraction
             if pokemon.item != "unknown_item":
@@ -312,48 +329,24 @@ def _targets(target: str, position: int) -> tuple[int, ...]:
     return (0,)
 
 
-class Seat:
-    """One seat owns its roster, event interval and latest private request."""
+class VisibleState:
+    """Roster and slot history shared by public channels and native seats."""
 
-    def __init__(self, view: BattleView, request: dict[str, Any], opponent_sheet: str):
-        if not view.teampreview or not request.get("teamPreview"):
-            raise ValueError("Seat tracking must begin at team preview")
-        self.player_role: str = request["side"]["id"]
-        self.team = {
-            entry["ident"]: Member(mon)
-            for entry, mon in zip(request["side"]["pokemon"], view.team.values(), strict=True)
-        }
-        _, _, role, packed = opponent_sheet.split("|", 3)
-        self.opponent_role = role
-        if role == self.player_role:
-            raise ValueError("Expected the opponent's open team sheet")
-        self.opponent_team = {
-            f"{role}: {sheet.partition('|')[0]}": Member(mon, sheet)
-            for sheet, mon in zip(packed.split("]"), view.opponent_team.values(), strict=True)
-        }
-        self._events = SpatialEventRecorder(player_role=self.player_role)
+    def __init__(self, player_role: str, team: dict[str, Member], opponent_team: dict[str, Member]):
+        self.player_role = player_role
+        self.opponent_role = "p2" if player_role == "p1" else "p1"
+        self.team = team
+        self.opponent_team = opponent_team
         self._slots: dict[str, Member] = {}
         self._twins: dict[Member, Member] = {}
         self._illusion = next(
             (m for m in self.opponent_team.values() if m.sheet_ability == "illusion"), None
         )
-        self.stat_cache: dict[Any, Any] = {}
         self.fields: dict[Name, int] = {}
         self.weather: dict[Name, int] = {}
         self.side_conditions: dict[Name, int] = {}
         self.opponent_side_conditions: dict[Name, int] = {}
         self.turn = 0
-        self.refresh(view, request, [])
-
-    @property
-    def spatial_events(self):
-        return self._events.pending()
-
-    def consume(self) -> None:
-        self._events.consume()
-
-    def last_move(self, pokemon: Member) -> str | None:
-        return pokemon.last_move.id if pokemon.last_move else None
 
     def _visible_member(self, ident: str) -> Member | None:
         # Revival Blessing names a reserve without an active slot.
@@ -376,7 +369,8 @@ class Seat:
         return next(
             m
             for m in self.opponent_team.values()
-            if m.species == species or (m.species == "greninjabond" and species == "greninja")
+            if not m.is_transformed
+            and (m.species == species or (m.species == "greninjabond" and species == "greninja"))
         )
 
     def _depart(self, slot: str, leaving: Member) -> None:
@@ -431,7 +425,6 @@ class Seat:
             # Keep the previous display independent until a public reveal.
             self._slots[partner] = deepcopy(member)
             member.leave()
-            member.boosts = dict.fromkeys(member.boosts, 0)
         if member is self._illusion:
             self._reveal(member)
         elif member.fainted and self._illusion and slot[:2] == self.opponent_role:
@@ -441,7 +434,7 @@ class Seat:
             self._illusion.current_hp_fraction = 0.0
         member.fainted = False
         member.revealed = True
-        member.current_hp_fraction = get_hp_fraction(parts[4])
+        member.set_condition(parts[4])
         self._slots[slot] = member
 
     def _pressure(self, parts: list[str]) -> int:
@@ -473,6 +466,7 @@ class Seat:
         member.preparing = shown.preparing
         member.effects.update(shown.effects)
         member.current_hp_fraction = shown.current_hp_fraction
+        member.status, shown.status = shown.status, None
         if slot[:2] == self.opponent_role:
             self._depart(slot, shown)
             self._reveal(shown)
@@ -480,14 +474,15 @@ class Seat:
         shown.current_hp_fraction = 0.0
         self._slots[slot] = member
 
-    def _read(self, lines: list[str]) -> None:
+    def read_lines(self, lines: list[str], recorder: SpatialEventRecorder | None = None) -> None:
         """Record before applying each line, including intermediate HP changes."""
         for line in lines:
             parts = line.split("|")
             tag = parts[1]
             if tag in {"t:", "uhtml", "uhtmlchange"}:
                 continue
-            self._events.apply_line(parts, tokenizer, self._hp_before)
+            if recorder is not None:
+                recorder.apply_line(parts, tokenizer, self._hp_before)
             if tag in {"upkeep", "turn"}:
                 # A forced replacement can precede the next turn marker.
                 for active in self._slots.values():
@@ -533,7 +528,18 @@ class Seat:
                 self._switch(parts)
             elif tag in {"-damage", "-heal", "-sethp"}:
                 if member := self._visible_member(parts[2]):
-                    member.current_hp_fraction = get_hp_fraction(parts[3])
+                    member.set_condition(parts[3])
+                    # Item attribution belongs to the display too. Healing
+                    # after consumption must not restore an expended berry.
+                    if len(parts) == 5 and parts[4].startswith("[from] item:"):
+                        item = to_id(parts[4].split(":", 1)[1])
+                        if tag == "-damage" or (
+                            tag == "-heal"
+                            and member.item
+                            and "berry" not in item
+                            and "herb" not in item
+                        ):
+                            member.item = item
                     if tag == "-heal" and member.current_hp_fraction:
                         member.fainted = False
             elif len(parts) > 2 and (slot := parts[2][:3]) in self._slots:
@@ -582,10 +588,54 @@ class Seat:
                                 partner.effects.pop(Name("COMMANDER"), None)
                     member.current_hp_fraction = 0.0
                     member.fainted = True
+                    member.status = Name("FNT")
                     self._slots.pop(slot).leave()
                     self._depart(slot, member)
                 else:
                     member.apply(parts, self._pressure(parts) if tag == "move" else 0)
+
+    def update_opponents(self, view: BattleView) -> None:
+        foes = tuple(self.opponent_team.values())
+        self.opponent_active_pokemon = [self._slots.get(self.opponent_role + pos) for pos in "ab"]
+        # Only the temporary copy made in _switch is outside the roster.
+        shared = any(m is not None and m not in foes for m in self.opponent_active_pokemon)
+        for mon in view.opponent_team.values():
+            member = foes[mon.row]
+            member.update(mon, shared_display=shared and member in self.opponent_active_pokemon)
+
+
+class Seat(VisibleState):
+    """One seat owns its roster, event interval and latest private request."""
+
+    def __init__(self, view: BattleView, request: dict[str, Any], opponent_sheet: str):
+        if not view.teampreview or not request.get("teamPreview"):
+            raise ValueError("Seat tracking must begin at team preview")
+        player_role = request["side"]["id"]
+        team = {
+            entry["ident"]: Member(mon)
+            for entry, mon in zip(request["side"]["pokemon"], view.team.values(), strict=True)
+        }
+        _, _, role, packed = opponent_sheet.split("|", 3)
+        if role == player_role:
+            raise ValueError("Expected the opponent's open team sheet")
+        opponent_team = {
+            f"{role}: {sheet.partition('|')[0]}": Member.from_packed(mon, sheet)
+            for sheet, mon in zip(packed.split("]"), view.opponent_team.values(), strict=True)
+        }
+        super().__init__(player_role, team, opponent_team)
+        self._events = SpatialEventRecorder(player_role=self.player_role)
+        self.stat_cache: dict[Any, Any] = {}
+        self.refresh(view, request, [])
+
+    @property
+    def spatial_events(self):
+        return self._events.pending()
+
+    def consume(self) -> None:
+        self._events.consume()
+
+    def last_move(self, pokemon: Member) -> str | None:
+        return pokemon.last_move.id if pokemon.last_move else None
 
     def refresh(self, view: BattleView, request: dict[str, Any] | None, lines: list[str]) -> None:
         if view.player_role != self.player_role:
@@ -595,7 +645,7 @@ class Seat:
         if (request is None) != view.finished:
             raise ValueError("Expected a private request until game end")
         self.request = request
-        self._read(lines)
+        self.read_lines(lines, self._events)
         if request is not None and not view.teampreview:
             # A private request identifies our own Illusion user before any
             # public reveal. Keep subsequent move/PP records with that user.
@@ -612,19 +662,13 @@ class Seat:
         self.used_mega_evolve = view.used_mega_evolve
         self.opponent_used_mega_evolve = view.opponent_used_mega_evolve
         own = tuple(self.team.values())
-        foes = tuple(self.opponent_team.values())
         for mon in view.team.values():
             own[mon.row].update(mon)
         allies = view.active_pokemon
         if not isinstance(allies, list):
             raise ValueError("Expected doubles active positions")
         self.active_pokemon = [own[m.row] if m and not m.fainted else None for m in allies]
-        self.opponent_active_pokemon = [self._slots.get(self.opponent_role + pos) for pos in "ab"]
-        # Only the temporary copy made in _switch is outside the roster.
-        shared = any(m is not None and m not in foes for m in self.opponent_active_pokemon)
-        for mon in view.opponent_team.values():
-            member = foes[mon.row]
-            member.update(mon, shared_display=shared and member in self.opponent_active_pokemon)
+        self.update_opponents(view)
         self.teampreview = view.teampreview
         self.can_mega_evolve = [False, False]
         if request is None:

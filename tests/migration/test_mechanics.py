@@ -692,3 +692,39 @@ def test_illusion_reveals_beside_mega_and_after_item_consumption(seed):
 
     trace = play_seeded([team(ZOROARK, INDEEDEE), team(MILO, BIRD)], seed)
     assert any(line.startswith("|replace|p1") for line in trace.native.engine.log(1))
+
+
+def test_healthy_disguise_reuses_a_burned_display():
+    from tests.migration.test_requests import ZOROARK
+
+    trace = play_seeded([team(ZOROARK, GRASS), team(GIRAFFE, MILO)], 14012103)
+    lines = trace.native.engine.log(1)
+    burn = lines.index("|-status|p1a: Whimsicott|brn")
+    healthy = lines.index("|switch|p1a: Whimsicott|Whimsicott, L50, M|100/100", burn)
+    assert lines[healthy:].index("|replace|p1a: Zoroark|Zoroark, L50, F") > 0
+
+
+def test_disguised_healing_identifies_an_item_before_the_user():
+    from tests.migration.test_requests import ZOROARK
+
+    trace = play_seeded([team(ZOROARK, BIRD), team(ZOROARK, INDEEDEE)], 14012122)
+    lines = trace.native.engine.log(0)
+    heal = lines.index("|-heal|p2b: Regidrago|62/100|[from] item: Leftovers")
+    assert "|replace|p2b: Zoroark|Zoroark, L50, F" in lines[heal:]
+
+
+@pytest.mark.parametrize("seed", [14012132, 14012133])
+def test_transform_and_duplicate_displays_do_not_steal_switch_history(seed):
+    from tests.migration.test_requests import ZOROARK
+
+    ditto = "Ditto|||imposter|transform|Bold|32,,17,,17,|N|||50|"
+    trace = play_seeded([team(ditto, KING), team(ZOROARK, INCIN)], seed)
+    if seed == 14012132:
+        lines = trace.native.engine.log(1)
+        copied = lines.index("|-transform|p1b: Ditto|p2a: Rillaboom|[from] ability: Imposter")
+        assert "|switch|p1b: Rillaboom|Rillaboom, L50, M|100/100" in lines[copied:]
+    else:
+        lines = trace.native.engine.log(0)
+        drop = lines.index("|-unboost|p2a: Regidrago|spa|2")
+        returned = lines.index("|switch|p2a: Regidrago|Regidrago, L50|92/100", drop)
+        assert "|replace|p2b: Zoroark|Zoroark, L50, F" in lines[returned:]
