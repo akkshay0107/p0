@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import os
+from dataclasses import replace
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pytest
 import torch
@@ -10,7 +13,7 @@ from p0.format_config import FORMAT
 from p0.model.config import ModelConfig
 from p0.model.factory import build_policy
 from p0.model.resources import default_runtime_resources
-from p0.runtime.showdown import allocate_loopback_ports, start_showdown_servers
+from p0.runtime import showdown
 from p0.teams.corpus import pack_showdown_team
 from tests.team_fixtures import DEFAULT_TEST_TEAM
 
@@ -32,22 +35,24 @@ def sample_team() -> str:
     return pack_showdown_team(DEFAULT_TEST_TEAM)
 
 
-@pytest.fixture(scope="function")
-def showdown_server(showdown_assets):
-    """
-    Start a local ephemeral Showdown server process for live battle integration tests.
+@pytest.fixture
+def showdown_logs(monkeypatch):
+    """Isolate default server logs, including servers started inside the evaluation CLI."""
+    with TemporaryDirectory() as directory:
+        paths = replace(showdown.DEFAULT_PATHS, artifacts_root=Path(directory))
+        monkeypatch.setattr(showdown, "DEFAULT_PATHS", paths)
+        yield paths.artifacts_root
 
-    Dynamically binds an unused loopback port to prevent port collisions between
-    concurrent test workers, launching an isolated Showdown server instance for the test lifecycle.
-    """
-    del showdown_assets
 
-    port = allocate_loopback_ports(1)[0]
+@pytest.fixture
+def showdown_server(showdown_assets, showdown_logs):
+    """Run a local Showdown server for one test."""
+    port = showdown.allocate_loopback_ports(1)[0]
     server_configuration = ServerConfiguration(
         websocket_url=f"ws://localhost:{port}/showdown/websocket",
         authentication_url=LocalhostServerConfiguration.authentication_url,
     )
-    with start_showdown_servers(1, ports=(port,)):
+    with showdown.start_showdown_servers(1, ports=(port,)):
         yield server_configuration
 
 

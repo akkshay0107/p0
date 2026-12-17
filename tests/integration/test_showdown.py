@@ -14,7 +14,7 @@ class TestShowdown:
     @pytest.mark.integration
     @pytest.mark.heavy
     def test_showdown_server_context_terminates_process_and_releases_port(
-        self, showdown_assets
+        self, showdown_assets, showdown_logs: Path
     ) -> None:
         """Verify the public server context starts, stops, and releases its port."""
         port = allocate_loopback_ports(1)[0]
@@ -26,6 +26,7 @@ class TestShowdown:
             assert server.port == port
             assert server.websocket_url.endswith(f":{port}/showdown/websocket")
             assert server.log_path.is_file()
+            assert server.log_path.is_relative_to(showdown_logs)
             assert Path(f"/proc/{process_id}").exists()
 
         assert server.process is None

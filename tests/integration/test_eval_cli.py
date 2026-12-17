@@ -15,7 +15,7 @@ from tests.team_fixtures import default_test_corpus
 @pytest.mark.heavy
 class TestEvaluationCLI:
     @pytest.mark.integration
-    def test_completed_matchup_writes_report(self, tmp_path: Path) -> None:
+    def test_completed_matchup_writes_report(self, tmp_path: Path, showdown_logs: Path) -> None:
         team_path = tmp_path / "teams"
         write_corpus_manifest(default_test_corpus(), team_path)
         report_dir = tmp_path / "reports"
@@ -34,6 +34,7 @@ class TestEvaluationCLI:
         )
 
         assert code == 0
+        assert any(showdown_logs.rglob("showdown_*.log"))
         report = json.loads((report_dir / "evaluation_report.json").read_text())
         assert report["episodes"] == 1
         assert report["matchup"]["total_games"] == 1
