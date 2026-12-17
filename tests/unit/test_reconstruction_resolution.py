@@ -92,6 +92,39 @@ def _events(*lines: str):
 
 
 class TestSlotAndRosterReferences:
+    @pytest.mark.parametrize("nickname", ["LETS GO GO", "Alpha"])
+    def test_slotless_hitcount_follows_the_fainted_target(self, nickname: str) -> None:
+        # The open sheet omits nicknames. Even a teammate's species can be a nickname.
+        events = _events(
+            f"|switch|p1b: {nickname}|Bravo, L50|100/100",
+            f"|-damage|p1b: {nickname}|0 fnt",
+            f"|faint|p1b: {nickname}",
+            f"|-hitcount|p1: {nickname}|2",
+        )
+
+        resolved = resolve_protocol_events(
+            "resolution-test", _NAMED_SHEETS, events
+        ).require_accepted()
+
+        target = ReplayMemberId(ReplaySide.P1, 1)
+        assert resolved[2].pokemon_refs[0].member_id == target
+        assert resolved[3].pokemon_refs[0].member_id == target
+
+    def test_slotless_hitcount_cannot_distinguish_identical_fainted_names(self) -> None:
+        events = _events(
+            "|switch|p1a: Twin|Alpha, L50|100/100",
+            "|switch|p1b: Twin|Bravo, L50|100/100",
+            "|faint|p1a: Twin",
+            "|faint|p1b: Twin",
+            "|-hitcount|p1: Twin|2",
+        )
+
+        result = resolve_protocol_events("resolution-test", _NAMED_SHEETS, events)
+
+        assert result.events == ()
+        assert result.diagnostics[0].tag == "-hitcount"
+        assert "multiple fainted targets" in result.diagnostics[0].reason
+
     def test_fainted_slot_resolves_until_the_next_switch(self) -> None:
         ots = (
             _ots(ReplaySide.P1, ("Alpha", "Bravo", "C", "D", "E", "F")),
