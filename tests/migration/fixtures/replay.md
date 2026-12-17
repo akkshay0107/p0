@@ -10,7 +10,7 @@ Use ZOROARK from test_requests.py. In each row the first pair starts team one
 and the second pair starts team two. Replay the orders with the Sodium seed
 from the first 16 bytes drawn by Python random.Random(seed), validation enabled
 and spectator output requested in [showdown.cjs](../showdown.cjs). Capture only the
-third stream. Two native tracking discrepancies on local-1 are regression tests.
+third stream.
 
 | Parent | Team one | Team two | Seeds in game order |
 | --- | --- | --- | --- |
@@ -21,11 +21,11 @@ third stream. Two native tracking discrepancies on local-1 are regression tests.
 [replay.npz](replay.npz) contains every tensor from the three shards written by
 p0 5166934 with the M-D resources and empty usage priors. Each key is the first
 replay ID in the series, an underscore and the tensor name. To inspect the
-reference, use that revision's src on PYTHONPATH in a fresh process, verify
-p0.__file__, call compile_payloads on the sorted JSON bodies, then write_tensor_shards
-in a temporary directory. Load each manifest entry with torch.load(weights_only=True)
-and compare its tensors. Keep the reference fixed. Check the first differing seat,
-decision and field, including final views used for subsequent games.
+reference, use that revision's environment in a fresh process, verify
+`p0.__file__`, call `compile_payloads` on the sorted JSON bodies, then
+`write_tensor_shards` in a temporary directory. Keep the archive fixed.
+The [shard comparison](../test_replay_bc.py) checks decision and final views
+and the seed 0 series splits.
 
 In local-1 game 3, the second Zoroark reveal restored an obsolete Indeedee-F
 display in 5166934. The comparison checks the historical values before applying
@@ -36,9 +36,7 @@ stats retain the preview estimate because Zoroark's Flamethrower does not belong
 to Indeedee-F. The frozen archive and the replay stat comparisons are unchanged.
 
 The three complete series contain 155 decisions, including 36 exact, 117 partial
-and two unknown labels. Seed 0 assigns local-1 to train, local-2 to validation
-and local-0 to test. These examples test compatibility and chronology. They do
-not measure playing strength or coverage of remote replay formats.
+and two unknown labels.
 
 ## Paired protocol cases
 
@@ -46,20 +44,8 @@ not measure playing strength or coverage of remote replay formats.
 for five complete games. Showdown validates the teams and produces the two
 private streams and a spectator stream. Only the spectator stream enters
 reconstruction. The private requests establish submitted orders, including
-orders hidden by flinches and KOs. The [mechanics tests](../test_replay_mechanics.py)
-check these cases through the end of the game.
-
-- Two identical observed leads diverge when Fake Out breaks Illusion in one
-  game. The owner's preview labels differ, while the earlier opponent inputs
-  must match. A third disguise pivots out, returns and loses Illusion.
-- Ditto copies Farigiraf, uses its second move and switches out. Both seats
-  must see the copied moves and PP, then Ditto's own moves again.
-- Commander forces a pass. A KO interrupts the next submission. A replacement
-  precedes Tatsugiri's return to choosing moves. Both opposing attacks on the
-  opening turn allow three submitted targets each. Nine candidates fit a cap of
-  nine, while a cap of eight produces an empty candidate list and no policy loss.
-  A separate synthetic missing-target case has 319 joint possibilities and
-  exercises the production default of 256.
+orders hidden by flinches and KOs. See the [mechanics tests](../test_replay_mechanics.py)
+for Illusion, Transform, Commander and target ambiguity.
 
 [public-decisions.json.gz](public-decisions.json.gz) is gzip-compressed JSON from
 p0 5166934. Keys 0–6 address [showdown.json](showdown.json) in file order. The
@@ -67,6 +53,3 @@ other keys name the five scripted games. For each game, request spectator output
 compile that public log alone under the M-D Bo3 format with players Alice and Bob,
 and compare each seat's ordered DecisionRecord.to_dict() values. Across 345
 decisions the reference has 102 exact, 236 partial and seven unknown labels.
-The test also checks confidence, tags, candidate order and both line boundaries.
-Agreement establishes compatibility. The separate checks against submitted
-choices and controlled alternatives test whether the evidence is justified.
