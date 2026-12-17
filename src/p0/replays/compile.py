@@ -584,6 +584,8 @@ def _compile_game(
         return resolved.diagnostics[0].category
     events = resolved.require_accepted()
     windows = infer_decision_windows(events)
+    if not any(window.is_policy_request for window in windows):
+        return ReplayRejectionCategory.NO_DECISIONS
 
     state = reduce_replay_state(
         document.metadata.replay_id,

@@ -25,6 +25,20 @@ from tests.unit.replay_fixtures import (
 
 
 class TestReplayCompiler:
+    def test_preview_timeout_rejects_only_its_linked_series(self, tmp_path: Path) -> None:
+        first = sample_replay_payload("first", game_number=1)
+        timeout = sample_replay_payload("timeout", game_number=2)
+        preview = str(timeout["log"]).split("\n|\n", 1)[0].removeprefix("|start\n")
+        timeout["log"] = f"{preview}\n|-message|Bob lost due to inactivity.\n|\n|win|Alice"
+        other = sample_replay_payload("other", parent="other-series", game_number=1)
+
+        compiled = compile_payloads((first, timeout, other))
+        built = write_tensor_shards(compiled, tmp_path)
+
+        assert built.manifest.rejected_games == 2
+        assert built.manifest.diagnostics["rejected_reconstruction_NO_DECISIONS"] == 1
+        assert [entry.replay_ids for entry in built.manifest.shards] == [("other",)]
+
     def test_canonical_player_identity_survives_replay_side_swap(self, tmp_path: Path) -> None:
         """Verify canonical player IDs track original human players even when Showdown swaps p1/p2 sides between games."""
         first = sample_replay_payload("game-1")
