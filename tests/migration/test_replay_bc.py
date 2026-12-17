@@ -14,6 +14,8 @@ import torch
 
 from p0.cli import bc, replays
 from p0.format_config import FORMAT
+from p0.model.observation_builder import ObservationBuilder
+from p0.model.resources import default_runtime_resources
 from p0.replays.compile import compile_payloads
 from p0.replays.dataset import LazyReplayDataset, load_split_manifest
 from p0.replays.scrape import ReplayFetcher, ScrapeConfig
@@ -21,10 +23,35 @@ from p0.teams.corpus_build import write_corpus_manifest
 from p0.teams.spread_usage import SpreadTable
 from p0.training.checkpoint import CheckpointStore
 from tests.migration.conftest import ROOT
+from tests.migration.helpers import correct_indeedee_history
 from tests.team_fixtures import default_test_corpus
 
 pytestmark = pytest.mark.migration
 SERIES = ROOT.parent / "fixtures/replays/series"
+
+
+def test_indeedee_seed_stays_consumed_after_second_illusion_reveal():
+    games = [json.loads(path.read_bytes()) for path in sorted(SERIES.glob("*-local-1-*.json"))]
+    lines = games[2]["log"].splitlines()
+    consumed = lines.index("|-enditem|p1a: Indeedee|Psychic Seed")
+    assert lines[consumed + 1] == "|-boost|p1a: Indeedee|spd|1|[from] item: Psychic Seed"
+    first = lines.index("|replace|p1b: Zoroark|Zoroark, L50, F")
+    second = lines.index(lines[first], first + 1)
+    assert lines.index("|turn|2") < consumed < first < lines.index("|turn|3")
+    assert lines.index("|turn|9") < second < lines.index("|turn|10")
+    assert not any(line.startswith("|-item|p1") for line in lines[consumed:])
+
+    game = compile_payloads(games).accepted_series[0].games[2]
+    builder = ObservationBuilder(default_runtime_resources())
+    assert len(game.perspectives) == 2
+    for seat, perspective in enumerate(game.perspectives):
+        assert {s.view.turn for s in perspective.snapshots} == set(range(11))
+        for snapshot in perspective.snapshots:
+            view = snapshot.view
+            rows = builder.build(view, {}).categorical
+            # Frozen species and item IDs. The active-first row changes on switches.
+            items = rows[rows[:, 0] == 183, 2]
+            assert items.tolist() == [129 if view.turn <= 2 else 0], (seat, view.turn)
 
 
 def test_unsupported_event_rejects_the_whole_linked_series():
@@ -79,10 +106,19 @@ def test_shards_match_frozen_p0(tmp_path, catalog, capsys, monkeypatch):
         seen = set()
         for entry in dataset.manifest.shards:
             rows = torch.load(manifest.parent / entry.filename, weights_only=True)
+            prefix = entry.replay_ids[0]
+            expected = {f: reference[f"{prefix}_{f}"] for f in rows["tensors"]}
+            if prefix.endswith("-local-1-1"):
+                # Game 3, p2's turn 10 decision and terminal observation.
+                for stage, index, row in (("", 58, 8), ("final_", 5, 7)):
+                    correct_indeedee_history(
+                        torch.from_numpy(expected[stage + "categorical"][index, row]),
+                        torch.from_numpy(expected[stage + "numerical"][index, row]),
+                    )
             for field, values in rows["tensors"].items():
                 key = f"{entry.replay_ids[0]}_{field}"
                 np.testing.assert_array_equal(
-                    values.numpy(), reference[key], strict=True, err_msg=key
+                    values.numpy(), expected[field], strict=True, err_msg=key
                 )
                 seen.add(key)
         assert seen == set(reference.files)

@@ -15,6 +15,7 @@ from p0.model.resources import default_runtime_resources
 from p0.pikapro.actions import RetryChoice, to_choice
 from p0.pikapro.native import NativeBattle
 from tests.migration.conftest import PLAYERS, ROOT, Decision, _capture, replay_showdown
+from tests.migration.helpers import correct_indeedee_history
 from tests.migration.reference_battle import PikaproBattle
 
 pytestmark = pytest.mark.migration
@@ -73,6 +74,18 @@ class Trace:
             assert actual.decision == reference.decision, context
             native = self.builder.build(actual)
             expected = self.builder.build(reference)
+            if (
+                self.seed.hex() == "5add5e8e27b449f94b41e6522c1df530"
+                and side == 1
+                and self.battle.engine.turn == 10
+            ):
+                row = 7 if self.battle.engine.over else 8
+                correct_indeedee_history(expected.categorical[row], expected.numerical[row])
+                # The disguise's Flamethrower gives the fallback spread a second
+                # special attack. Indeedee's own sheet is unchanged since preview.
+                preview = self.decisions[side][0].observation
+                assert preview.categorical[7, 0] == 183
+                expected.numerical[row, 38:42] = preview.numerical[7, 38:42]
             for field in ("categorical", "numerical", "spatial_cat", "spatial_num"):
                 torch.testing.assert_close(
                     getattr(native, field),
@@ -692,6 +705,37 @@ def test_illusion_reveals_beside_mega_and_after_item_consumption(seed):
 
     trace = play_seeded([team(ZOROARK, INDEEDEE), team(MILO, BIRD)], seed)
     assert any(line.startswith("|replace|p1") for line in trace.native.engine.log(1))
+
+
+def test_later_item_acquisition_survives_another_illusion_reveal():
+    from tests.migration.test_requests import ZOROARK
+
+    # Controlled public protocol sequence. Both p1b displays are disguises.
+    battle = NativeBattle([team(ZOROARK, INDEEDEE), team(MILO, BIRD)], bytes(32))
+    seat = battle.view(1)
+    indeedee = "|switch|p1b: Indeedee|Indeedee-F, L50, F|100/100"
+    reveal = "|replace|p1b: Zoroark|Zoroark, L50, F"
+    seat.read_lines(
+        [
+            indeedee,
+            "|switch|p1a: Indeedee|Indeedee-F, L50, F|100/100",
+            "|-enditem|p1a: Indeedee|Psychic Seed",
+            reveal,
+        ]
+    )
+    key = "p1: Indeedee-F"
+    assert seat.opponent_team[key].item is None
+    seat.read_lines(["|-item|p1a: Indeedee|Choice Scarf|[from] move: Trick"])
+    assert seat.opponent_team[key].item == "choicescarf"
+    seat.read_lines(
+        [
+            "|switch|p1b: Rillaboom|Rillaboom, L50, M|100/100",
+            "|switch|p1a: Regidrago|Regidrago, L50|100/100",
+            indeedee,
+            reveal,
+        ]
+    )
+    assert seat.opponent_team[key].item == "choicescarf"
 
 
 def test_healthy_disguise_reuses_a_burned_display():

@@ -373,7 +373,7 @@ class VisibleState:
             and (m.species == species or (m.species == "greninjabond" and species == "greninja"))
         )
 
-    def _depart(self, slot: str, leaving: Member) -> None:
+    def _depart(self, slot: str, leaving: Member, *, revealed: bool = False) -> None:
         # The remaining active display takes the roster row when its
         # same-species partner leaves. Keep both histories until a reveal.
         if slot[:2] != self.opponent_role or self._illusion is None:
@@ -383,11 +383,13 @@ class VisibleState:
             for key, member in self.opponent_team.items():
                 if member is leaving:
                     self.opponent_team[key] = partner
-            self._twins[partner] = leaving
+            # A public reveal resolves the pair. The disguise can never
+            # supply the real member's history on a later switch.
+            if not revealed:
+                self._twins[partner] = leaving
 
     def _reveal(self, shown: Member) -> None:
-        # Mirror the frozen public tracker. A revealed disguise returns its
-        # row to the other display, including that display's recorded item.
+        # Restore the other display when an unresolved pair is identified.
         for key, member in self.opponent_team.items():
             twin = self._twins.get(member)
             if twin and (member is shown or twin.fainted):
@@ -468,7 +470,7 @@ class VisibleState:
         member.current_hp_fraction = shown.current_hp_fraction
         member.status, shown.status = shown.status, None
         if slot[:2] == self.opponent_role:
-            self._depart(slot, shown)
+            self._depart(slot, shown, revealed=True)
             self._reveal(shown)
         shown.leave()
         shown.current_hp_fraction = 0.0

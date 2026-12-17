@@ -27,6 +27,14 @@ in a temporary directory. Load each manifest entry with torch.load(weights_only=
 and compare its tensors. Keep the reference fixed. Check the first differing seat,
 decision and field, including final views used for subsequent games.
 
+In local-1 game 3, the second Zoroark reveal restored an obsolete Indeedee-F
+display in 5166934. The comparison checks the historical values before applying
+the public evidence to an in-memory copy at p2's turn 10 decision (58, row 8)
+and final view (5, row 7). Psychic Seed was consumed on turn 2. Follow Me has
+19/20 PP and Psychic has 9/12 after two uses, one into Pressure. Native fallback
+stats retain the preview estimate because Zoroark's Flamethrower does not belong
+to Indeedee-F. The frozen archive and the replay stat comparisons are unchanged.
+
 The three complete series contain 155 decisions, including 36 exact, 117 partial
 and two unknown labels. Seed 0 assigns local-1 to train, local-2 to validation
 and local-0 to test. These examples test compatibility and chronology. They do
