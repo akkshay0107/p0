@@ -18,6 +18,7 @@ from p0.battle.actions import (
 from p0.battle.legality import DecisionView, SlotDecision
 from p0.model.resources import default_runtime_resources
 from p0.replays.evidence import (
+    DEFAULT_MAX_CANDIDATES,
     EvidenceRequest,
     ObservedAction,
     extract_action_evidence,
@@ -736,7 +737,7 @@ def reconstruct_decisions_from_trace(
     state: ReconstructedReplayState,
     *,
     perspective: int,
-    max_candidates: int = 256,
+    max_candidates: int = DEFAULT_MAX_CANDIDATES,
     windows: tuple[DecisionWindow, ...],
 ) -> DecisionReconstruction:
     """

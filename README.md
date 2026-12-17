@@ -92,12 +92,10 @@ uv run p0-replays build-shards
 Reconstruction takes the public log and open sheets. For Illusion, it uses
 Pikapro's channel tracker to keep each opponent display separate until the
 reveal. p0 infers decision boundaries and preserves exact, partial and unknown
-choices. Rebuilding shards and training BC require neither a running Showdown
-server nor poke-env. Use `p0-replays build-shards --force-reconstruct` once
-when moving an existing cache to this tracker or reusing shards built before
-the repeated Illusion reveal fix. Rebuild both decision and final observations
-to preserve the real Pokémon's held item and remaining PP. Token meanings
-and checkpoint encodings are unchanged.
+choices. If more than 64 joint actions fit the evidence, the label is unknown
+and contributes no policy loss. A game with no decisions disqualifies its
+linked series. Rebuilding shards and training BC require neither a running
+Showdown server nor poke-env.
 
 `build-shards` publishes a dataset folder holding `manifest.json` and `splits.json`,
 and prints the `manifest_path`. Use `create-splits` only when you intentionally want to

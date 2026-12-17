@@ -36,7 +36,9 @@ stats retain the preview estimate because Zoroark's Flamethrower does not belong
 to Indeedee-F. The frozen archive and the replay stat comparisons are unchanged.
 
 The three complete series contain 155 decisions, including 36 exact, 117 partial
-and two unknown labels.
+and two unknown labels at the historical limit of 256. At the default of 64,
+local-0 row 16 (69 pairs) and local-1 row 23 (165 pairs) become unknown.
+The tests check both limits against the same archive.
 
 ## Paired protocol cases
 
@@ -51,5 +53,7 @@ for Illusion, Transform, Commander and target ambiguity.
 p0 5166934. Keys 0–6 address [showdown.json](showdown.json) in file order. The
 other keys name the five scripted games. For each game, request spectator output,
 compile that public log alone under the M-D Bo3 format with players Alice and Bob,
-and compare each seat's ordered DecisionRecord.to_dict() values. Across 345
-decisions the reference has 102 exact, 236 partial and seven unknown labels.
+and compare each seat's ordered DecisionRecord.to_dict() values. At the historical
+limit of 256, the 345 decisions include 102 exact, 236 partial and
+seven unknown labels.
+At 64, four partial labels exceed the limit and become unknown.

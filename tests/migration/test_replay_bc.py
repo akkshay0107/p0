@@ -6,6 +6,7 @@ import math
 import os
 import subprocess
 import sys
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -18,6 +19,7 @@ from p0.model.observation_builder import ObservationBuilder
 from p0.model.resources import default_runtime_resources
 from p0.replays.compile import compile_payloads
 from p0.replays.dataset import LazyReplayDataset, load_split_manifest
+from p0.replays.schema import LabelKind
 from p0.replays.scrape import ReplayFetcher, ScrapeConfig
 from p0.teams.corpus_build import write_corpus_manifest
 from p0.teams.spread_usage import SpreadTable
@@ -78,7 +80,17 @@ def catalog(tmp_path: Path):
     return cache
 
 
-def test_shards_match_frozen_p0(tmp_path, catalog, capsys, monkeypatch):
+@pytest.fixture(params=[64, 256])
+def candidate_limit(request, monkeypatch):
+    # Exercise the unmodified CLI default and the original frozen build separately.
+    if request.param == 256:
+        monkeypatch.setattr(
+            replays, "compile_to_shards", partial(replays.compile_to_shards, max_candidates=256)
+        )
+    return request.param
+
+
+def test_shards_match_frozen_p0(tmp_path, catalog, capsys, monkeypatch, candidate_limit):
     # Keep the same fallback spread input even on machines with usage exports.
     monkeypatch.setattr(
         "p0.replays.reconstruction.projection.load_spread_table_file",
@@ -101,6 +113,7 @@ def test_shards_match_frozen_p0(tmp_path, catalog, capsys, monkeypatch):
     splits = load_split_manifest(manifest.with_name("splits.json"))
     dataset = LazyReplayDataset(manifest, split_manifest=splits)
     assert splits.dataset_id == report["dataset_id"]
+    assert dataset.manifest.build_config["max_candidates"] == candidate_limit
     assert len(dataset.manifest.shards) == len(splits.assignments) == 3
     with np.load(ROOT / "fixtures/replay.npz") as reference:
         seen = set()
@@ -108,7 +121,23 @@ def test_shards_match_frozen_p0(tmp_path, catalog, capsys, monkeypatch):
             rows = torch.load(manifest.parent / entry.filename, weights_only=True)
             prefix = entry.replay_ids[0]
             expected = {f: reference[f"{prefix}_{f}"] for f in rows["tensors"]}
-            if prefix.endswith("-local-1-1"):
+            series = json.loads(entry.series_id)[1]
+            if candidate_limit == 64:
+                # The frozen archive has at most one oversized label per series.
+                offsets = expected["candidate_offsets"]
+                oversized = {"local-0": [16], "local-1": [23], "local-2": []}[series]
+                assert np.flatnonzero(np.diff(offsets) > candidate_limit).tolist() == oversized
+                for index in oversized:
+                    start, end = offsets[index : index + 2]
+                    expected["candidate_values"] = np.delete(
+                        expected["candidate_values"], np.s_[start:end], axis=0
+                    )
+                    offsets[index + 1 :] -= end - start
+                    expected["label_kind"][index] = LabelKind.UNKNOWN
+                    expected["label_confidence"][index] = 0
+                    expected["loss_mask"][index] = 0
+                    expected["exact_action"][index] = (-1, -1)
+            if series == "local-1":
                 # Game 3, p2's turn 10 decision and terminal observation.
                 for stage, index, row in (("", 58, 8), ("final_", 5, 7)):
                     correct_indeedee_history(
@@ -116,7 +145,7 @@ def test_shards_match_frozen_p0(tmp_path, catalog, capsys, monkeypatch):
                         torch.from_numpy(expected[stage + "numerical"][index, row]),
                     )
             for field, values in rows["tensors"].items():
-                key = f"{entry.replay_ids[0]}_{field}"
+                key = f"{prefix}_{field}"
                 np.testing.assert_array_equal(
                     values.numpy(), expected[field], strict=True, err_msg=key
                 )
@@ -131,7 +160,9 @@ def test_shards_match_frozen_p0(tmp_path, catalog, capsys, monkeypatch):
         }
 
 
-def test_bc_cli_trains_and_loads_on_separate_series(tmp_path, catalog, capsys, monkeypatch):
+def test_bc_cli_trains_and_loads_on_separate_series(
+    tmp_path, catalog, capsys, monkeypatch, candidate_limit
+):
     from p0.model.config import ModelConfig
 
     monkeypatch.setattr(ModelConfig, "baseline", staticmethod(lambda: ModelConfig(32, 4, 1, 64)))
@@ -154,9 +185,9 @@ def test_bc_cli_trains_and_loads_on_separate_series(tmp_path, catalog, capsys, m
     evaluated = json.loads(capsys.readouterr().out)
     assert evaluated["dataset_id"] == trained["dataset_id"] == report["dataset_id"]
     for metrics, counts in [
-        (trained["initial_training"], (59, 16, 43)),
+        (trained["initial_training"], (59, 16, 43 if candidate_limit == 256 else 42)),
         (trained["final_validation"], (65, 13, 50)),
-        (evaluated["metrics"], (31, 7, 24)),
+        (evaluated["metrics"], (31, 7, 24 if candidate_limit == 256 else 23)),
     ]:
         assert (metrics["decisions"], metrics["exact_count"], metrics["partial_count"]) == counts
         assert metrics["non_finite_values"] == 0

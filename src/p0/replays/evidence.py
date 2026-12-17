@@ -14,6 +14,8 @@ from p0.battle.legality import (
 )
 from p0.replays.schema import ActionEvidence, LabelKind, MaskProvenance
 
+DEFAULT_MAX_CANDIDATES = 64
+
 # Label confidence: a fully observed single action, several observed candidates, and
 # any label that needed an unobserved slot filled from its legal actions.
 EXACT_CONFIDENCE = 1.0
@@ -56,7 +58,7 @@ class EvidenceRequest:
     view: DecisionView
     slots: tuple[ObservedAction | None, ObservedAction | None]
     tags: tuple[str, ...] = ()
-    max_candidates: int = 256
+    max_candidates: int = DEFAULT_MAX_CANDIDATES
     unknown: bool = False
 
 
@@ -65,7 +67,7 @@ def enumerate_joint_candidates(
     first: Iterable[int],
     second: Iterable[int],
     *,
-    max_candidates: int = 256,
+    max_candidates: int = DEFAULT_MAX_CANDIDATES,
 ) -> tuple[tuple[int, int], ...]:
     """Apply scalar legality and sequential joint constraints in stable order."""
     if max_candidates < 1:
@@ -156,6 +158,7 @@ def extract_action_evidence(request: EvidenceRequest) -> ActionEvidence:
 
 
 __all__ = [
+    "DEFAULT_MAX_CANDIDATES",
     "EvidenceRequest",
     "ObservedAction",
     "enumerate_joint_candidates",

@@ -38,13 +38,16 @@ def _public(lines, name):
     return dict(id=name, formatid=FORMAT.bo3_format, players=list(PLAYERS), log=lines, uploadtime=1)
 
 
-def _game(channels, name):
-    result = compile_payloads([_public(channels[name][2], name)])
+def _game(channels, name, **options):
+    result = compile_payloads([_public(channels[name][2], name)], **options)
     assert result.metrics.counters["accepted_games"] == 1, result.rejection_counters
     return result.accepted_series[0].games[0]
 
 
-def test_all_public_decision_boundaries_and_evidence_match_frozen_p0(channels, showdown_streams):
+@pytest.mark.parametrize("limit", [64, 256])
+def test_all_public_decision_boundaries_and_evidence_match_frozen_p0(
+    channels, showdown_streams, limit
+):
     # Membership alone would let a compiler return every move or mark hard rows UNKNOWN.
     reference = json.loads(
         gzip.decompress((ROOT / "fixtures/public-decisions.json.gz").read_bytes())
@@ -53,9 +56,18 @@ def test_all_public_decision_boundaries_and_evidence_match_frozen_p0(channels, s
     games.update(channels)
     assert games.keys() == reference.keys()
     for name in games:
-        game = _game(games, name)
+        game = _game(games, name, max_candidates=limit)
         for perspective, expected in zip(game.perspectives, reference[name], strict=True):
             for decision, row in zip(perspective.decisions, expected, strict=True):
+                evidence = row["evidence"]
+                if limit == 64 and len(evidence["candidates"]) > limit:
+                    assert evidence["label_kind"] == LabelKind.PARTIAL
+                    evidence.update(
+                        label_kind=LabelKind.UNKNOWN,
+                        candidates=[],
+                        confidence=0.0,
+                        tags=[*evidence["tags"], "candidate_cap_or_illegal"],
+                    )
                 assert decision.to_dict() == row, (
                     name,
                     perspective.player,
@@ -245,7 +257,7 @@ def test_target_ambiguity_and_candidate_limit_reach_bc_intact(channels, limit, t
 
 
 def test_missing_targets_exceed_the_default_joint_limit():
-    """A deliberately incomplete log must not produce an arbitrary 256-pair prefix."""
+    """A deliberately incomplete log must not produce a truncated list of candidate pairs."""
     payload = decision_payload()
     lines = payload["log"].splitlines()
     sheet = next(i for i, line in enumerate(lines) if line.startswith("|showteam|p1|"))

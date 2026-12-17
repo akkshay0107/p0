@@ -24,6 +24,7 @@ from p0.model.observation_builder import ObservationBuilder
 from p0.model.resources import RuntimeResources, default_runtime_resources
 from p0.model.structured_observation import StructuredObservation
 from p0.persistence import atomic_json_save, atomic_output, atomic_torch_save
+from p0.replays.evidence import DEFAULT_MAX_CANDIDATES
 from p0.replays.group import GroupedSeries, GroupingResult, group_replays
 from p0.replays.identity import ReplayMemberId, normalize_showdown_id
 from p0.replays.protocol import (
@@ -373,7 +374,7 @@ def write_tensor_shards(
     *,
     resources: RuntimeResources | None = None,
     created_at: str | None = None,
-    max_candidates: int = 256,
+    max_candidates: int = DEFAULT_MAX_CANDIDATES,
     external_rejections: Iterable[str] = (),
 ) -> ShardBuildResult:
     """Save reconstructed series and publish a dataset with default splits."""
@@ -626,7 +627,7 @@ def compile_documents(
     documents: Iterable[ReplayDocument],
     *,
     format_id: str | None = None,
-    max_candidates: int = 256,
+    max_candidates: int = DEFAULT_MAX_CANDIDATES,
 ) -> CompilationResult:
     """
     Compile documents through event resolution, state reduction, decisions, and projection.
@@ -766,7 +767,7 @@ def compile_payloads(
     payloads: Iterable[bytes | str | dict[str, Any]],
     *,
     format_id: str | None = None,
-    max_candidates: int = 256,
+    max_candidates: int = DEFAULT_MAX_CANDIDATES,
 ) -> CompilationResult:
     """Parse raw replay payloads and compile them through the replay pipeline."""
     documents = (parse_replay_payload(payload, format_id=format_id) for payload in payloads)
@@ -778,7 +779,7 @@ def compile_to_shards(
     output_dir: str | Path,
     *,
     format_id: str | None = None,
-    max_candidates: int = 256,
+    max_candidates: int = DEFAULT_MAX_CANDIDATES,
     resources: RuntimeResources | None = None,
     created_at: str | None = None,
     external_rejections: Iterable[str] = (),
