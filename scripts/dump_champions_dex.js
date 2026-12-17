@@ -391,6 +391,8 @@ function collectEffectRefs(value, seen = new Set()) {
     const source = Function.prototype.toString.call(fn);
     const patterns = [
       ["effect", /addVolatile\(['"]([^'"]+)/g],
+      // Slow Start announces an ability counter without calling addVolatile.
+      ["effect", /add\(\s*['"]-start['"],\s*\w+,\s*['"]ability: ([^'"]+)['"]/g],
       // A move can announce a one-turn or one-move effect without adding a volatile (Instruct).
       [
         "effect",

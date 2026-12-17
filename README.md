@@ -123,9 +123,10 @@ known series siblings so games from one series stay together.
 Compiled series get UUID filenames. Repeating a build reuses existing tensors;
 adding a game to a series rebuilds that series. The cache does not fingerprint
 reconstruction code, replay bodies kept under the same ID, spread estimates, or
-dex/resource data used to build observations. After any such change, run
-`p0-replays build-shards --force-reconstruct`. A forced build creates new tensors
-and a new dataset snapshot while preserving previous snapshots.
+dex/resource data used to build observations. If your dex predates Slow Start
+support, regenerate it with the initialization steps above. After any of these
+changes, run `uv run p0-replays build-shards --force-reconstruct` to retry
+cached rejections and rebuild observations. Previous snapshots are preserved.
 The next BC run uses the new dataset, because it is now the newest. Resuming BC
 on a different dataset or split logs a warning, because the saved best validation
 score is no longer comparable, and starts a new best-policy selection. No replay
