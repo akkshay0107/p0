@@ -157,8 +157,10 @@ With built resources and a packed team corpus, this path runs in process
 without starting Showdown servers or importing poke-env. Each seat gets its
 own Pikapro player view, private request, visible events and the opponent's
 open sheet. Both backends use the same p0 encoder, collector and PPO update.
-Showdown remains the default for training and handles evaluation and live play.
-Corpus construction and other workflows still require poke-env.
+Showdown remains the default for training and hosts live play and evaluation.
+The default Showdown training backend and corpus construction still need poke-env.
+Live play and evaluation use Pikapro's Showdown client and the same p0 seat
+tracker and policy encoder as native training.
 Use the [locked Pikapro revision](pyproject.toml) for the Flash Fire fix.
 The release wheel reports the same version but lacks that fix.
 A [Commander targeting discrepancy](tests/migration/fixtures/commander.md)
@@ -173,7 +175,10 @@ uv run p0-eval --checkpoint artifacts/runs/ppo/ppo_checkpoint.pt --opponent rand
 ```
 
 The default report is `artifacts/eval/evaluation_report.json`. Use `--help` for other
-baselines, checkpoint opponents, and evaluation settings.
+baselines, checkpoint opponents, and evaluation settings. Each episode is a
+Bo3 series scored by the parent room. Reports identify the baseline provider.
+Pikapro's max-power and heuristic bots can Mega Evolve. Compare scores using
+the same provider and revision.
 
 `p0-play` connects to an existing server. For local play, start Showdown in a separate
 terminal from `pokemon-showdown/`:
@@ -191,9 +196,11 @@ SHOWDOWN_USERNAME=MyBot uv run p0-play \
 ```
 
 Challenge `MyBot` in the Champions Bo3 format selected by `scripts/init-data.sh`.
-Set `SHOWDOWN_PASSWORD` in the environment when the account needs a password. The
-`--no-security` server setup above is for local use. For a remote server, configure
-both `bot.websocket_url` and `bot.authentication_url` in `config.yaml`. Sampling
+The `--no-security` setup is for local use. Leave `SHOWDOWN_PASSWORD` unset.
+Password login requires both `bot.websocket_url` and `bot.authentication_url`
+in `config.yaml` and `SHOWDOWN_PASSWORD` in the environment. Use WSS and
+HTTPS outside loopback. The pinned Pikapro client refuses connections to
+`psim.us` and `pokemonshowdown.com`, including their subdomains. Sampling
 (`--top-p`), random initialization (`--allow-random-init`), and logging (`--log-level`)
 are `p0-play` flags; `p0-play --help` lists every per-run choice.
 
@@ -252,6 +259,10 @@ The default and heavy suites must pass before a commit. Integration tests need N
 the Showdown submodule and dependencies, and loopback sockets. The default run excludes
 heavy, stress, migration, network, and GPU tests. Keep the heavy replay workload at 50 games or
 fewer per run. GPU checks are deferred; CPU passes do not validate CUDA execution.
+The heavy suite tests live play on loopback, including a three-game series
+with signed login, throttling, a rejected order and both players' histories.
+The migration suite compares both private Showdown streams with frozen decisions
+and checks the terminal boards used for series memory.
 On a memory-limited machine, run heavy files separately and reduce the
 `P0_STRESS_*` workload settings.
 

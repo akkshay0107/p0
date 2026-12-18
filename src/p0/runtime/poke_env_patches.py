@@ -4,10 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import threading
-from concurrent.futures import Future
 from copy import deepcopy
-from dataclasses import dataclass, field
 from time import perf_counter
 from typing import Any, cast
 
@@ -31,7 +28,6 @@ from p0.runtime.live_event_capture import capture_message
 from p0.runtime.poke_env_battle_adapter import locked_slots
 
 _ORIGINAL_STOP_LISTENING = PSClient.stop_listening
-_ORIGINAL_HANDLE_MESSAGE = PSClient._handle_message
 _ORIGINAL_SEND_MESSAGE = PSClient.send_message
 _ORIGINAL_PARSE_MESSAGE = DoubleBattle.parse_message
 _ORIGINAL_GET_POKEMON = DoubleBattle.get_pokemon
@@ -147,85 +143,6 @@ _SIDE_GUARDS = {
     "quickguard": SideCondition.QUICK_GUARD,
     "wideguard": SideCondition.WIDE_GUARD,
 }
-_PARENT_RESULTS_CREATION_LOCK = threading.Lock()
-
-
-@dataclass(frozen=True, slots=True)
-class _ParentResults:
-    lock: threading.Lock = field(default_factory=threading.Lock)
-    completed_rooms: dict[str, str | None] = field(default_factory=dict)
-    child_parents: dict[str, str] = field(default_factory=dict)
-    waiters: list[tuple[int, Future[None]]] = field(default_factory=list)
-
-    def record(self, room: str, winner: str | None) -> None:
-        with self.lock:
-            if room not in self.completed_rooms:
-                self.completed_rooms[room] = winner
-                for expected, waiter in self.waiters:
-                    if len(self.completed_rooms) >= expected and not waiter.done():
-                        waiter.set_result(None)
-                self.waiters[:] = [w for w in self.waiters if len(self.completed_rooms) < w[0]]
-
-    def link_child(self, child: str, parent: str) -> None:
-        with self.lock:
-            self.child_parents[child] = parent
-
-    def parent_for(self, child: str) -> str | None:
-        with self.lock:
-            return self.child_parents.get(child)
-
-    def finished(self, room: str) -> bool:
-        with self.lock:
-            return room in self.completed_rooms
-
-    def wait_for(self, expected: int) -> Future[None]:
-        waiter: Future[None] = Future()
-        with self.lock:
-            if len(self.completed_rooms) >= expected:
-                waiter.set_result(None)
-            else:
-                self.waiters.append((expected, waiter))
-        return waiter
-
-    def discard(self, waiter: Future[None]) -> None:
-        with self.lock:
-            self.waiters[:] = [w for w in self.waiters if w[1] is not waiter]
-
-    def result_at(self, index: int) -> tuple[str, str | None]:
-        with self.lock:
-            return tuple(self.completed_rooms.items())[index]
-
-
-def _parent_results(client: PSClient) -> _ParentResults:
-    with _PARENT_RESULTS_CREATION_LOCK:
-        if not hasattr(client, "_p0_parent_results"):
-            client._p0_parent_results = _ParentResults()  # type: ignore[attr-defined]
-        return client._p0_parent_results  # type: ignore[attr-defined]
-
-
-def parent_room_for_battle(client: PSClient, battle_tag: str) -> str | None:
-    """Return the parent room named by the server for a child battle, when present."""
-    return _parent_results(client).parent_for(battle_tag)
-
-
-async def wait_for_parent_results(client: PSClient, expected: int) -> None:
-    """Wait until the server has published the requested number of Bo3 results."""
-    if expected < 0:
-        raise ValueError("Expected parent result count must be non-negative")
-    tracker = _parent_results(client)
-    waiter = tracker.wait_for(expected)
-    try:
-        await asyncio.wrap_future(waiter)
-    finally:
-        tracker.discard(waiter)
-
-
-async def wait_for_parent_result(client: PSClient, expected: int) -> tuple[str, str | None]:
-    """Return the server's result for the requested Bo3 series."""
-    if expected <= 0:
-        raise ValueError("Expected parent result count must be positive")
-    await wait_for_parent_results(client, expected)
-    return _parent_results(client).result_at(expected - 1)
 
 
 class _InactivePokemonFilter(logging.Filter):
@@ -252,15 +169,6 @@ class _TeamPreviewEnvPlayer(_EnvPlayer):
 def enable_environment_team_preview(player: _EnvPlayer) -> None:
     """Enable policy-selected preview on poke-env's private environment player."""
     player.__class__ = _TeamPreviewEnvPlayer
-
-
-def enable_forced_open_team_sheet(player: Any) -> None:
-    """Configure a poke-env player for a format with server-forced open sheets."""
-    try:
-        client = player.ps_client
-    except AttributeError as exc:
-        raise TypeError("player must expose a poke-env ps_client") from exc
-    setattr(client, "_p0_force_open_team_sheet", True)
 
 
 async def _wait_for_login(self: PSClient, checking_interval: float = 0.1, wait_for: int = 30):
@@ -728,52 +636,7 @@ def locked_choice(battle: DoubleBattle, message: str) -> str:
     return "/choose " + ", ".join(choices)
 
 
-async def _handle_message(self: PSClient, message: str):
-    # Showdown sends the Bo3 parent room as >game-bestof..., while poke-env only
-    # understands >battle rooms and otherwise indexes a non-existent protocol field.
-    if message.startswith(">game-"):
-        parent_room, _, body = message.partition("\n")
-        parent_room = parent_room[1:]
-        tracker = _parent_results(self)
-        player = getattr(self._on_battle_message, "__self__", None)
-        on_result = getattr(player, "_series_finished_callback", None)
-        for line in body.splitlines():
-            if line.startswith(("|uhtml|game", "|uhtmlchange|game")):
-                child = line.partition('href="/')[2].partition('"')[0]
-                if child.startswith("battle-"):
-                    tracker.link_child(child, parent_room)
-            if line.startswith("|win|"):
-                winner = line.removeprefix("|win|")
-            elif line == "|tie":
-                winner = None
-            else:
-                continue
-            if not tracker.finished(parent_room):
-                if on_result is not None:
-                    on_result(parent_room)
-                tracker.record(parent_room, winner)
-        if "I'm ready!</button>" in message and not tracker.finished(parent_room):
-            await self.send_message(f"/msgroom {parent_room},/confirmready")
-        return None
-    if message.startswith(">battle-") and "|bestof|" in message:
-        battle_room, _, body = message.partition("\n")
-        for line in body.splitlines():
-            if line.startswith(("|uhtml|bestof|", "|uhtmlchange|bestof|")):
-                parent = line.partition('href="/')[2].partition('"')[0]
-                if parent.startswith("game-"):
-                    _parent_results(self).link_child(battle_room[1:], parent)
-    return await _ORIGINAL_HANDLE_MESSAGE(self, message)
-
-
 async def _send_message(self: PSClient, message: str, room: str = "", message_2=None):
-    # A Bo3 format with Force Open Team Sheets has no accept/reject negotiation.
-    # The pinned client sends one of those commands for every VGC battle. Showdown
-    # answers with an error line, which poke-env logs at CRITICAL once per game.
-    if getattr(self, "_p0_force_open_team_sheet", False) and message in {
-        "/acceptopenteamsheets",
-        "/rejectopenteamsheets",
-    }:
-        return None
     # The client holds its player's bound battle callback, which leads to the room's battle.
     player = getattr(self._on_battle_message, "__self__", None)
     battle = getattr(player, "_battles", {}).get(room)
@@ -825,7 +688,6 @@ _PATCHES = (
     (DoubleBattle, "_pressure_on", _pressure_on),
     (PSClient, "wait_for_login", _wait_for_login),
     (PSClient, "stop_listening", _stop_listening_cleanly),
-    (PSClient, "_handle_message", _handle_message),
     (PSClient, "send_message", _send_message),
     (DoubleBattle, "parse_message", _parse_message),
     (DoubleBattle, "get_pokemon", _get_pokemon),

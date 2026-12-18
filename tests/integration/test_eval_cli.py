@@ -36,5 +36,6 @@ class TestEvaluationCLI:
         assert code == 0
         assert any(showdown_logs.rglob("showdown_*.log"))
         report = json.loads((report_dir / "evaluation_report.json").read_text())
+        assert report["baseline_provider"] == "pikapro"
         assert report["episodes"] == 1
         assert report["matchup"]["total_games"] == 1

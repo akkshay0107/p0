@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import torch
+from pikapro.showdown import ServerConfig
 
 from p0.cli import LOG_FORMAT
 from p0.evaluation.harness import EvaluationHarness, MatchupResult
@@ -19,7 +20,7 @@ from p0.format_config import active_runtime_contract
 from p0.model.policy import PolicyNet
 from p0.paths import DEFAULT_PATHS
 from p0.persistence import atomic_json_save
-from p0.runtime.showdown import local_server_configuration, start_showdown_servers
+from p0.runtime.showdown import start_showdown_servers
 from p0.teams.corpus import TeamCorpus
 from p0.training.checkpoint import DEFAULT_CHECKPOINT_STORE
 from p0.training.utils import default_device
@@ -74,14 +75,13 @@ async def _run_matchup(
 ) -> MatchupResult:
     """Start one local Showdown server and play the configured matchup on it."""
     with start_showdown_servers(1) as servers:
-        server_configuration = local_server_configuration(servers[0].port)
         return await harness.run_matchup(
             name_a="PlayerCheckpoint" if policy_a else "RandomA",
             policy_a=policy_a,
             name_b=opponent_name,
             policy_b=opponent,
             team_source=source,
-            server_configuration=server_configuration,
+            server_configuration=ServerConfig(servers[0].websocket_url),
         )
 
 
@@ -169,6 +169,7 @@ def main(argv: list[str] | None = None) -> int:
         "episodes": episodes,
         "seed": seed,
         "runtime_contract": manifest.to_dict(),
+        "baseline_provider": "pikapro" if policy_a is None or policy_b is None else None,
         "policy_a": str(args.checkpoint) if args.checkpoint else "Random",
         "policy_b": (
             str(args.opponent_checkpoint)

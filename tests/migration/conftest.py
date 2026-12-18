@@ -54,6 +54,7 @@ class Game(NamedTuple):
     winner: int
     turns: int
     spectator: list[str]
+    channels: tuple[list[str], list[str]]
 
 
 def _slot_action(battle: DoubleBattle, position: int, choice: str) -> int:
@@ -213,7 +214,7 @@ def capture_game(index: int, streams: list[list[str]]) -> Game:
         seats.append(iter(_capture(side, teams[side], lines, orders)))
     decisions = [next(seats[int(line[1]) - 1]) for line in record["orders"]]
     seed = bytes.fromhex(record["seed"].removeprefix("sodium,").ljust(64, "0"))
-    return Game(teams, seed, decisions, winner, record["turns"], spectator)
+    return Game(teams, seed, decisions, winner, record["turns"], spectator, (p1, p2))
 
 
 @pytest.fixture(params=[PikaproBattle, NativeBattle], ids=["poke-env", "native"])

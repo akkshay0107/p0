@@ -722,7 +722,7 @@ dependencies = [
     { name = "numpy" },
     { name = "omegaconf" },
     { name = "orjson" },
-    { name = "pikapro" },
+    { name = "pikapro", extra = ["showdown"] },
     { name = "poke-env" },
     { name = "tensorboard" },
 ]
@@ -752,7 +752,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=1.21.6" },
     { name = "omegaconf", specifier = ">=2.3.0" },
     { name = "orjson", specifier = ">=3.11.9" },
-    { name = "pikapro", git = "https://github.com/spedr/pikapro-engine.git?subdirectory=crates%2Fpikapro-py&rev=bd86e0728a719207e564e6a3e05baf08c35d5f27" },
+    { name = "pikapro", extras = ["showdown"], git = "https://github.com/spedr/pikapro-engine.git?subdirectory=crates%2Fpikapro-py&rev=bd86e0728a719207e564e6a3e05baf08c35d5f27" },
     { name = "poke-env", specifier = "==0.15.0" },
     { name = "tensorboard", specifier = ">=2.20.0" },
     { name = "torch", marker = "extra == 'cpu'", specifier = ">=2.11", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "p0", extra = "cpu" } },
@@ -798,6 +798,11 @@ version = "0.3.0"
 source = { git = "https://github.com/spedr/pikapro-engine.git?subdirectory=crates%2Fpikapro-py&rev=bd86e0728a719207e564e6a3e05baf08c35d5f27#bd86e0728a719207e564e6a3e05baf08c35d5f27" }
 dependencies = [
     { name = "numpy" },
+]
+
+[package.optional-dependencies]
+showdown = [
+    { name = "websockets" },
 ]
 
 [[package]]

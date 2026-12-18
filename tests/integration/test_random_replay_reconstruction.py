@@ -65,7 +65,6 @@ from p0.replays.protocol import ReplayDocument, parse_replay_payload
 from p0.replays.reconstruction.projection import ProjectedPerspective, ProjectedSnapshot
 from p0.replays.schema import DecisionType, LabelKind
 from p0.replays.shards import validate_shard_tensors
-from p0.rl_player import TeamPlayerMixin
 from p0.runtime import poke_env_patches
 from p0.runtime.live_event_capture import consume_events
 from p0.runtime.poke_env_battle_adapter import battle_view
@@ -215,7 +214,7 @@ def _live_boundary(record: dict[str, Any], splice_index: int, splice_count: int)
     return cursor if cursor <= splice_index else cursor + splice_count
 
 
-class JsonCapturingRandomPlayer(TeamPlayerMixin, RandomPlayer):
+class JsonCapturingRandomPlayer(RandomPlayer):
     """
     Random player that saves pre-fusion decisions, the open team sheets it receives
     and its finished battles.
@@ -237,11 +236,12 @@ class JsonCapturingRandomPlayer(TeamPlayerMixin, RandomPlayer):
         self.observation_builder = observation_builder
         self.observation_dir = observation_dir
         self.showteam_lines: dict[str, list[str]] = {}
-        # The team mixin forgets a battle when it ends; the public replay needs both captures.
         self.finished_battles: dict[str, DoubleBattle] = {}
         self._live_records: dict[str, list[dict[str, Any]]] = {}
         self.handler_failure = handler_failure
-        super().__init__(team_source=team_source, team_rng=team_rng, **kwargs)
+        self.team_source = team_source
+        self.team_rng = team_rng
+        super().__init__(team=team_source.sample(team_rng), **kwargs)
 
     async def _handle_battle_message(self, split_messages: list[list[str]]) -> None:
         """Record poke-env's UI-only open-sheet messages before its normal callback."""
@@ -289,7 +289,7 @@ class JsonCapturingRandomPlayer(TeamPlayerMixin, RandomPlayer):
         )
         records = self._live_records.setdefault(battle.battle_tag, [])
         replay_cursor = len(_PROTOCOL_LINES.get(battle, ()))
-        # Like RLPlayer, submitting this order closes the event interval it observed.
+        # Submitting this order closes the event interval it observed.
         consume_events(battle)
         records.append(
             {
@@ -313,6 +313,8 @@ class JsonCapturingRandomPlayer(TeamPlayerMixin, RandomPlayer):
         self._write_observation_tensors(battle)
         self.finished_battles[battle.battle_tag] = cast(DoubleBattle, battle)
         super()._battle_finished_callback(battle)
+        self.update_team(self.team_source.sample(self.team_rng))
+        self._battles.pop(battle.battle_tag)
 
     def _write_observation_tensors(self, battle: AbstractBattle) -> None:
         double_battle = cast(DoubleBattle, battle)

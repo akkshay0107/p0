@@ -10,19 +10,34 @@ import sys
 from pathlib import Path
 
 import pytest
-from poke_env import AccountConfiguration
-from poke_env.player import RandomPlayer
+from pikapro.showdown import ServerConfig, SessionHandler, ShowdownClient
 
+from p0.cli.play import run_bot
 from p0.format_config import FORMAT
-from p0.runtime import poke_env_patches
 from p0.teams.corpus import pack_showdown_team
 from p0.training.checkpoint import CheckpointStore
-from tests.team_fixtures import DEFAULT_TEST_TEAM
+from p0.training.config import BotConfig
+from tests.team_fixtures import DEFAULT_TEST_TEAM, default_test_corpus
 
 
 @pytest.mark.heavy
 @pytest.mark.integration
 class TestPlayCommand:
+    @pytest.mark.asyncio
+    async def test_password_requires_explicit_login_service(self, model_policy, tmp_path):
+        checkpoint = tmp_path / "policy.pt"
+        CheckpointStore().save_policy(checkpoint, model_policy)
+        with pytest.raises(ValueError, match="bot.authentication_url"):
+            await run_bot(
+                checkpoint,
+                default_test_corpus(),
+                BotConfig(),
+                "LocalBot",
+                "test",
+                challenge_limit=1,
+                opponent=None,
+            )
+
     @pytest.mark.asyncio
     async def test_challenge_limit_waits_for_parent_series(
         self, showdown_server, model_policy, tmp_path: Path
@@ -40,19 +55,17 @@ class TestPlayCommand:
             f"  authentication_url: {json.dumps(showdown_server.authentication_url)}\n",
             encoding="utf-8",
         )
-        poke_env_patches.install()
-
-        opponent = RandomPlayer(
-            battle_format=FORMAT.bo3_format,
-            server_configuration=showdown_server,
-            team=pack_showdown_team(DEFAULT_TEST_TEAM),
-            account_configuration=AccountConfiguration("PlayOpponent", None),
-            accept_open_team_sheet=True,
-            max_concurrent_battles=1,
+        (tmp_path / "sitecustomize.py").write_text(
+            "import sys\nsys.modules['poke_env'] = None\nprint('poke-env blocked', flush=True)\n"
         )
-        poke_env_patches.enable_forced_open_team_sheet(opponent)
+        opponent = ShowdownClient(
+            "PlayOpponent",
+            server=ServerConfig(showdown_server.websocket_url),
+            handler=SessionHandler("random"),
+        )
         process: subprocess.Popen[str] | None = None
         try:
+            await opponent.connect()
             with log_file.open("w") as output:
                 process = subprocess.Popen(
                     [
@@ -74,24 +87,36 @@ class TestPlayCommand:
                     stderr=output,
                     text=True,
                     env=os.environ
-                    | {"SHOWDOWN_USERNAME": "PlayLifecycleBot", "SHOWDOWN_PASSWORD": ""},
+                    | {
+                        "PYTHONPATH": str(tmp_path),
+                        "SHOWDOWN_USERNAME": "PlayLifecycleBot",
+                        "SHOWDOWN_PASSWORD": "",
+                    },
                 )
                 deadline = asyncio.get_running_loop().time() + 30
-                while "|updateuser| PlayLifecycleBot|1" not in log_file.read_text():
+                while "logged in name='PlayLifecycleBot'" not in log_file.read_text():
                     if process.poll() is not None:
                         pytest.fail(f"Play command exited during startup: {log_file.read_text()}")
                     if asyncio.get_running_loop().time() >= deadline:
                         pytest.fail(f"Play command did not log in: {log_file.read_text()}")
                     await asyncio.sleep(0.1)
 
-                await asyncio.wait_for(opponent.send_challenges("PlayLifecycleBot", 1), timeout=120)
+                (series,) = await asyncio.wait_for(
+                    opponent.challenge(
+                        "PlayLifecycleBot", FORMAT.bo3_format, pack_showdown_team(DEFAULT_TEST_TEAM)
+                    ),
+                    timeout=120,
+                )
                 exit_code = await asyncio.wait_for(asyncio.to_thread(process.wait), timeout=120)
 
             assert exit_code == 0, log_file.read_text()
-            assert 2 <= opponent.n_finished_battles <= 3
-            assert all(battle.finished for battle in opponent.battles.values())
+            assert "poke-env blocked" in log_file.read_text()
+            assert series.finished and series.room in log_file.read_text()
+            assert "series end" in log_file.read_text()
+            assert 2 <= len(opponent.results) == len(series.games) <= 3
+            assert all(battle.finished for battle in opponent.results)
         finally:
             if process is not None and process.poll() is None:
                 process.terminate()
                 await asyncio.to_thread(process.wait, timeout=10)
-            await opponent.ps_client.stop_listening()
+            await opponent.close()

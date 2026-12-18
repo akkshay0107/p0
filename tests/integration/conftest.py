@@ -1,12 +1,18 @@
 from __future__ import annotations
 
 import os
+import signal
+import socket
+import subprocess
+import time
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import pytest
 import torch
+from pikapro.showdown import ServerConfig
 from poke_env import LocalhostServerConfiguration, ServerConfiguration
 
 from p0.format_config import FORMAT
@@ -98,3 +104,56 @@ def model_policy(model_device: torch.device):
         default_runtime_resources(),
     )
     return policy.to(model_device).eval()
+
+
+@contextmanager
+def _live_server(directory: Path, port: int, login_port: int | None = None):
+    """Run the pinned server with isolated test permissions and optional signed login."""
+    server_log = directory / "showdown.log"
+    with server_log.open("w") as output:
+        process = subprocess.Popen(
+            [
+                "node",
+                "--require",
+                str(Path(__file__).with_name("live_server.cjs")),
+                "pokemon-showdown",
+                "start",
+                *([] if login_port else ["--no-security"]),
+                "--skip-build",
+                str(port),
+            ],
+            cwd=showdown.DEFAULT_PATHS.showdown_root,
+            env=os.environ | {"P0_LOGIN_PORT": str(login_port or "")},
+            stdout=output,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+        try:
+            deadline = time.monotonic() + 20
+            while True:
+                try:
+                    with socket.create_connection(("127.0.0.1", port), timeout=0.2):
+                        break
+                except OSError:
+                    if process.poll() is not None or time.monotonic() >= deadline:
+                        raise RuntimeError(f"Test Showdown did not start: {server_log.read_text()}")
+                    time.sleep(0.05)
+            yield ServerConfig(f"ws://127.0.0.1:{port}/showdown/websocket")
+        finally:
+            if process.poll() is None:
+                os.killpg(process.pid, signal.SIGTERM)
+                process.wait(timeout=5)
+
+
+@pytest.fixture(scope="module")
+def forced_result_server(showdown_assets, tmp_path_factory):
+    (port,) = showdown.allocate_loopback_ports(1)
+    with _live_server(tmp_path_factory.mktemp("forced-results"), port) as server:
+        yield server
+
+
+@pytest.fixture(scope="module")
+def secure_server(showdown_assets, tmp_path_factory):
+    port, login_port = showdown.allocate_loopback_ports(2)
+    with _live_server(tmp_path_factory.mktemp("signed-login"), port, login_port) as server:
+        yield server.websocket_url, f"http://127.0.0.1:{login_port}/api/login"

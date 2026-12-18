@@ -633,6 +633,10 @@ class Seat(VisibleState):
     def spatial_events(self):
         return self._events.pending()
 
+    @property
+    def retry(self) -> bool:
+        return self._events.consumed
+
     def consume(self) -> None:
         self._events.consume()
 
@@ -674,15 +678,34 @@ class Seat(VisibleState):
         self.teampreview = view.teampreview
         self.can_mega_evolve = [False, False]
         if request is None:
-            self.wait = False
-            # The terminal encoder uses the last switch list and any forced
-            # move on the previous request, even after a final-turn switch.
-            for i, active in enumerate(self.active_pokemon):
-                if active and (called := self._sole_moves[i]) and called.id not in active.moves:
-                    active.moves = {called.id: called}
-            self.decision = GAME_END_DECISION
-            return
-        self._request(request, own)
+            self._finish()
+        else:
+            self._request(request, own)
+
+    def finish_channel(self, view: BattleView, lines: list[str]) -> None:
+        # ChannelSession's own party is the last private request. At game end
+        # there is no new request, so a refresh would undo final damage,
+        # faints, item use and switches. The player's log has the exact HP.
+        if not view.finished or view.player_role != self.player_role:
+            raise ValueError("Expected this seat's finished channel")
+        self.read_lines(lines, self._events)
+        self.active_pokemon = [self._slots.get(self.player_role + pos) for pos in "ab"]
+        self.update_opponents(view)
+        self.used_mega_evolve = view.used_mega_evolve
+        self.opponent_used_mega_evolve = view.opponent_used_mega_evolve
+        self.can_mega_evolve = [False, False]
+        self.teampreview = False
+        self.request = None
+        self._finish()
+
+    def _finish(self) -> None:
+        self.wait = False
+        # The terminal encoder uses the last switch list and any forced
+        # move on the previous request, even after a final-turn switch.
+        for i, active in enumerate(self.active_pokemon):
+            if active and (called := self._sole_moves[i]) and called.id not in active.moves:
+                active.moves = {called.id: called}
+        self.decision = GAME_END_DECISION
 
     def _request(self, request: dict[str, Any], own: tuple[Member, ...]) -> None:
         self.wait = request.get("wait", False)
