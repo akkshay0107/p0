@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 import pytest
 import torch
 
 from p0.model.config import ModelConfig
 from p0.model.factory import build_policy
+from p0.model.policy import MemoryInputs
 from p0.model.resources import default_runtime_resources
 from p0.model.structured_observation import StructuredObservation
 from p0.training.config import PPOConfig
@@ -16,11 +18,69 @@ from p0.training.magnet import Magnet
 from p0.training.ppo import compute_ppo_objective, magnet_kl_per_step, ppo_update
 from p0.training.trajectory import (
     CollectedTrajectory,
+    PreparedTrajectory,
     prepare_trajectory_batches,
 )
 
 
 class TestPPO:
+    def test_kl_rejection_skips_backward_and_discards_earlier_gradients(self) -> None:
+        torch.manual_seed(5)
+        policy = build_policy(ModelConfig(32, 4, 1, 64), default_runtime_resources())
+        obs = StructuredObservation.empty_batch(1)
+        mask = torch.ones((1, 2, 49), dtype=torch.bool)
+        actions = torch.tensor([[1, 2]])
+        with torch.no_grad():
+            memory = MemoryInputs.empty(1, policy.d_model, policy.device, torch.float32)
+            prepared = policy.prepare(policy.encode(obs, mask), memory)
+            baseline = policy.evaluate(prepared, mask, actions)
+
+        first = PreparedTrajectory(
+            observations=obs,
+            action_masks=mask,
+            actions=actions,
+            log_probs=baseline.log_probs,
+            length=1,
+            series_history=(),
+            returns=baseline.value - 1,
+            advantages=torch.zeros(1),
+            explained_variance=0.0,
+            truncated=False,
+        )
+        # Seed 5 leaves these three rows in order. The first chunk has zero KL.
+        # The second has ratio 2, pushing the mean to (1 - log(2)) / 2.
+        rejected = replace(first, log_probs=baseline.log_probs - math.log(2))
+        accepted = replace(first, returns=baseline.value + 1)
+        config = PPOConfig(seed=5, batch_size=2, minibatch_size=1, ppo_epochs=1, target_kl=0.01)
+        bias = policy.critic.net[-1].bias
+        assert isinstance(bias, torch.nn.Parameter)
+        gradients: list[float] = []
+
+        def record_gradient(parameter: torch.Tensor) -> None:
+            assert parameter.grad is not None
+            gradients.append(parameter.grad.item())
+
+        before = bias.detach().clone()
+        with bias.register_post_accumulate_grad_hook(record_gradient):
+            stats = ppo_update(
+                [first, rejected, accepted],
+                policy,
+                Magnet(policy),
+                torch.optim.SGD(policy.parameters(), lr=1e-3),
+                torch.amp.GradScaler("cpu", enabled=False),
+                config,
+                episode=0,
+                alpha=0.0,
+            )
+
+        # Only the last row reaches the optimizer. The first row's gradient
+        # was divided by two for its minibatch and must have been cleared.
+        assert gradients == pytest.approx([0.5, -1.0])
+        assert stats["optimizer_updates"] == 1
+        assert stats["kl_divergence"] == 0.0
+        assert bias.item() > before.item()
+        assert all(p.grad is None for p in policy.parameters())
+
     def test_update_honors_batch_size_without_mutating_input_order(self) -> None:
         torch.manual_seed(3)
         policy = build_policy(

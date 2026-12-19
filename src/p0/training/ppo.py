@@ -318,24 +318,22 @@ def ppo_update(
 
                 scaled_loss = batch_loss / expected_minibatch_steps
                 chunk_is_finite = torch.isfinite(scaled_loss) & torch.isfinite(batch_metrics).all()
-                if bool(chunk_is_finite.item()):
-                    scaler.scale(scaled_loss).backward()
-                else:
+                if not bool(chunk_is_finite.item()):
                     LOGGER.warning(
                         f"Non-finite chunk loss at episode {episode}; "
                         "discarding the entire minibatch"
                     )
                     non_finite_loss = True
-                    break
+                else:
+                    should_skip, minibatch_mean_kl = _kl_exceeds_target(
+                        minibatch_kl, minibatch_steps, config.target_kl
+                    )
 
-                # Preserve the original early-stop behavior: once the running
-                # mean KL for this effective minibatch exceeds the target, do
-                # not process any remaining chunks.
-                should_skip, minibatch_mean_kl = _kl_exceeds_target(
-                    minibatch_kl, minibatch_steps, config.target_kl
-                )
-                if should_skip:
+                if should_skip or non_finite_loss:
+                    # No backward pass will release this graph before the next forward.
+                    del batch_loss, scaled_loss
                     break
+                scaler.scale(scaled_loss).backward()
 
             if should_skip or non_finite_loss:
                 reason = (
