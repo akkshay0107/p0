@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from p0.cli.corpus import _variants_from_showdown
 from p0.cli.corpus import main as corpus_main
 from tests.team_fixtures import DEFAULT_TEST_TEAM
 
@@ -50,3 +51,28 @@ class TestCorpusCLI:
             json.loads(audit_captured.out.split("\n")[-2]) if audit_captured.out.strip() else {}
         )
         assert re_audit_data["admitted_count"] == 2
+
+
+@pytest.mark.integration
+def test_export_headers_nicknames_defaults_and_duplicate_teams(showdown_assets):
+    first = DEFAULT_TEST_TEAM.strip()
+    second = first.replace("Pikachu @ Light Ball", "Sparky (Raichu) (F)", 1).replace(
+        "Level: 50\nJolly Nature\n", "", 1
+    )
+    export = "\n\n".join(
+        f"=== [gen9] Team {i} ===\n\n{team}" for i, team in enumerate((first, second, first))
+    )
+    original, alternate = _variants_from_showdown(export.replace("\n", "\r\n"))
+    lead, *others = original.team.members
+    changed, *rest = alternate.team.members
+    assert (lead.species, lead.item, lead.level, lead.nature) == (
+        "Pikachu",
+        "Light Ball",
+        50,
+        "Jolly",
+    )
+    assert (changed.species, changed.item, changed.gender) == ("Raichu", "", "F")
+    assert (changed.level, changed.nature) == (100, "serious")
+    assert changed.ability == lead.ability == "Static"
+    assert changed.moves == lead.moves == ("Fake Out", "Protect", "Thunderbolt", "Electroweb")
+    assert rest == others

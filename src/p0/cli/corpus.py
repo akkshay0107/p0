@@ -6,12 +6,11 @@ import argparse
 import json
 import logging
 import random
+import subprocess
 from collections.abc import Mapping
 from functools import partial
 from pathlib import Path
 from typing import Any
-
-from poke_env.teambuilder import Teambuilder
 
 from p0.format_config import FORMAT
 from p0.model.tokenizer import PokemonTokenizer
@@ -27,11 +26,46 @@ from p0.teams.stat_points import StatPoints
 from p0.teams.team import CanonicalTeam, TeamMember, TeamRecord, normalize_id
 from p0.teams.validation import validate_many
 
+LOGGER = logging.getLogger(__name__)
+
 # Fixed so repeated corpus builds from the same export are byte-identical.
 CORPUS_SPREAD_SEED = 0
 
 # Last resort when a member has neither a usage prior nor enough moves to fall back.
 DEFAULT_SPREAD = StatPoints(hp=2, spa=32, spe=32)
+
+
+def _parse_export(text: str) -> list[dict[str, Any]]:
+    """Read one or more six-member teams with the pinned Showdown parser."""
+    clean_text = "\n".join(
+        line for line in text.splitlines() if not line.lstrip().startswith("===")
+    )
+
+    blocks = [b.strip() for b in clean_text.split("\n\n") if b.strip()]
+    if len(blocks) % TEAM_SIZE != 0:
+        raise ValueError(
+            f"Showdown text contains {len(blocks)} blocks, not a multiple of {TEAM_SIZE}"
+        )
+
+    if not blocks:
+        raise ValueError("Empty Showdown export")
+    # Parse the whole export in one pass before sampling spreads. Legality
+    # belongs to the pinned validator after imputation, not the text parser.
+    parsed = subprocess.run(
+        ["node", "pokemon-showdown", "json-team", "--skip-build"],
+        cwd=DEFAULT_PATHS.showdown_root,
+        input="\n\n".join(blocks),
+        text=True,
+        capture_output=True,
+        timeout=60,
+        check=True,
+    )
+    members = json.loads(parsed.stdout)
+    if len(members) != len(blocks):
+        raise ValueError(
+            f"Showdown text parsed into {len(members)} members, expected {len(blocks)}"
+        )
+    return members
 
 
 def _variants_from_showdown(
@@ -47,22 +81,7 @@ def _variants_from_showdown(
     Returns:
         One deduplicated team record per canonical team key.
     """
-    lines = text.replace("\r\n", "\n").split("\n")
-    lines = [line for line in lines if not line.strip().startswith("===")]
-    clean_text = "\n".join(lines)
-
-    blocks = [b.strip() for b in clean_text.split("\n\n") if b.strip()]
-    if len(blocks) % TEAM_SIZE != 0:
-        raise ValueError(
-            f"Showdown text contains {len(blocks)} blocks, not a multiple of {TEAM_SIZE}"
-        )
-
-    members = Teambuilder.parse_showdown_team("\n\n".join(blocks))
-    if not members or len(members) != len(blocks):
-        raise ValueError(
-            f"Showdown text parsed into {len(members)} members, expected {len(blocks)}"
-        )
-
+    members = _parse_export(text)
     # Only move categories are needed from the dex now: spreads come from the usage
     # table as Stat Points, so base stats are never converted into stats here.
     move_categories = (
@@ -81,13 +100,13 @@ def _variants_from_showdown(
     for i in range(0, len(members), TEAM_SIZE):
         team_members = tuple(
             TeamMember(
-                species=m.species or m.nickname or "",
-                item=m.item or "",
-                ability=m.ability or "",
-                moves=tuple(m.moves),
-                nature=m.nature or "serious",
-                gender=m.gender or "",
-                level=m.level if m.level is not None else 100,
+                species=m["species"],
+                item=m["item"],
+                ability=m["ability"],
+                moves=tuple(m["moves"]),
+                nature=m["nature"] or "serious",
+                gender=m["gender"],
+                level=m["level"],
             )
             for m in members[i : i + TEAM_SIZE]
         )
@@ -106,12 +125,12 @@ def _variants_from_showdown(
             categories = tuple(
                 move_categories.get(normalize_id(move).casefold(), "") for move in m.moves
             )
-            estimate = table.sample(m.species, m.nature or "serious", categories, rng)
+            estimate = table.sample(m.species, m.nature, categories, rng)
             if estimate is None:
                 # Every team member must carry a playable spread, so unlike the
                 # observation path this cannot resolve to UNKNOWN. Reached only when
                 # an export lists fewer than two moves of any one category.
-                logging.getLogger(__name__).warning(
+                LOGGER.warning(
                     "No spread prior or fallback for %s; using the default spread", m.species
                 )
                 spreads_list.append(DEFAULT_SPREAD)
