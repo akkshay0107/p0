@@ -136,7 +136,7 @@ const MOVE_DATA_FIELDS = [
 ];
 function normalizedMove(move) {
   const result = pick(move, MOVE_DATA_FIELDS);
-  // poke-env treats these keys' presence as a mechanics marker.
+  // Preserve the resource schema by omitting inactive mechanics flags.
   if (!move.isZ) delete result.isZ;
   if (!move.isMax) delete result.isMax;
   if (!move.noPPBoosts) delete result.noPPBoosts;

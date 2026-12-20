@@ -9,6 +9,7 @@ from p0.format_config import FORMAT
 from p0.model.config import ModelConfig
 from p0.model.factory import build_policy
 from p0.model.resources import default_runtime_resources
+from p0.model.structured_observation import effect_cat_slice
 from p0.pikapro.actions import to_choice
 from p0.pikapro.native import NativeBattle
 from p0.rl_player import RLPlayer
@@ -106,3 +107,20 @@ def test_live_shadow_tag_retry(player):
         player.choose_move(room)
     assert requests == 3
     assert player.memory_inputs(room).history_mask.sum() == 2
+
+
+def test_slow_start_is_an_announced_effect_on_both_channels(player):
+    regigigas = (
+        "Regigigas|||SlowStart|protect,knockoff,rockslide,earthquake|Adamant|32,32,,,,2|N|||50|"
+    )
+    battle, streams = opening(NativeBattle, regigigas)
+    for side, lines in enumerate(streams):
+        room = _room(player, side, None)
+        assert "|-start|p2a: Regigigas|ability: Slow Start" in lines
+        for line in lines:
+            _feed(player, room, line)
+        for seat in (room.state.seat, battle.view(side)):
+            encoded = player.observation_builder.build(seat)
+            row = encoded.categorical[6 if side == 0 else 0]
+            assert row[1] == 171
+            assert row[effect_cat_slice(0)][0] == 173
