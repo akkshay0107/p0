@@ -52,11 +52,7 @@ def _ragged_logsumexp(candidate_log_probs: Tensor, offsets: Tensor) -> Tensor:
     counts = offsets[1:] - offsets[:-1]
     row_max = torch.segment_reduce(candidate_log_probs, reduce="max", lengths=counts, unsafe=True)
     row_max = torch.where(counts > 0, row_max, float("-inf"))
-    row_ids = torch.repeat_interleave(
-        torch.arange(counts.numel(), device=candidate_log_probs.device),
-        counts,
-    )
-    gathered_max = row_max[row_ids]
+    gathered_max = torch.repeat_interleave(row_max, counts, output_size=candidate_log_probs.numel())
     shifted = torch.where(
         torch.isfinite(gathered_max),
         candidate_log_probs - gathered_max,

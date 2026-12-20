@@ -23,6 +23,7 @@ from p0.model.structured_observation import (
 )
 from p0.replays.dataset import ReplayGameChunk
 from p0.replays.schema import LabelKind
+from p0.training._bc_metrics import _ragged_logsumexp
 from p0.training.bc import (
     BCGameWindow,
     BCTrainer,
@@ -101,6 +102,23 @@ def _two_game_series(final_board: float) -> tuple[ReplayGameChunk, ReplayGameChu
         is_series_end=True,
     )
     return first, second
+
+
+def test_candidate_marginals_and_gradients_stay_with_their_decision() -> None:
+    """Empty rows must not shift a later candidate into another decision's loss."""
+    scores = torch.tensor([-2.0, -2.0, -5.0, -1.0, -101.0, -100.0], requires_grad=True)
+    offsets = torch.tensor([0, 0, 3, 3, 4, 6, 6])
+
+    actual = _ragged_logsumexp(scores, offsets)
+    expected = torch.stack([scores[:3].logsumexp(0), scores[3], scores[4:].logsumexp(0)])
+    assert actual[[0, 2, 5]].isneginf().all()
+    labeled = actual[[1, 3, 4]]
+    torch.testing.assert_close(labeled, expected)
+
+    weights = torch.tensor([1.0, 0.5, 2.0])
+    (gradient,) = torch.autograd.grad(labeled, scores, weights)
+    (reference,) = torch.autograd.grad(expected, scores, weights)
+    torch.testing.assert_close(gradient, reference)
 
 
 class TestBCTrainer:

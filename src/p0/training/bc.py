@@ -265,8 +265,8 @@ class BCTrainer:
         # the snapshot used to populate history windows for other rows.
         local_tokens = encoded.local_history_token
         target_indices = batch.target_indices.to(self.device)
-        target_local_tokens = local_tokens[target_indices]
         target_encoded = encoded[target_indices]
+        target_local_tokens = target_encoded.local_history_token
         history_indices = batch.history_indices.to(self.device)
         history_mask = batch.history_mask.to(self.device)
         history_tokens = local_tokens[history_indices] * history_mask.unsqueeze(-1)
