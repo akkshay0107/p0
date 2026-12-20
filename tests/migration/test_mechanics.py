@@ -7,12 +7,14 @@ from itertools import permutations
 import numpy as np
 import pytest
 import torch
+from pikapro.showdown import BattleRoom, to_id
 
 from p0.battle.legality import action_mask, second_action_mask
-from p0.format_config import DECISION_STEP_LIMIT
+from p0.format_config import DECISION_STEP_LIMIT, FORMAT
 from p0.model.observation_builder import ObservationBuilder
 from p0.model.resources import default_runtime_resources
 from p0.pikapro.actions import RetryChoice, to_choice
+from p0.pikapro.live import LiveBattle
 from p0.pikapro.native import NativeBattle
 from tests.migration.conftest import PLAYERS, ROOT, Decision, _capture, replay_showdown
 from tests.migration.helpers import correct_indeedee_history
@@ -151,6 +153,7 @@ class Trace:
             retry=any(self.errors),
         )
         (streams,) = replay_showdown(dict(teams=self.teams, games=[record]))
+        self.streams = streams
         for side, lines in enumerate(streams):
             # Rejected orders are decisions too. Verify the error and its
             # position before comparing both original and revised requests.
@@ -206,6 +209,17 @@ class Trace:
                 outcome = "|tie" if engine.winner is None else f"|win|{PLAYERS[engine.winner]}"
                 assert events[-1] == outcome
         return engine.log(0)
+
+    def live_seat(self, side: int):
+        """Read the pinned Showdown stream through the end of this trace."""
+        room = BattleRoom(f"battle-{FORMAT.battle_format}-1", PLAYERS[side])
+        room.team = self.teams[side]
+        channel = LiveBattle(room)
+        for line in self.streams[side]:
+            room.observe(line, to_id(room.username))
+            channel.feed(room, [line])
+        assert room.ended == self.battle.engine.over and channel.seat is not None
+        return channel.seat
 
 
 def opening(first: str, second: str):
@@ -371,6 +385,11 @@ def test_seat_regression(case):
     if case == "trapped-switch":
         assert sum(map(len, trace.errors)) == 1
         assert "trapped" in next(error for seat in trace.errors for _, error in seat)
+    if case == "wandering-spirit":
+        # The final switch has no subsequent request to restore Pelipper's ability.
+        outgoing = trace.requests[1][-1]["side"]["pokemon"][1]
+        assert outgoing["ident"] == "p2: Pelipper" and outgoing["ability"] == "mummy"
+        assert trace.live_seat(1).team["p2: Pelipper"].ability == "keeneye"
 
 
 def test_every_preview_pair_selects_exactly_four_distinct_roster_slots_or_is_rejected(battle_type):
@@ -772,3 +791,24 @@ def test_transform_and_duplicate_displays_do_not_steal_switch_history(seed):
         drop = lines.index("|-unboost|p2a: Regidrago|spa|2")
         returned = lines.index("|switch|p2a: Regidrago|Regidrago, L50|92/100", drop)
         assert "|replace|p2b: Zoroark|Zoroark, L50, F" in lines[returned:]
+
+
+def test_imposter_switches_out_and_is_dragged_back_before_next_request():
+    ditto = "Ditto|||imposter|transform|Bold|32,,17,,17,|N|||50|"
+    heracross = "Heracross|||Guts|circlethrow,protect|Adamant|32,32,,,,2|M|||50|"
+    trace = opening(team(ditto, CHOMP), team(MILO, heracross))
+    assert leads(trace)[0].species == "heracross"
+    trace.step({0: (3, 10), 1: (19, 11)})
+    events = trace.compare(2)
+    assert any(line.startswith("|drag|p1b: Ditto|") for line in events)
+    assert "|-transform|p1b: Ditto|p2a: Milotic|[from] ability: Imposter" in events
+    for member in (
+        trace.live_seat(0).team["p1: Ditto"],
+        trace.live_seat(1).opponent_team["p1: Ditto"],
+        trace.native.view(0).team["p1: Ditto"],
+        trace.native.view(1).opponent_team["p1: Ditto"],
+        trace.battle.view(0).active_pokemon[1],
+        trace.battle.view(1).opponent_active_pokemon[1],
+    ):
+        assert member is not None and member.species == "milotic"
+        assert tuple(member.moves) == ("scald", "lifedew", "protect", "icywind")

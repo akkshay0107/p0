@@ -109,6 +109,7 @@ class Member:
         # from active slots, available switches and faints.
         self.selected_in_teampreview = False
         self.effects: dict[Name, int] = {}
+        self.untransformed_species: str | None = None
         self.untransformed_stats: dict[str, int] | None = None
         self.leave()
 
@@ -118,6 +119,11 @@ class Member:
         return cls(pokemon, moves=tuple(ids.split(",")), nature=nature, item=item, ability=ability)
 
     def leave(self) -> None:
+        if self.untransformed_species is not None:
+            # Circle Throw can bring Ditto back before the next private
+            # request. Match that switch to Ditto, not the copied species.
+            self.species = self.untransformed_species
+            self.untransformed_species = None
         if self.untransformed_stats is not None:
             # A terminal faint has no subsequent request to restore these.
             self.stats = self.untransformed_stats
@@ -140,6 +146,7 @@ class Member:
     def transform(self, target: Member) -> None:
         # Copy the visible form at this instant, including its current moves.
         # Later changes to the target must not rewrite this snapshot.
+        self.untransformed_species = self.species
         self.untransformed_stats = self.stats
         self.transformed = copy(target)
         self.moves = {}
@@ -279,7 +286,7 @@ class Member:
         else:
             self.protect_counter = 0
 
-    def update(self, pokemon: PokemonView, *, shared_display: bool = False) -> None:
+    def _update_form(self, pokemon: PokemonView) -> None:
         self.species = pokemon.species
         if self.species == "greninja" and (pokemon.ability or self.sheet_ability) == "battlebond":
             self.species = "greninjabond"
@@ -290,6 +297,9 @@ class Member:
         self.types = self.type_change or tuple(Name(t.upper()) for t in pokemon.types)
         self.type_1 = self.types[0] if self.types else Name("THREE_QUESTION_MARKS")
         self.type_2 = self.types[1] if len(self.types) > 1 else None
+
+    def update(self, pokemon: PokemonView, *, shared_display: bool = False) -> None:
+        self._update_form(pokemon)
         # Pikapro collapses identical Illusion displays onto one roster row.
         # While both are on the field, only the log identifies who was boosted.
         if not shared_display:
@@ -628,6 +638,7 @@ class Seat(VisibleState):
         self._events = SpatialEventRecorder(player_role=self.player_role)
         self.stat_cache: dict[Any, Any] = {}
         self.refresh(view, request, [])
+        self._starting_abilities = tuple(mon.ability for mon in team.values())
 
     @property
     def spatial_events(self):
@@ -689,6 +700,17 @@ class Seat(VisibleState):
         if not view.finished or view.player_role != self.player_role:
             raise ValueError("Expected this seat's finished channel")
         self.read_lines(lines, self._events)
+        # Switching or fainting ends Transform, temporary forms, type and ability changes.
+        # The channel reflects the restored form but retains the last requested
+        # ability. Use our preview ability for the original form.
+        own = tuple(self.team.values())
+        for pokemon in view.team.values():
+            member = own[pokemon.row]
+            if member not in self._slots.values():
+                member._update_form(pokemon)
+                member.ability = (
+                    pokemon.ability if pokemon.is_mega else self._starting_abilities[pokemon.row]
+                )
         self.active_pokemon = [self._slots.get(self.player_role + pos) for pos in "ab"]
         self.update_opponents(view)
         self.used_mega_evolve = view.used_mega_evolve
