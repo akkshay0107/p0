@@ -136,9 +136,7 @@ def run_training(
                             )
                         )
                 else:
-                    from poke_env import AccountConfiguration
-
-                    from p0.runtime.composition import build_sim_env
+                    from p0.runtime.env import SimEnv
                     from p0.runtime.showdown import start_showdown_servers
 
                     servers = stack.enter_context(
@@ -146,13 +144,9 @@ def run_training(
                     )
                     for index, server in enumerate(servers):
                         envs.append(
-                            build_sim_env(
-                                account_configuration1=AccountConfiguration(
-                                    f"TrainAgent_{index}", None
-                                ),
-                                account_configuration2=AccountConfiguration(
-                                    f"BestAgent_{index}", None
-                                ),
+                            SimEnv(
+                                agent_name=f"TrainAgent_{index}",
+                                opponent_name=f"BestAgent_{index}",
                                 server_port=server.port,
                                 agent_team_source=agent_source,
                                 opponent_team_source=opponent_source,
