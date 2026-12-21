@@ -17,7 +17,7 @@ from p0.training.rollout import RolloutCollector
 from p0.training.vector_env import ThreadVecEnv
 from tests.migration.conftest import PLAYERS, Game, replay_showdown
 from tests.migration.helpers import GOTHITELLE, environment
-from tests.migration.reference_battle import PikaproBattle
+from tests.migration.reference_battle import ChannelBattle
 
 pytestmark = pytest.mark.migration
 
@@ -33,7 +33,7 @@ def test_checkpoint_orders_finish_the_same_game_in_showdown(
     loaded = store.load_policy(path, policy.device).eval()
     orders: list[str] = []
     accepted: list[list[tuple[int, int]]] = [[], []]
-    battles: list[PikaproBattle | NativeBattle] = []
+    battles: list[ChannelBattle | NativeBattle] = []
 
     class RecordedBattle(battle_type):
         def __init__(self, teams, seed):

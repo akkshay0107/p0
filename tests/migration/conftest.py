@@ -1,7 +1,6 @@
 """Rebuild checkpoint inputs from each player's Showdown stream."""
 
 import json
-import logging
 import subprocess
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -9,8 +8,7 @@ from typing import Any, NamedTuple
 import numpy as np
 import numpy.typing as npt
 import pytest
-from poke_env.battle import DoubleBattle
-from poke_env.teambuilder import Teambuilder
+from pikapro.showdown import BattleRoom, to_id
 
 from p0.battle.actions import (
     FORCED_ACTION,
@@ -26,12 +24,11 @@ from p0.format_config import FORMAT
 from p0.model.observation_builder import ObservationBuilder
 from p0.model.resources import default_runtime_resources
 from p0.model.structured_observation import StructuredObservation
+from p0.pikapro.live import LiveBattle
 from p0.pikapro.native import NativeBattle
-from p0.runtime import poke_env_patches
-from p0.runtime.live_event_capture import consume_events
-from p0.runtime.poke_env_battle_adapter import battle_view
+from p0.pikapro.seat import Seat
 from tests.integration.helpers import canonical_team_actions
-from tests.migration.reference_battle import PikaproBattle
+from tests.migration.reference_battle import ChannelBattle
 
 ROOT = Path(__file__).parent
 PLAYERS = ("Alice", "Bob")
@@ -57,18 +54,20 @@ class Game(NamedTuple):
     channels: tuple[list[str], list[str]]
 
 
-def _slot_action(battle: DoubleBattle, position: int, choice: str) -> int:
+def _slot_action(battle: Seat, position: int, choice: str) -> int:
+    request = battle.request
+    assert request is not None
     # Showdown logs switches by current party position. p0 uses original roster order.
     match choice.split():
         case ["pass"]:
             return PASS_ACTION
         case ["switch", slot]:
-            member = battle.last_request["side"]["pokemon"][int(slot) - 1]
+            member = request["side"]["pokemon"][int(slot) - 1]
             return SWITCH_START + tuple(battle.team).index(member["ident"])
         case ["move", move, *options]:
             active = battle.active_pokemon[position]
             assert active is not None
-            moves = battle.last_request["active"][position]["moves"]
+            moves = request["active"][position]["moves"]
             if move.isdigit():
                 move = moves[int(move) - 1]["id"]
             # A locked turn can offer a placeholder absent from the moveset.
@@ -89,50 +88,39 @@ def _slot_action(battle: DoubleBattle, position: int, choice: str) -> int:
 
 
 def _capture(side: int, team: str, lines: list[str], orders: list[str]) -> list[Decision]:
-    battle = DoubleBattle("reference", PLAYERS[side], logging.getLogger("reference"), gen=9)
+    room = BattleRoom(f"battle-{FORMAT.bo3_format}-1", PLAYERS[side])
+    room.team = team
+    channel = LiveBattle(room)
     builder = ObservationBuilder(default_runtime_resources())
     decisions = []
+    user_id = to_id(room.username)
     for line in lines:
-        parts = line.split("|")
-        tag = parts[1]
-        if tag == "showteam":
-            if parts[2] != battle.player_role:
-                sheet = Teambuilder.parse_packed_team("|".join(parts[3:]))
-                battle.apply_teambuilder_team(parts[2], sheet, battle.teampreview_opponent_team)
-        elif tag == "request":
-            request = json.loads(parts[2])
-            assert request["side"]["id"] == f"p{side + 1}"
-            if request.get("teamPreview"):
-                battle.apply_teambuilder_team(
-                    request["side"]["id"],
-                    Teambuilder.parse_packed_team(team),
-                    battle.teampreview_team,
-                )
-            battle.parse_request(request)
-            if request.get("wait"):
-                continue
+        room.observe(line, user_id)
+        if channel.feed(room, [line]) and line.startswith("|request|"):
+            seat = channel.seat
+            assert seat is not None
+            request = json.loads(line[9:])
+            assert request == seat.request
+            assert request["side"]["id"] == f"p{side + 1}" and not request.get("wait")
             order = orders[len(decisions)]
-            if battle.teampreview:
+            if seat.teampreview:
                 selection = order.removeprefix("team ").replace(", ", "")
                 actions = canonical_team_actions(tuple(int(i) - 1 for i in selection))
             else:
                 first, second = order.split(", ")
-                actions = _slot_action(battle, 0, first), _slot_action(battle, 1, second)
-            view = battle_view(battle)
+                actions = _slot_action(seat, 0, first), _slot_action(seat, 1, second)
             decisions.append(
                 Decision(
                     side,
                     request,
                     order,
                     actions,
-                    builder.build(view),
-                    action_mask(view.decision),
-                    second_action_mask(view.decision, actions[0]),
+                    builder.build(seat),
+                    action_mask(seat.decision),
+                    second_action_mask(seat.decision, actions[0]),
                 )
             )
-            consume_events(battle)
-        elif tag != "win":
-            battle.parse_message(parts)
+            seat.consume()
     assert len(decisions) == len(orders)
     return decisions
 
@@ -201,7 +189,6 @@ def decision_arrays(game: Game) -> dict[str, npt.NDArray]:
 
 
 def capture_game(index: int, streams: list[list[str]]) -> Game:
-    poke_env_patches.install()
     fixture = json.loads((ROOT / "fixtures/showdown.json").read_text())
     record = fixture["games"][index]
     teams = record.get("teams", fixture["teams"])
@@ -217,7 +204,7 @@ def capture_game(index: int, streams: list[list[str]]) -> Game:
     return Game(teams, seed, decisions, winner, record["turns"], spectator, (p1, p2))
 
 
-@pytest.fixture(params=[PikaproBattle, NativeBattle], ids=["poke-env", "native"])
+@pytest.fixture(params=[ChannelBattle, NativeBattle], ids=["channel", "native"])
 def battle_type(request):
     """Run the same protocol assertions against both player-state implementations."""
     return request.param

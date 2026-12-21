@@ -17,8 +17,7 @@ from p0.pikapro.actions import RetryChoice, to_choice
 from p0.pikapro.live import LiveBattle
 from p0.pikapro.native import NativeBattle
 from tests.migration.conftest import PLAYERS, ROOT, Decision, _capture, replay_showdown
-from tests.migration.helpers import correct_indeedee_history
-from tests.migration.reference_battle import PikaproBattle
+from tests.migration.reference_battle import ChannelBattle
 
 pytestmark = pytest.mark.migration
 
@@ -48,7 +47,7 @@ class Trace:
     def __init__(self, teams: list[str], seed: bytes = bytes(16)):
         self.teams = teams
         self.seed = seed
-        self.battle = PikaproBattle(teams, seed.ljust(32, b"\0"), players=PLAYERS)
+        self.battle = ChannelBattle(teams, seed.ljust(32, b"\0"), players=PLAYERS)
         self.native = NativeBattle(teams, seed.ljust(32, b"\0"), players=PLAYERS)
         self.sheets = self.native.engine.open_team_sheets()
         self.requests: list[list[dict]] = [[], []]
@@ -82,12 +81,17 @@ class Trace:
                 and self.battle.engine.turn == 10
             ):
                 row = 7 if self.battle.engine.over else 8
-                correct_indeedee_history(expected.categorical[row], expected.numerical[row])
+                assert expected.categorical[row, 0] == 183 and expected.categorical[row, 2] == 0
+                assert (
+                    expected.numerical[row, 19] == 19 / 20 and expected.numerical[row, 22] == 9 / 12
+                )
                 # The disguise's Flamethrower gives the fallback spread a second
                 # special attack. Indeedee's own sheet is unchanged since preview.
                 preview = self.decisions[side][0].observation
                 assert preview.categorical[7, 0] == 183
-                expected.numerical[row, 38:42] = preview.numerical[7, 38:42]
+                torch.testing.assert_close(
+                    expected.numerical[row, 38:42], preview.numerical[7, 38:42], rtol=0, atol=0
+                )
             for field in ("categorical", "numerical", "spatial_cat", "spatial_num"):
                 torch.testing.assert_close(
                     getattr(native, field),
@@ -809,6 +813,8 @@ def test_imposter_switches_out_and_is_dragged_back_before_next_request():
         trace.native.view(1).opponent_team["p1: Ditto"],
         trace.battle.view(0).active_pokemon[1],
         trace.battle.view(1).opponent_active_pokemon[1],
+        trace.battle.view(0).team["p1: Ditto"],
+        trace.battle.view(1).opponent_team["p1: Ditto"],
     ):
         assert member is not None and member.species == "milotic"
         assert tuple(member.moves) == ("scald", "lifedew", "protect", "icywind")

@@ -97,8 +97,7 @@ def test_native_training_resumes_without_showdown(
 
 
 def test_pikapro_cli_trains_with_poke_env_blocked(tmp_path: Path, initial: Path):
-    # The migration suite itself uses poke-env as a reference. Start a fresh
-    # interpreter so those imports cannot conceal a training dependency.
+    # Start a fresh interpreter so cached imports cannot hide a dependency.
     write_corpus_manifest(default_test_corpus(), tmp_path / "all")
     output = tmp_path / "run"
     config = tmp_path / "train.yaml"

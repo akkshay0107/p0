@@ -17,7 +17,6 @@ from p0.replays.compile import compile_payloads, write_tensor_shards
 from p0.replays.dataset import LazyReplayDataset
 from p0.replays.reconstruction.projection import ProjectedSnapshot, ReplayPokemonView
 from p0.replays.schema import DecisionType, LabelKind, MaskProvenance
-from p0.runtime import poke_env_patches
 from tests.integration.test_random_replay_reconstruction import _assert_expected_observation_fields
 from tests.migration.conftest import PLAYERS, ROOT, _capture, replay_showdown
 from tests.unit.replay_fixtures import decision_payload
@@ -80,7 +79,6 @@ def test_each_public_label_against_accepted_private_order(channels, name):
     record = CASES[name]
     p1, p2, public = channels[name]
     game = _game(channels, name)
-    poke_env_patches.install()
     builder = ObservationBuilder(default_runtime_resources())
     seats = []
     for side, lines in enumerate((p1, p2)):

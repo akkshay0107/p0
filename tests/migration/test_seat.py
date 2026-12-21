@@ -13,7 +13,7 @@ from p0.model.structured_observation import StructuredObservation
 from p0.pikapro.actions import to_choice
 from p0.pikapro.seat import Seat
 from tests.migration.conftest import PLAYERS, Game
-from tests.migration.reference_battle import PikaproBattle
+from tests.migration.reference_battle import ChannelBattle
 
 pytestmark = pytest.mark.migration
 
@@ -32,7 +32,7 @@ def assert_observation(
 
 
 def test_observations_at_recorded_orders(game: Game):
-    reference = PikaproBattle(game.teams, game.seed, players=PLAYERS)
+    reference = ChannelBattle(game.teams, game.seed, players=PLAYERS)
     engine = reference.engine
     sheets = engine.open_team_sheets()
     seats = [

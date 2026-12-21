@@ -1,86 +1,68 @@
-"""Migration reference using the patched poke-env parser on each Pikapro stream."""
+"""Exercise live channel tracking on each seat's private game stream."""
 
-import logging
 from collections.abc import Sequence
 
 import orjson
 import pikapro
-from poke_env.battle import DoubleBattle
-from poke_env.teambuilder import Teambuilder
+from pikapro.showdown import BattleRoom, to_id
 
 from p0.format_config import FORMAT
 from p0.pikapro.actions import RetryChoice, to_choice
-from p0.runtime import poke_env_patches
-from p0.runtime.live_event_capture import consume_events
-from p0.runtime.poke_env_battle_adapter import PokeEnvBattleView, battle_view, current_battle_view
-
-LOGGER = logging.getLogger(__name__)
+from p0.pikapro.live import LiveBattle
+from p0.pikapro.seat import Seat
 
 
-class PikaproBattle:
-    """Pikapro resolves orders. The existing parser tracks only each seat's visible log."""
+class ChannelBattle:
+    """Drive the WebSocket adapter from log lines, without reading engine views."""
 
     def __init__(
         self, teams: Sequence[str], seed: int | bytes, *, players: Sequence[str] | None = None
-    ) -> None:
-        """Start with two packed Showdown teams in seat order."""
-        poke_env_patches.install(LOGGER)
+    ):
         self.engine = pikapro.Battle(
             FORMAT.battle_format, teams, seed=seed, players=players, log=True
         )
-        self._seats = [DoubleBattle("native", name, LOGGER, gen=9) for name in self.engine.players]
-        self._cursor = 0
-        # The single-game format offers OTS. Both players accept before choosing leads.
+        self._rooms = []
+        self._channels = []
         sheets = self.engine.open_team_sheets()
-        for side, seat in enumerate(self._seats):
-            self._read_events(side, seat)
-            _, _, role, packed = sheets[1 - side].split("|", 3)
-            seat.apply_teambuilder_team(
-                role, Teambuilder.parse_packed_team(packed), seat.teampreview_opponent_team
-            )
-            seat.apply_teambuilder_team(
-                f"p{side + 1}", Teambuilder.parse_packed_team(teams[side]), seat.teampreview_team
-            )
-            self._read_request(side, seat)
+        for side, name in enumerate(self.engine.players):
+            room = BattleRoom(f"battle-{FORMAT.battle_format}-1", name)
+            room.team = teams[side]
+            self._rooms.append(room)
+            self._channels.append(LiveBattle(room))
+            self._feed(side, [*self.engine.log(side), *sheets])
         self._cursor = self.engine.event_count
 
-    def _read_events(self, side: int, seat: DoubleBattle) -> None:
-        for line in self.engine.log(side, start=self._cursor):
-            parts = line.split("|")
-            tag = parts[1]
-            if tag in {"t:", "uhtml", "uhtmlchange"}:
-                continue
-            if tag == "win":
-                seat.won_by(parts[2])
-            elif tag == "tie":
-                seat.tied()
-            else:
-                seat.parse_message(parts)
-
-    def _read_request(self, side: int, seat: DoubleBattle) -> None:
+    def _feed(self, side: int, lines: list[str]):
+        room = self._rooms[side]
         if not self.engine.over:
-            seat.parse_request(orjson.loads(self.engine.request_json(side)))
-        battle_view(seat)
+            lines.append("|request|" + self.engine.request_json(side))
+        user_id = to_id(room.username)
+        for line in lines:
+            room.observe(line, user_id)
+        self._channels[side].feed(room, lines)
 
     def acting_sides(self) -> tuple[int, ...]:
         if self.engine.over:
             return ()
         return tuple(side for side in (0, 1) if self.engine.request_kind(side) != "wait")
 
-    def view(self, side: int) -> PokeEnvBattleView:
+    def view(self, side: int) -> Seat:
         if side not in (0, 1) or (not self.engine.over and side not in self.acting_sides()):
             raise ValueError(f"Seat {side} has no current decision")
         return self.observation_view(side)
 
-    def observation_view(self, side: int) -> PokeEnvBattleView:
+    def observation_view(self, side: int) -> Seat:
         """The fixed-width collector also encodes waiting seats and terminal views."""
-        return current_battle_view(self._seats[side])
+        seat = self._channels[side].seat
+        assert seat is not None
+        return seat
 
     def submit(self, side: int, actions: tuple[int, int]) -> pikapro.Choice:
         if side not in self.acting_sides():
             raise ValueError(f"Seat {side} has no pending choice")
-        seat = self._seats[side]
-        choice = to_choice(current_battle_view(seat), seat.last_request, actions)
+        seat = self.observation_view(side)
+        assert seat.request is not None
+        choice = to_choice(seat, seat.request, actions)
         try:
             advanced = self.engine.submit(side, choice)
         except ValueError as exc:
@@ -88,16 +70,15 @@ class PikaproBattle:
             # request. Invalid orders and engine discrepancies must stay visible.
             if not str(exc).startswith("[Unavailable choice]"):
                 raise
-            if orjson.loads(self.engine.request_json(side)) == seat.last_request:
+            if orjson.loads(self.engine.request_json(side)) == seat.request:
                 raise
-            consume_events(seat)
-            self._read_request(side, seat)
+            seat.consume()
+            self._feed(side, [])
             raise RetryChoice(str(exc)) from exc
         # False means the engine accepted this choice and awaits the other seat.
-        consume_events(seat)
+        seat.consume()
         if advanced:
-            for player, tracker in enumerate(self._seats):
-                self._read_events(player, tracker)
-                self._read_request(player, tracker)
+            for player in (0, 1):
+                self._feed(player, self.engine.log(player, start=self._cursor))
             self._cursor = self.engine.event_count
         return choice
