@@ -8,14 +8,6 @@ from typing import Any
 
 import pytest
 import torch
-from poke_env.battle import Pokemon
-from poke_env.battle.effect import Effect
-from poke_env.battle.field import Field
-from poke_env.battle.move import Move
-from poke_env.battle.pokemon_type import PokemonType
-from poke_env.battle.side_condition import SideCondition
-from poke_env.battle.status import Status
-from poke_env.battle.weather import Weather
 
 from p0.battle.events import (
     EVENT_CATEGORICAL_WIDTH,
@@ -28,9 +20,7 @@ from p0.battle.events import (
     EventRecord,
 )
 from p0.battle.legality import DecisionView, SlotDecision
-from p0.model.observation_builder import (
-    ObservationBuilder,
-)
+from p0.model.observation_builder import ObservationBuilder
 from p0.model.resources import default_runtime_resources
 from p0.model.structured_observation import (
     CAT_EFFECT_START,
@@ -65,6 +55,18 @@ from p0.model.structured_observation import (
     StructuredObservation,
 )
 from p0.model.tokenizer import tokenizer
+from p0.pikapro.seat import Move, Name
+
+SPECIES = {row["id"]: row for row in default_runtime_resources().dex["species"]}
+# Preserve the original Gen 9 fixture PP independently of Champions.
+GEN9_MAX_PP = {
+    "closecombat": 8,
+    "protect": 16,
+    "airslash": 24,
+    "gigadrain": 16,
+    "thunderbolt": 24,
+    "thunder": 16,
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,8 +147,8 @@ def make_pokemon_view(
     type_1: str | None = None,
     type_2: str | None = None,
     moves: dict[str, int] | None = None,
-    effects: dict[Effect, int] | None = None,
-    status: Status | None = None,
+    effects: dict[Name, int] | None = None,
+    status: Name | None = None,
     current_hp: int = 100,
     max_hp: int = 100,
     boosts: dict[str, int] | None = None,
@@ -160,19 +162,19 @@ def make_pokemon_view(
     reported_species: str | None = None,
 ) -> ObservationPokemon:
     """Build a concrete value object implementing the public PokemonView protocol."""
-    source = Pokemon(gen=9, species=species)
+    source = SPECIES[species]
     move_views: dict[str, ObservationMove] = {}
     for move_id, move_pp in (moves or {}).items():
-        source_move = Move(move_id, 9)
+        source_move = Move.from_id(move_id)
         move_views[move_id] = ObservationMove(
             id=source_move.id,
             type=source_move.type,
             category=source_move.category,
             current_pp=move_pp,
-            max_pp=source_move.max_pp or move_pp,
+            max_pp=GEN9_MAX_PP[move_id],
         )
 
-    base_stats = dict(source.base_stats)
+    base_stats = dict(source["baseStats"])
     boost_values = {
         "accuracy": 0,
         "atk": 0,
@@ -183,10 +185,14 @@ def make_pokemon_view(
         "spe": 0,
     }
     boost_values.update(boosts or {})
-    first_type = PokemonType.from_name(type_1) if type_1 else source.type_1
-    second_type = PokemonType.from_name(type_2) if type_2 else source.type_2
+    first_type = Name(type_1 or source["types"][0])
+    second_type = (
+        Name(type_2) if type_2 else Name(source["types"][1]) if len(source["types"]) > 1 else None
+    )
     effective_species = species if reported_species is None else reported_species
-    effective_base_species = source.base_species if reported_species is None else reported_species
+    effective_base_species = (
+        source["baseSpecies"].lower() if reported_species is None else reported_species
+    )
     return ObservationPokemon(
         species=effective_species,
         base_species=effective_base_species,
@@ -202,8 +208,8 @@ def make_pokemon_view(
         current_hp_fraction=current_hp / max_hp if max_hp else 0.0,
         protect_counter=protect_counter,
         first_turn=active_turns == 1,
-        weight=source.weight if weightkg is None else weightkg,
-        fainted=status is Status.FNT or current_hp <= 0,
+        weight=source["weightkg"] if weightkg is None else weightkg,
+        fainted=status == Name("FNT") or current_hp <= 0,
         effects=effects or {},
         status_counter=status_counter,
         preparing=preparing_move is not None,
@@ -219,12 +225,12 @@ def make_battle_view(
     opponent_team: Sequence[ObservationPokemon] | None = None,
     teampreview: bool = False,
     available_switches: Sequence[Sequence[ObservationPokemon]] | None = None,
-    weather: dict[Weather, int] | None = None,
-    fields: dict[Field, int] | None = None,
+    weather: dict[Name, int] | None = None,
+    fields: dict[Name, int] | None = None,
     turn: int = 0,
     can_mega_evolve: list[bool] | None = None,
-    side_conditions: dict[SideCondition, int] | None = None,
-    opponent_side_conditions: dict[SideCondition, int] | None = None,
+    side_conditions: dict[Name, int] | None = None,
+    opponent_side_conditions: dict[Name, int] | None = None,
     decision: DecisionView | None = None,
 ) -> FixtureBattleView:
     """Build a concrete BattleView value object from public observation inputs."""
@@ -276,8 +282,8 @@ class TestObservationBuilder:
             type_1="Fire",
             type_2="Flying",
             moves={"closecombat": 4, "protect": 8},
-            effects={Effect.CONFUSION: 2, Effect.DISABLE: 1},
-            status=Status.BRN,
+            effects={Name("CONFUSION"): 2, Name("DISABLE"): 1},
+            status=Name("BRN"),
             current_hp=80,
             max_hp=100,
             boosts={"atk": 3, "def": -1},
@@ -300,12 +306,12 @@ class TestObservationBuilder:
         assert cat[0] == tokenizer.species_id(mon)
         assert cat[1] == tokenizer.ability_id(mon)
         assert cat[2] == tokenizer.item_id(mon)
-        assert cat[3] == tokenizer.type_id(PokemonType.from_name("Fire"))
-        assert cat[4] == tokenizer.type_id(PokemonType.from_name("Flying"))
-        assert cat[5] == tokenizer.move_id(Move("closecombat", 9))
-        assert cat[6] == tokenizer.move_id(Move("protect", 9))
+        assert cat[3] == tokenizer.type_id(Name("Fire"))
+        assert cat[4] == tokenizer.type_id(Name("Flying"))
+        assert cat[5] == tokenizer.move_id(Move.from_id("closecombat"))
+        assert cat[6] == tokenizer.move_id(Move.from_id("protect"))
         assert cat[7] == 0 and cat[8] == 0  # padded move slots
-        assert cat[17] == tokenizer.status_id(Status.BRN)
+        assert cat[17] == tokenizer.status_id(Name("BRN"))
         assert cat[CAT_IDX_NATURE] == tokenizer.nature_id(mon)
 
         # Validate Numericals
@@ -331,7 +337,7 @@ class TestObservationBuilder:
         p2 = make_pokemon_view(species="archaludon")
         p3 = make_pokemon_view(species="azumarill")
         p4 = make_pokemon_view(species="basculegion")
-        p5 = make_pokemon_view(species="camerupt", status=Status.FNT)
+        p5 = make_pokemon_view(species="camerupt", status=Name("FNT"))
         p6 = make_pokemon_view(species="dragonite")
         team = [p1, p2, p3, p4, p5, p6]
 
@@ -382,10 +388,10 @@ class TestObservationBuilder:
         battle = make_battle_view(
             active_pokemon=[ally_mega, None],
             team=[ally_mega],
-            weather={Weather.SUNNYDAY: 3},
-            fields={Field.ELECTRIC_TERRAIN: 4},
-            side_conditions={SideCondition.REFLECT: 2},
-            opponent_side_conditions={SideCondition.LIGHT_SCREEN: 1},
+            weather={Name("SUNNYDAY"): 3},
+            fields={Name("ELECTRIC_TERRAIN"): 4},
+            side_conditions={Name("REFLECT"): 2},
+            opponent_side_conditions={Name("LIGHT_SCREEN"): 1},
             turn=turn,
             teampreview=False,
             can_mega_evolve=[True, False],
@@ -442,20 +448,20 @@ class TestObservationBuilder:
     def test_effect_overflow_is_counted_and_enforced(self) -> None:
         """Verify effect capacity capping: slots record exact effect count, overflow count, and truncate to MAX_EFFECTS."""
         effects = {
-            Effect.TAUNT: 1,
-            Effect.LEECH_SEED: 1,
-            Effect.SUBSTITUTE: 1,
-            Effect.SALT_CURE: 1,
-            Effect.ENCORE: 1,
-            Effect.DISABLE: 1,
-            Effect.YAWN: 2,
-            Effect.PERISH3: 3,
-            Effect.TRAPPED: 1,
-            Effect.CONFUSION: 1,
-            Effect.HEAL_BLOCK: 1,
-            Effect.TORMENT: 1,
-            Effect.INFESTATION: 1,
-            Effect.OCTOLOCK: 1,
+            Name("TAUNT"): 1,
+            Name("LEECH_SEED"): 1,
+            Name("SUBSTITUTE"): 1,
+            Name("SALT_CURE"): 1,
+            Name("ENCORE"): 1,
+            Name("DISABLE"): 1,
+            Name("YAWN"): 2,
+            Name("PERISH3"): 3,
+            Name("TRAPPED"): 1,
+            Name("CONFUSION"): 1,
+            Name("HEAL_BLOCK"): 1,
+            Name("TORMENT"): 1,
+            Name("INFESTATION"): 1,
+            Name("OCTOLOCK"): 1,
         }
         mon = make_pokemon_view(effects=effects)
         battle = make_battle_view(active_pokemon=[mon, None], team=[mon])
@@ -471,15 +477,15 @@ class TestObservationBuilder:
         """Verify simultaneous active effects across Pokémon, side conditions, weather, and terrain tokens."""
         mon = make_pokemon_view(
             effects={
-                Effect.TAUNT: 1,
-                Effect.LEECH_SEED: 1,
-                Effect.SUBSTITUTE: 1,
-                Effect.SALT_CURE: 1,
-                Effect.ENCORE: 1,
-                Effect.DISABLE: 1,
-                Effect.YAWN: 2,
-                Effect.PERISH3: 3,
-                Effect.TRAPPED: 1,
+                Name("TAUNT"): 1,
+                Name("LEECH_SEED"): 1,
+                Name("SUBSTITUTE"): 1,
+                Name("SALT_CURE"): 1,
+                Name("ENCORE"): 1,
+                Name("DISABLE"): 1,
+                Name("YAWN"): 2,
+                Name("PERISH3"): 3,
+                Name("TRAPPED"): 1,
             }
         )
         battle = make_battle_view(
@@ -487,21 +493,21 @@ class TestObservationBuilder:
             team=[mon],
             turn=3,
             side_conditions={
-                SideCondition.REFLECT: 1,
-                SideCondition.LIGHT_SCREEN: 1,
-                SideCondition.AURORA_VEIL: 1,
-                SideCondition.TAILWIND: 1,
-                SideCondition.SAFEGUARD: 1,
-                SideCondition.SPIKES: 3,
-                SideCondition.TOXIC_SPIKES: 2,
+                Name("REFLECT"): 1,
+                Name("LIGHT_SCREEN"): 1,
+                Name("AURORA_VEIL"): 1,
+                Name("TAILWIND"): 1,
+                Name("SAFEGUARD"): 1,
+                Name("SPIKES"): 3,
+                Name("TOXIC_SPIKES"): 2,
             },
-            weather={Weather.RAINDANCE: 1},
+            weather={Name("RAINDANCE"): 1},
             fields={
-                Field.GRASSY_TERRAIN: 1,
-                Field.TRICK_ROOM: 1,
-                Field.WONDER_ROOM: 1,
-                Field.MAGIC_ROOM: 1,
-                Field.GRAVITY: 1,
+                Name("GRASSY_TERRAIN"): 1,
+                Name("TRICK_ROOM"): 1,
+                Name("WONDER_ROOM"): 1,
+                Name("MAGIC_ROOM"): 1,
+                Name("GRAVITY"): 1,
             },
         )
 
@@ -558,22 +564,22 @@ class TestObservationBuilder:
         ally = make_pokemon_view(
             species="charizard",
             moves={"airslash": 10, "protect": 8},
-            effects={Effect.CONFUSION: 2},
+            effects={Name("CONFUSION"): 2},
             current_hp=73,
             max_hp=100,
         )
         opponent = make_pokemon_view(
             species="venusaur",
             moves={"gigadrain": 6},
-            status=Status.BRN,
+            status=Name("BRN"),
         )
         battle = make_battle_view(
             active_pokemon=[ally, None],
             opponent_active_pokemon=[opponent, None],
             team=[ally],
             opponent_team=[opponent],
-            weather={Weather.SUNNYDAY: 1},
-            fields={Field.TRICK_ROOM: 2},
+            weather={Name("SUNNYDAY"): 1},
+            fields={Name("TRICK_ROOM"): 2},
             turn=3,
         )
 
@@ -729,7 +735,7 @@ class TestObservationBuilderLegalityAndState:
     def test_empty_and_fainted_roster_slots_keep_distinct_state(self) -> None:
         """Verify empty rows are zero padded while a fainted bench member keeps its identity."""
         mon = make_pokemon_view(species="pikachu")
-        fainted = make_pokemon_view(species="charizard", current_hp=0, status=Status.FNT)
+        fainted = make_pokemon_view(species="charizard", current_hp=0, status=Name("FNT"))
         battle = make_battle_view(active_pokemon=[mon, None], team=[mon, fainted])
 
         obs = _OBSERVATION_BUILDER.build(battle)

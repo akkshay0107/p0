@@ -1,50 +1,103 @@
-"""Tests for transformed battle view wrappers."""
+"""Stable player-visible roster identities and move histories."""
 
-from __future__ import annotations
+import json
 
-from poke_env.battle import Pokemon
-from poke_env.teambuilder.teambuilder import TeambuilderPokemon
+import pytest
+from pikapro.rl import ChannelSession
 
-from p0.battle.views import (
-    TransformedPokemonView,
-)
-
-
-def _pokemon(
-    species: str,
-    *,
-    ability: str,
-    item: str,
-    moves: list[str],
-) -> Pokemon:
-    return Pokemon(
-        gen=9,
-        teambuilder=TeambuilderPokemon(
-            species=species,
-            ability=ability,
-            item=item,
-            moves=moves,
-        ),
-    )
+from p0.format_config import FORMAT
+from p0.pikapro.seat import Move, Seat
 
 
-class TestTransformedPokemonView:
-    def test_transformed_pokemon_view_equality_and_hashing(self) -> None:
-        """Verify equality symmetry, hashing, and comparison between transformed views and base."""
-        base1 = _pokemon("ditto", ability="imposter", item="choicescarf", moves=["transform"])
-        base2 = _pokemon("smeargle", ability="own tempo", item="choicescarf", moves=["transform"])
-        target = _pokemon(
-            "koraidon", ability="orichalcum pulse", item="rusted sword", moves=["collision course"]
+@pytest.fixture
+def seat() -> Seat:
+    team = "]".join(
+        (
+            "Ditto||ChoiceScarf|Imposter|transform|Bold|||||50|",
+            "Smeargle||ChoiceScarf|OwnTempo|transform|Jolly|||||50|",
+            "Koraidon||RustedSword|OrichalcumPulse|collisioncourse|Adamant|||||50|",
+            "Pikachu||LeppaBerry|Static|tackle|Timid|||||50|",
+            "Eevee|||Adaptability|protect|Timid|||||50|",
+            "Pawmot|||IronFist|revivalblessing|Jolly|||||50|",
         )
+    )
+    party = []
+    for packed in team.split("]"):
+        name, _, item, ability, moves, *_ = packed.split("|")
+        party.append(
+            {
+                "ident": f"p1: {name}",
+                "details": f"{name}, L50",
+                "condition": "150/150",
+                "active": False,
+                "item": item,
+                "baseAbility": ability,
+                "ability": ability,
+                "moves": moves.split(","),
+                "stats": dict.fromkeys(("atk", "def", "spa", "spd", "spe"), 100),
+            }
+        )
+    preview = {"teamPreview": True, "side": {"name": "Alice", "id": "p1", "pokemon": party}}
+    session = ChannelSession(FORMAT.battle_format, username="Alice")
+    session.feed_many(
+        [
+            "|player|p1|Alice|1",
+            "|player|p2|Bob|1",
+            "|gametype|doubles",
+            "|teampreview",
+            *(f"|poke|p2|{mon['details']}|" for mon in party),
+            "|request|" + json.dumps(preview),
+        ]
+    )
+    return Seat(session.view, preview, f"|showteam|p2|{team}")
 
-        t1 = TransformedPokemonView(base1, target)
-        t2 = TransformedPokemonView(base1, target)
-        t3 = TransformedPokemonView(base2, target)
 
-        assert t1 == t2
-        assert t2 == t1
-        assert t1 == base1
-        assert base1 == t1
-        assert t1 != t3
-        assert hash(t1) == hash(base1)
-        assert hash(t1) == hash(t2)
+def test_transform_preserves_roster_equality_and_hashing(seat):
+    first, second, target, *_ = seat.team.values()
+    identities = {first: 0, second: 1}
+    first.transform(target)
+    second.transform(target)
+    one = seat.team["p1: Ditto"]
+    two = tuple(seat.team.values())[0]
+    other = seat.team["p1: Smeargle"]
+    assert tuple(one.moves) == tuple(other.moves) == ("collisioncourse",)
+    assert one == two and two == one
+    assert one == first and first == one
+    assert one != other
+    assert hash(one) == hash(first) == hash(two)
+    assert identities[one] == 0 and identities[other] == 1
+    first.leave()
+    assert identities[first] == 0 and tuple(first.moves) == ("transform",)
+
+
+@pytest.mark.parametrize(
+    ("name", "limit"),
+    [("protect", 8), ("heatwave", 12), ("thunderbolt", 16), ("tackle", 20), ("revivalblessing", 1)],
+)
+def test_champions_move_limits(name, limit):
+    move = Move.from_id(name)
+    assert move.current_pp == move.max_pp == limit
+
+
+def test_transform_preserves_one_pp_limit(seat):
+    member = seat.team["p1: Ditto"]
+    member.transform(seat.team["p1: Pawmot"])
+    copied = member.moves["revivalblessing"]
+    assert copied.current_pp == copied.max_pp == 1
+
+
+@pytest.mark.parametrize(("ability", "expected"), [("ripen", 20), ("static", 10)])
+def test_leppa_restores_spent_pp_up_to_the_limit(seat, ability, expected):
+    member = seat.team["p1: Pikachu"]
+    member.ability = ability
+    move = member.moves["tackle"]
+    for _ in range(20):
+        member.apply("|move|p1a: Pikachu|Tackle|p2a: Eevee".split("|"), 0)
+    assert move.current_pp == 0
+    line = "|-activate|p1a: Pikachu|item: Leppa Berry|Tackle|[consumed]"
+    member.apply(line.split("|"), 0)
+    assert move.current_pp == expected
+    member.apply(line.split("|"), 0)
+    assert move.current_pp == move.max_pp
+    with pytest.raises(KeyError, match="unknownmove"):
+        member.apply(line.replace("Tackle", "Unknown Move").split("|"), 0)

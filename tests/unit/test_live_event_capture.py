@@ -1,47 +1,39 @@
-"""Tests for protocol-line capture owned by the live event capture module."""
+"""Live event intervals across turn markers and choice retries."""
 
 from __future__ import annotations
 
-import logging
-
-from poke_env.battle import DoubleBattle
-
-from p0.battle.events import EventKind
-from p0.runtime.live_event_capture import (
-    capture_message,
-    consume_events,
-    is_retry,
-)
-from p0.runtime.poke_env_battle_adapter import battle_view
+from p0.battle.events import EventKind, SpatialEventRecorder
+from p0.model.tokenizer import tokenizer
 
 
 class TestLiveEventCapture:
     def test_events_survive_turn_markers_until_the_player_decides(self) -> None:
-        battle = DoubleBattle("turn-records", "TestPlayer", logging.getLogger("test"), gen=9)
-        capture_message(
-            battle,
-            ("", "move", "p1a: Pikachu", "Thunderbolt", "p2a: Charizard"),
+        battle = SpatialEventRecorder()
+        battle.apply_line(
+            ("", "move", "p1a: Pikachu", "Thunderbolt", "p2a: Charizard"), tokenizer, lambda _: None
         )
-        capture_message(battle, ("", "turn", "2"))
+        battle.apply_line(("", "turn", "2"), tokenizer, lambda _: None)
 
-        before_decision = battle_view(battle).spatial_events
-        consume_events(battle)
-        capture_message(battle, ("", ""))
-        after_next_line = battle_view(battle).spatial_events
+        before_decision = battle.pending()
+        battle.consume()
+        battle.apply_line(("", ""), tokenizer, lambda _: None)
+        after_next_line = battle.pending()
 
         assert [record.kind for record in before_decision] == [EventKind.MOVE]
         assert after_next_line == ()
 
     def test_decision_without_a_new_battle_line_is_a_retry(self) -> None:
-        battle = DoubleBattle("retry-records", "TestPlayer", logging.getLogger("test"), gen=9)
-        capture_message(battle, ("", "move", "p1a: Pikachu", "Protect", "p1a: Pikachu"))
+        battle = SpatialEventRecorder()
+        battle.apply_line(
+            ("", "move", "p1a: Pikachu", "Protect", "p1a: Pikachu"), tokenizer, lambda _: None
+        )
 
-        before_first_decision = is_retry(battle)
-        consume_events(battle)
-        after_rejected_choice = is_retry(battle)
-        retried_events = battle_view(battle).spatial_events
-        capture_message(battle, ("", ""))
-        after_accepted_choice = is_retry(battle)
+        before_first_decision = battle.consumed
+        battle.consume()
+        after_rejected_choice = battle.consumed
+        retried_events = battle.pending()
+        battle.apply_line(("", ""), tokenizer, lambda _: None)
+        after_accepted_choice = battle.consumed
 
         assert before_first_decision is False
         assert after_rejected_choice is True
