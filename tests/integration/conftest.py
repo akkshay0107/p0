@@ -9,11 +9,11 @@ from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import NamedTuple
 
 import pytest
 import torch
 from pikapro.showdown import ServerConfig
-from poke_env import LocalhostServerConfiguration, ServerConfiguration
 
 from p0.format_config import FORMAT
 from p0.model.config import ModelConfig
@@ -50,13 +50,18 @@ def showdown_logs(monkeypatch):
         yield paths.artifacts_root
 
 
+class LocalServer(NamedTuple):
+    websocket_url: str
+    authentication_url: str = ""
+
+
 @pytest.fixture
 def showdown_server(showdown_assets, showdown_logs):
     """Run a local Showdown server for one test."""
     port = showdown.allocate_loopback_ports(1)[0]
-    server_configuration = ServerConfiguration(
+    server_configuration = LocalServer(
         websocket_url=f"ws://localhost:{port}/showdown/websocket",
-        authentication_url=LocalhostServerConfiguration.authentication_url,
+        authentication_url=f"http://localhost:{port}/action.php",
     )
     with showdown.start_showdown_servers(1, ports=(port,)):
         yield server_configuration

@@ -17,25 +17,19 @@ format-specific rather than a claim about every historical Showdown mod.
 from __future__ import annotations
 
 import asyncio
-import logging
 import os
 import random
-import sys
 from bisect import bisect_left
 from collections import Counter
 from concurrent.futures import Future
 from functools import partial
 from pathlib import Path
 from typing import Any, cast
-from weakref import WeakKeyDictionary
 
 import orjson
 import pytest
 import torch
-from poke_env import AccountConfiguration
-from poke_env.battle import AbstractBattle, DoubleBattle
-from poke_env.player import RandomPlayer
-from poke_env.player.battle_order import BattleOrder, SingleBattleOrder
+from pikapro.showdown import BattleRoom, SessionHandler
 
 from p0.battle.actions import PASS_ACTION
 from p0.battle.events import get_hp_fraction
@@ -65,13 +59,10 @@ from p0.replays.protocol import ReplayDocument, parse_replay_payload
 from p0.replays.reconstruction.projection import ProjectedPerspective, ProjectedSnapshot
 from p0.replays.schema import DecisionType, LabelKind
 from p0.replays.shards import validate_shard_tensors
-from p0.runtime import poke_env_patches
-from p0.runtime.live_event_capture import consume_events
-from p0.runtime.poke_env_battle_adapter import battle_view
 from p0.teams.corpus import TeamCorpus, corpus_from_team_files
 from p0.teams.stat_points import StatPoints
 from p0.teams.team import TeamMember
-from tests.integration.helpers import order_to_action
+from tests.integration.helpers import CapturePlayer, play_games, public_channel
 from tests.stress._helpers import stress_count, stress_random_team_record
 from tests.team_fixtures import default_test_corpus
 
@@ -136,48 +127,46 @@ _PUBLIC_OPPONENT_NUMERICAL_INDICES = (
 
 def _message_tag(line: str) -> str:
     """Extract Showdown protocol message identifier (e.g. '|move|' -> 'move')."""
-    parts = line.split("|")
+    parts = line.split("|", 2)
     return parts[1] if len(parts) > 1 else ""
 
 
-# Protocol lines each live battle parsed, in arrival order.
-_PROTOCOL_LINES: WeakKeyDictionary[DoubleBattle, list[str]] = WeakKeyDictionary()
-# Best-of room notices that are not battle events.
-_ROOM_NOTICES = frozenset({"tempnotify", "tempnotifyoff"})
 # The "|"-split field holding the HP of each line that shows HP.
 _HP_FIELD_INDICES = {"switch": 4, "drag": 4, "-damage": 3, "-heal": 3, "-sethp": 3}
 _HP_BAR_COLOURS = "gyr"
 
 
-def _install_patches_and_record_lines() -> None:
-    """Install the p0 patches and record every line a battle parses; conftest undoes both."""
-    poke_env_patches.install()
-    parse_message = DoubleBattle.parse_message
-
-    def record_and_parse(battle: DoubleBattle, split_message: list[str]):
-        tag = split_message[1] if len(split_message) > 1 else ""
-        if tag not in _ROOM_NOTICES and tag != "showteam":
-            lines = _PROTOCOL_LINES.get(battle)
-            if lines is not None:
-                lines.append("|".join(split_message))
-            elif tag in {"start", "teampreview"}:
-                _PROTOCOL_LINES[battle] = ["|".join(split_message)]
-        return parse_message(battle, split_message)
-
-    setattr(DoubleBattle, "parse_message", record_and_parse)
-
-
-def _battle_log_lines(lines: tuple[str, ...]) -> tuple[str, ...]:
-    """Keep the battle event stream and its optional team-preview boundary."""
-    start = next(
-        (
-            index
-            for index, line in enumerate(lines)
-            if _message_tag(line) in {"start", "teampreview"}
-        ),
-        0,
-    )
-    return lines[start:]
+def _battle_log_lines(room: BattleRoom) -> list[str]:
+    """Take the simulator stream, excluding private requests and room UI."""
+    lines = []
+    for line in room.lines:
+        tag = _message_tag(line)
+        if not lines and tag not in ("teampreview", "start"):
+            continue
+        if not line.startswith("|") or tag in {
+            "request",
+            "error",
+            "showteam",
+            "uhtml",
+            "uhtmlchange",
+            "tempnotify",
+            "tempnotifyoff",
+            "t:",
+            "j",
+            "l",
+            "J",
+            "L",
+            "inactive",
+            "inactiveoff",
+            "c",
+            "c:",
+            "player",
+        }:
+            continue
+        lines.append(line)
+        if tag in ("win", "tie"):
+            break
+    return lines
 
 
 def _cant_reasons(snapshot: ProjectedSnapshot, role: int) -> tuple[str, ...]:
@@ -197,7 +186,7 @@ def _showteam_offset(document: ReplayDocument) -> tuple[int, int]:
     """
     Where the harness spliced open-team-sheet lines into the captured log.
 
-    The live cursor counts only lines poke-env parsed, and showteam is not one of
+    The live cursor counts only battle events, and showteam is not one of
     them, so cursors at or past the splice point are shifted by the inserted lines.
     """
     indices = [
@@ -214,121 +203,53 @@ def _live_boundary(record: dict[str, Any], splice_index: int, splice_count: int)
     return cursor if cursor <= splice_index else cursor + splice_count
 
 
-class JsonCapturingRandomPlayer(RandomPlayer):
-    """
-    Random player that saves pre-fusion decisions, the open team sheets it receives
-    and its finished battles.
-
-    Captures exact raw observation tensors, action decisions, and replay line stream offsets
-    during live battle execution so offline replay reconstruction can be verified 1-to-1 against ground truth.
-    """
-
+class JsonCapturingRandomPlayer(CapturePlayer):
     def __init__(
         self,
-        *,
         observation_builder: ObservationBuilder,
         observation_dir: Path,
-        team_source: TeamCorpus,
-        team_rng: random.Random,
         handler_failure: Future[None],
-        **kwargs: Any,
-    ) -> None:
+    ):
         self.observation_builder = observation_builder
         self.observation_dir = observation_dir
-        self.showteam_lines: dict[str, list[str]] = {}
-        self.finished_battles: dict[str, DoubleBattle] = {}
-        self._live_records: dict[str, list[dict[str, Any]]] = {}
         self.handler_failure = handler_failure
-        self.team_source = team_source
-        self.team_rng = team_rng
-        super().__init__(team=team_source.sample(team_rng), **kwargs)
+        self.finished_battles: dict[str, BattleRoom] = {}
+        self._live_records: dict[str, list[dict[str, Any]]] = {}
 
-    async def _handle_battle_message(self, split_messages: list[list[str]]) -> None:
-        """Record poke-env's UI-only open-sheet messages before its normal callback."""
-        battle_tag = split_messages[0][0].removeprefix(">")
-        try:
-            for split_message in split_messages[1:]:
-                if len(split_message) > 1 and split_message[1] == "showteam":
-                    self.showteam_lines.setdefault(battle_tag, []).append("|".join(split_message))
-            await super()._handle_battle_message(split_messages)
-        except Exception as exc:
-            if not self.handler_failure.done():
-                failure = RuntimeError(
-                    f"Player {self.username} failed in {battle_tag} while handling "
-                    f"{split_messages[-1]!r}: {exc}"
-                )
-                failure.__cause__ = exc
-                self.handler_failure.set_exception(failure)
-            raise
-
-    def teampreview(self, battle: AbstractBattle) -> str:
-        result = super().teampreview(battle)
-        if not isinstance(result, str):
-            raise TypeError(f"RandomPlayer returned a non-string preview order: {result!r}")
-        double_battle = cast(DoubleBattle, battle)
-        action_values = order_to_action(SingleBattleOrder(result), double_battle)
-        action = int(action_values[0]), int(action_values[1])
-        self._record_decision(double_battle, action)
-        return result
-
-    def choose_move(self, battle: AbstractBattle) -> BattleOrder:
-        result = super().choose_move(battle)
-        if not isinstance(result, BattleOrder):
-            raise TypeError(f"RandomPlayer returned a non-order move: {result!r}")
-        double_battle = cast(DoubleBattle, battle)
-        action_values = order_to_action(result, double_battle)
-        action = int(action_values[0]), int(action_values[1])
-        self._record_decision(double_battle, action)
-        return result
-
-    def _record_decision(self, battle: DoubleBattle, action: tuple[int, int]) -> None:
-        view = battle_view(battle)
-        observation = self.observation_builder.build(view).cpu()
-        forced_switch_slots = tuple(
-            index for index, forced in enumerate(battle.force_switch) if forced
-        )
-        records = self._live_records.setdefault(battle.battle_tag, [])
-        replay_cursor = len(_PROTOCOL_LINES.get(battle, ()))
-        # Submitting this order closes the event interval it observed.
-        consume_events(battle)
+    def record(self, room, seat, pair, orders):
+        assert room.request is not None
+        records = self._live_records.setdefault(room.id, [])
+        observation = self.observation_builder.build(seat).cpu()
         records.append(
             {
-                "teampreview": bool(battle.teampreview),
-                "wait": bool(view.wait),
-                "forced_switch_slots": list(forced_switch_slots),
-                "action": list(action),
-                # The count of replay-visible lines consumed before this request is the
-                # shared boundary: reconstruction reaches the same line index when it
-                # segments the log, so the two sides are matched exactly rather than
-                # by a turn heuristic.
-                "replay_cursor": replay_cursor,
-                # Where this decision's event interval began: the previous submission.
+                "teampreview": seat.teampreview,
+                "wait": seat.wait,
+                "forced_switch_slots": [
+                    i for i, forced in enumerate(room.request.get("forceSwitch", [])) if forced
+                ],
+                "action": list(pair),
+                "replay_cursor": len(_battle_log_lines(room)),
                 "interval_start_cursor": records[-1]["replay_cursor"] if records else 0,
-                # Save the individual pre-fusion fields, not a fused model input.
-                "tensors": [tensor.clone() for tensor in observation.tensors()],
+                # build allocates a fresh observation for every decision.
+                "tensors": list(observation.tensors()),
             }
         )
 
-    def _battle_finished_callback(self, battle: AbstractBattle) -> None:
-        self._write_observation_tensors(battle)
-        self.finished_battles[battle.battle_tag] = cast(DoubleBattle, battle)
-        super()._battle_finished_callback(battle)
-        self.update_team(self.team_source.sample(self.team_rng))
-        self._battles.pop(battle.battle_tag)
-
-    def _write_observation_tensors(self, battle: AbstractBattle) -> None:
-        double_battle = cast(DoubleBattle, battle)
-        replay_id = battle.battle_tag.removeprefix("battle-")
-        role = str(battle.player_role)
-        payload = {
-            "records": self._live_records.pop(battle.battle_tag, []),
-            # This side's own copy of the protocol stream, which the line-stream check
-            # compares with the public replay.
-            "lines": _PROTOCOL_LINES.get(double_battle, []),
-        }
-        self.observation_dir.mkdir(parents=True, exist_ok=True)
-        path = self.observation_dir / f"{replay_id}-{role}.pt"
-        torch.save(payload, path)
+    def close(self, room: BattleRoom):
+        if not room.ended:
+            return
+        try:
+            self.observation_dir.mkdir(parents=True, exist_ok=True)
+            replay_id = room.id.removeprefix("battle-")
+            payload = {"records": self._live_records.pop(room.id), "lines": _battle_log_lines(room)}
+            torch.save(payload, self.observation_dir / f"{replay_id}-{room.side}.pt")
+            self.finished_battles[room.id] = room
+        except Exception as exc:
+            if not self.handler_failure.done():
+                failure = RuntimeError(f"Player {room.username} failed in {room.id}: {exc}")
+                failure.__cause__ = exc
+                self.handler_failure.set_exception(failure)
+            raise
 
 
 def _stress_game_count() -> int:
@@ -422,7 +343,7 @@ def _assert_expected_observation_fields(
     if compare_event_values:
         # Both sides read the same protocol lines between the same two decisions, so the
         # categorical record columns (kind, source, target, move, detail) must agree.
-        # Amounts are excluded: live pre-event HP comes from poke-env, replay HP from
+        # Amounts are excluded: live pre-event HP comes from the private channel, replay HP from
         # public damage text.
         torch.testing.assert_close(live.spatial_cat, reconstructed.spatial_cat)
 
@@ -457,8 +378,7 @@ def _assert_expected_observation_fields(
         reconstructed.numerical[TOKEN_IDX_ALLY_SIDE, NUM_IDX_LEGALITY_UNKNOWN] == 0
     )
     # The request-derived and hidden-stat columns are intentionally excluded:
-    # a public replay cannot reproduce them at the exact point where poke-env
-    # invokes the live order callback. The remaining columns are stable public
+    # a public replay cannot reproduce them at the time the private request arrives. The remaining columns are stable public
     # state (species base stats). HP is compared above with replay-aware
     # quantization. Slot conditions, boosts, roster state, and active-state
     # flags are public eventually, but can still differ at the instant the live
@@ -664,62 +584,24 @@ def _assert_live_truth(
     return compared_intervals, compared_actions
 
 
-_ORACLE_SKIPPED_TAGS = frozenset({"", "t:", "expire", "uhtmlchange", "showteam", "win", "tie"})
-
-
-def _oracle_battle(document: ReplayDocument, perspective: int) -> DoubleBattle:
-    """A real poke-env battle to diff the pure state machine against."""
-    # poke-env derives the role from the |player| lines by username, so the oracle
-    # must impersonate the perspective's player rather than set the role directly.
-    battle = DoubleBattle(
-        document.metadata.replay_id,
-        document.metadata.player_names[perspective],
-        logging.getLogger("p0.stress.oracle"),
-        gen=9,
-    )
-    for player_index, username in enumerate(document.metadata.player_names):
-        battle.parse_message(["", "player", f"p{player_index + 1}", username, "", ""])
-
-    for ots in document.ots:
-        role = f"p{ots.side.side_index + 1}"
-        for member in ots.members:
-            identifier = f"{role}: {member.species}"
-            battle.get_pokemon(
-                identifier,
-                request={
-                    "active": False,
-                    "baseAbility": member.ability,
-                    "condition": "100/100",
-                    "details": f"{member.species}, L{member.level}",
-                    "ident": identifier,
-                    "item": member.item,
-                    "moves": list(member.moves),
-                },
-            )
-    return battle
-
-
-def _assert_poke_env_state_agreement(
-    perspective: ProjectedPerspective,
-    document: ReplayDocument,
+def _assert_channel_state_agreement(
+    perspective: ProjectedPerspective, document: ReplayDocument
 ) -> None:
-    """
-    Diff the pure replay state machine against poke-env over the same lines.
-
-    Only fields both can know from public protocol are compared. This isolates a state
-    tracking regression (Illusion, boosts, field state) from a boundary or tensor
-    problem, and covers the Illusion handling that poke-env and p0 implement apart.
-    """
-    battle = _oracle_battle(document, perspective.player)
-    boundaries = {snapshot.pre_line_index: snapshot for snapshot in perspective.snapshots}
-    ally = f"p{perspective.player + 1}"
-
+    """Compare every public decision with the raw channel tracker before its first line."""
+    session = public_channel(document, perspective.player)
+    boundaries = {s.pre_line_index: s for s in perspective.snapshots}
     for line in document.protocol_lines:
         snapshot = boundaries.get(line.index)
-        if snapshot is not None and battle.active_pokemon != [None, None]:
-            for slot, mon in enumerate(battle.active_pokemon):
+        if snapshot is not None:
+            battle = session.view
+            active = battle.opponent_active_pokemon
+            assert isinstance(active, list) and len(active) == 2
+            for slot, mon in enumerate(active):
+                # Showdown keeps a fainted display in its slot until replacement.
+                if mon is not None and mon.fainted:
+                    mon = None
                 reconstructed = snapshot.view.active_pokemon[slot]
-                # poke-env can lose a slot when two Illusion displays share a
+                # A display tracker can lose a slot when two Illusion displays share a
                 # species; the replay reducer still retains the active member.
                 if reconstructed is not None and (
                     any(effect.name == "ILLUSION" for effect in reconstructed.effects)
@@ -735,30 +617,24 @@ def _assert_poke_env_state_agreement(
                     reconstructed.current_hp_fraction, abs=0.02
                 )
                 assert dict(mon.boosts) == dict(reconstructed.boosts)
-                live_status = None if mon.status is None else mon.status.name
+                live_status = None if mon.status is None else mon.status.upper()
                 own_status = getattr(reconstructed.status, "name", reconstructed.status)
                 assert live_status == (None if own_status is None else str(own_status).upper())
 
-            assert {weather.name for weather in battle.weather} == {
-                weather.name for weather in snapshot.view.weather
-            }
-            assert {normalize_showdown_id(field.name) for field in battle.fields} == {
+            assert {
+                "SNOWSCAPE" if weather == "snow" else weather.upper() for weather in battle.weather
+            } == {weather.name for weather in snapshot.view.weather}
+            assert {normalize_showdown_id(field) for field in battle.fields} == {
                 normalize_showdown_id(field.name) for field in snapshot.view.fields
             }
             assert {
-                normalize_showdown_id(condition.name) for condition in battle.side_conditions
+                normalize_showdown_id(condition) for condition in battle.opponent_side_conditions
             } == {
                 normalize_showdown_id(condition.name) for condition in snapshot.view.side_conditions
             }
 
-        if line.parts[1] in _ORACLE_SKIPPED_TAGS:
-            continue
-        try:
-            battle.parse_message(list(line.parts))
-        except (AssertionError, IndexError, KeyError, NotImplementedError, ValueError) as error:
-            raise AssertionError(
-                f"poke-env rejected {ally} line {line.index}: {line.raw!r} ({error})"
-            ) from error
+        if line.parts[1] not in {"showteam", "poke", "teampreview"}:
+            session.feed(line.raw)
 
 
 def _hp_fields_agree(left: str, right: str) -> bool:
@@ -787,22 +663,14 @@ def _protocol_lines_agree(left: str, right: str) -> bool:
     )
 
 
-def _public_replay_events(
-    battles: tuple[DoubleBattle, DoubleBattle], replay_dir: Path
-) -> list[str]:
+def _public_replay_events(battles: tuple[BattleRoom, BattleRoom]) -> list[str]:
     """
     Merge both players' captures of one battle into the log a spectator receives.
 
     Each player sees its own Pokemon's HP exactly and the opponent's as a percentage,
     so a line naming one side is taken from the other side's capture.
     """
-    captures = {}
-    for battle in battles:
-        path = battle.save_replay(replay_dir / f"{battle.player_role}.html")
-        html = path.read_text(encoding="utf-8")
-        log = html.split('<script type="text/plain" class="battle-log-data">', 1)[1]
-        lines = tuple(log.split("</script>", 1)[0].strip().splitlines())
-        captures[battle.player_role] = _battle_log_lines(lines)
+    captures = {room.side: _battle_log_lines(room) for room in battles}
     p1_lines, p2_lines = captures["p1"], captures["p2"]
     if len(p1_lines) != len(p2_lines):
         raise AssertionError(
@@ -821,18 +689,19 @@ def _public_replay_events(
 
 
 def _write_public_replay(
-    battles: tuple[DoubleBattle, DoubleBattle], showteam_lines: list[str], replay_dir: Path
+    battles: tuple[BattleRoom, BattleRoom], showteam_lines: list[str], replay_dir: Path
 ) -> Path:
     """Write one battle as replay JSON in the public form of Showdown's replay site."""
     battle = battles[0]
-    replay_id = battle.battle_tag.removeprefix("battle-")
-    replay_events = _public_replay_events(battles, replay_dir / replay_id)
+    replay_id = battle.id.removeprefix("battle-")
+    replay_events = _public_replay_events(battles)
     insertion_point = next(
         (index for index, line in enumerate(replay_events) if _message_tag(line) == "switch"),
         len(replay_events),
     )
     replay_events[insertion_point:insertion_point] = showteam_lines
 
+    players = {room.side: room.username for room in battles}
     winner = next(
         (line.split("|", 2)[2] for line in replay_events if _message_tag(line) == "win"),
         "",
@@ -840,10 +709,10 @@ def _write_public_replay(
     payload = {
         "id": replay_id,
         "formatid": FORMAT.battle_format,
-        "p1": battle.players[0],
-        "p2": battle.players[1],
+        "p1": players["p1"],
+        "p2": players["p2"],
         "winner": winner,
-        "roomid": battle.battle_tag,
+        "roomid": battle.id,
         "parent": replay_id,
         "game_number": 1,
         "uploadtime": 0,
@@ -882,9 +751,6 @@ def _assert_line_stream_fidelity(
     assert all(_message_tag(line) == "showteam" for line in spliced)
 
     without_splice = parsed[:splice_index] + parsed[splice_index + splice_count :]
-    # poke-env synthesizes the terminal win/tie event when it knows the outcome,
-    # but that event is not part of the websocket stream captured by the player.
-    without_splice = [line for line in without_splice if _message_tag(line) not in {"win", "tie"}]
     assert len(without_splice) == len(live_lines)
     for parsed_line, live_line in zip(without_splice, live_lines, strict=True):
         assert _protocol_lines_agree(parsed_line, live_line), (
@@ -915,33 +781,24 @@ class TestReplayCaptureHarness:
     async def test_artifact_write_failure_reaches_waiter_through_live_callback(
         self, showdown_server, tmp_path: Path
     ) -> None:
-        # A real filesystem error exercises failure delivery from poke-env's completion callback.
+        # A real filesystem error exercises failure delivery from the player's completion callback.
         team_source = default_test_corpus()
         blocked_output = tmp_path / "observations"
         blocked_output.write_text("An existing file cannot be an artifact directory")
         failure: Future[None] = Future()
-        _install_patches_and_record_lines()
         player = JsonCapturingRandomPlayer(
-            account_configuration=AccountConfiguration("StressFailureA", None),
-            battle_format=FORMAT.battle_format,
-            server_configuration=showdown_server,
-            team_source=team_source,
-            team_rng=random.Random(3),
-            accept_open_team_sheet=True,
-            max_concurrent_battles=1,
-            observation_builder=ObservationBuilder(default_runtime_resources()),
-            observation_dir=tmp_path / "observations",
-            handler_failure=failure,
+            ObservationBuilder(default_runtime_resources()), blocked_output, failure
         )
-        opponent = RandomPlayer(
-            account_configuration=AccountConfiguration("StressFailureB", None),
-            battle_format=FORMAT.battle_format,
-            server_configuration=showdown_server,
-            team=team_source.sample(random.Random(4)),
-            accept_open_team_sheet=True,
-            max_concurrent_battles=1,
+        teams = (team_source.sample(random.Random(3)), team_source.sample(random.Random(4)))
+        battle_task = asyncio.create_task(
+            play_games(
+                showdown_server,
+                player,
+                SessionHandler("random"),
+                teams,
+                names=("StressFailureA", "StressFailureB"),
+            )
         )
-        battle_task = asyncio.create_task(player.battle_against(opponent, n_battles=1))
         try:
             with pytest.raises(RuntimeError, match="StressFailureA failed in battle-") as error:
                 await asyncio.wait_for(asyncio.wrap_future(failure), timeout=60)
@@ -949,9 +806,6 @@ class TestReplayCaptureHarness:
         finally:
             battle_task.cancel()
             await asyncio.gather(battle_task, return_exceptions=True)
-            await asyncio.gather(
-                player.ps_client.stop_listening(), opponent.ps_client.stop_listening()
-            )
 
 
 class TestRandomReplayReconstruction:
@@ -987,70 +841,47 @@ class TestRandomReplayReconstruction:
         )
         random_state = random.getstate()
         random.seed(seed)
-        _install_patches_and_record_lines()
         request.addfinalizer(partial(random.setstate, random_state))
         handler_failure: Future[None] = Future()
-        players: list[JsonCapturingRandomPlayer] = []
+        player_a, player_b = [
+            JsonCapturingRandomPlayer(builder, observation_dir, handler_failure) for _ in range(2)
+        ]
+        rng_a, rng_b = random.Random(seed + 1), random.Random(seed + 2)
+        teams = (lambda fmt: team_source.sample(rng_a), lambda fmt: team_source.sample(rng_b))
+        battle_task = asyncio.create_task(
+            play_games(
+                showdown_server,
+                player_a,
+                player_b,
+                teams,
+                game_count,
+                concurrency,
+                ("StressRandomA", "StressRandomB"),
+            )
+        )
+        failure_task = asyncio.wrap_future(handler_failure)
         try:
-            common_kwargs = {
-                "battle_format": FORMAT.battle_format,
-                "server_configuration": showdown_server,
-                "team_source": team_source,
-                "accept_open_team_sheet": True,
-                "max_concurrent_battles": concurrency,
-                "observation_builder": builder,
-                "observation_dir": observation_dir,
-                "handler_failure": handler_failure,
-            }
-            player_a = JsonCapturingRandomPlayer(
-                account_configuration=AccountConfiguration("StressRandomA", None),
-                team_rng=random.Random(seed + 1),
-                **common_kwargs,
+            done, _ = await asyncio.wait(
+                {battle_task, failure_task},
+                timeout=_stress_timeout(game_count),
+                return_when=asyncio.FIRST_COMPLETED,
             )
-            player_b = JsonCapturingRandomPlayer(
-                account_configuration=AccountConfiguration("StressRandomB", None),
-                team_rng=random.Random(seed + 2),
-                **common_kwargs,
-            )
-            players.extend([player_a, player_b])
-
-            battle_task = asyncio.create_task(
-                player_a.battle_against(player_b, n_battles=game_count)
-            )
-            failure_task = asyncio.wrap_future(handler_failure)
-            try:
-                done, _ = await asyncio.wait(
-                    {battle_task, failure_task},
-                    timeout=_stress_timeout(game_count),
-                    return_when=asyncio.FIRST_COMPLETED,
-                )
-                if failure_task in done:
-                    await failure_task
-                if battle_task not in done:
-                    raise TimeoutError(f"Timed out before {game_count} stress games finished")
-                await battle_task
-            finally:
-                if not battle_task.done():
-                    battle_task.cancel()
-                failure_task.cancel()
-                await asyncio.gather(battle_task, return_exceptions=True)
+            if failure_task in done:
+                await failure_task
+            if battle_task not in done:
+                raise TimeoutError(f"Timed out before {game_count} stress games finished")
+            await battle_task
         finally:
-            closed = await asyncio.gather(
-                *(player.ps_client.stop_listening() for player in players),
-                return_exceptions=True,
-            )
-            failures = [result for result in closed if isinstance(result, BaseException)]
-            if failures:
-                if sys.exc_info()[0] is None:
-                    raise RuntimeError(f"Failed to stop stress players: {failures}")
-                logging.getLogger(__name__).error("Failed to stop stress players: %s", failures)
+            battle_task.cancel()
+            failure_task.cancel()
+            await asyncio.gather(battle_task, return_exceptions=True)
 
         # Each player sees only its own HP exactly, so the replay merges both captures.
         replay_paths = tuple(
             sorted(
                 _write_public_replay(
                     (battle, player_b.finished_battles[battle_tag]),
-                    player_a.showteam_lines.pop(battle_tag, []),
+                    [line for line in battle.lines if line.startswith("|showteam|")],
                     replay_dir,
                 )
                 for battle_tag, battle in player_a.finished_battles.items()
@@ -1102,8 +933,8 @@ class TestRandomReplayReconstruction:
                 _assert_line_stream_fidelity(document, artifact["lines"])
                 # Verify reconstructed decision snapshots form an ordered partition of the log
                 _assert_decision_boundaries_partition_the_log(perspective, document)
-                # Verify agreement with poke-env oracle battle state
-                _assert_poke_env_state_agreement(perspective, document)
+                # Verify agreement with public Showdown channel state
+                _assert_channel_state_agreement(perspective, document)
                 # Verify reconstructed structured observations match live pre-fusion observation tensors
                 intervals, actions = _assert_live_truth(
                     perspective, artifact["records"], document, builder

@@ -1,11 +1,9 @@
 from __future__ import annotations
 
 import json
-import logging
 import subprocess
 
 import pytest
-from poke_env.battle import DoubleBattle
 
 from p0.format_config import FORMAT
 from p0.model.resources import default_runtime_resources
@@ -13,6 +11,7 @@ from p0.paths import DEFAULT_PATHS
 from p0.replays.protocol import parse_replay_payload
 from p0.replays.reconstruction.resolution import resolve_replay_events
 from p0.replays.reconstruction.state import reduce_replay_state
+from tests.integration.helpers import public_channel
 
 
 def _run_pinned_showdown_oracle() -> tuple[str, ...]:
@@ -92,16 +91,19 @@ class TestReplayOracleIntegration:
         assert snapshots
         compared_snapshots = 0
         compared_members = 0
-        oracle = DoubleBattle("phase5-oracle", "Alice", logging.getLogger("phase5"), gen=9)
+        oracle = public_channel(document, 0)
         for line in document.protocol_lines:
             if line.parts[1] in {"", "t:", "showteam", "win", "tie", "upkeep"}:
                 continue
-            oracle.parse_message(list(line.parts))
+            if line.parts[1] not in {"poke", "teampreview"}:
+                oracle.feed(line.raw)
             snapshot = snapshots.get(line.index)
             if snapshot is None or snapshot.turn == 0:
                 continue
             compared_snapshots += 1
-            for slot, live in enumerate(oracle.active_pokemon):
+            active = oracle.view.opponent_active_pokemon
+            assert isinstance(active, list) and len(active) == 2
+            for slot, live in enumerate(active):
                 projected_id = snapshot.sides[0].active[slot]
                 projected = snapshot.member(projected_id) if projected_id is not None else None
                 assert (live is None) == (projected is None)
