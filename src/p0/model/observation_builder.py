@@ -13,7 +13,7 @@ import numpy as np
 import torch
 
 from p0.battle.events import EVENT_CATEGORICAL_WIDTH, MAX_EVENT_RECORDS, EffectNamespace
-from p0.battle.views import BattleView, MoveView, PokemonView, TransformedPokemonView
+from p0.battle.views import BattleView, MoveView, PokemonView
 from p0.model.resources import RuntimeResources, default_runtime_resources
 from p0.model.structured_observation import (
     CAT_IDX_IDENTITY_KNOWNNESS,
@@ -60,8 +60,7 @@ _DEFAULT_RESOURCES = default_runtime_resources()
 _MEGA_FORMS = _DEFAULT_RESOURCES.mega_forms
 _MEGA_SPECIES_BY_ITEM = _DEFAULT_RESOURCES.mega_species_by_item
 
-# Named after the poke-env protocol enums the adapters hand over; matching on
-# member names keeps this module free of the poke-env dependency itself.
+# Match the protocol names shared by player views and replay snapshots.
 _STACKABLE_SIDE_CONDITION_NAMES = frozenset({"SPIKES", "TOXIC_SPIKES"})
 _KNOWN_DURATION_FIELD_NAMES = frozenset({"TRICK_ROOM", "MAGIC_ROOM", "WONDER_ROOM"})
 _EMPTY_MOVE_SLOTS: tuple[None, ...] = (None,) * MOVE_SLOTS
@@ -441,7 +440,7 @@ def _pokemon_categorical_into(
     except (KeyError, AttributeError):
         base_species_id = ""
 
-    if isinstance(pokemon, TransformedPokemonView) or getattr(pokemon, "is_transformed", False):
+    if getattr(pokemon, "is_transformed", False):
         row[CAT_IDX_MECHANIC_STATE] = MechanicState.TRANSFORMED
     elif (
         cond == 1

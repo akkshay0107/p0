@@ -77,7 +77,7 @@ def _target_codes(move_target: str, actor_slot: int) -> tuple[int, ...]:
     if move_target == "adjacentally":
         return (ally,)
     if move_target == "adjacentallyorself":
-        # Live orders name the user by its own slot, like poke-env: ally first, then self.
+        # List the ally first, then the acting slot.
         return (ally, own)
     if move_target == "adjacentfoe":
         return (1, 2)

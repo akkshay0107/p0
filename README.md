@@ -43,6 +43,7 @@ by Git. Team exports and corpus builds remain separate inputs.
 ### Train from scratch
 
 Add your own six-Pokémon Showdown team exports (`.txt`) to `teams/all/`.
+The pinned Showdown parser reads these files during corpus construction.
 Teams must be legal for Champions VGC Regulation M-D. Team files and generated
 corpus manifests are local inputs and are not included in the repository.
 
@@ -94,8 +95,7 @@ Pikapro's channel tracker to keep each opponent display separate until the
 reveal. p0 infers decision boundaries and preserves exact, partial and unknown
 choices. If more than 64 joint actions fit the evidence, the label is unknown
 and contributes no policy loss. A game with no decisions disqualifies its
-linked series. Rebuilding shards and training BC require neither a running
-Showdown server nor poke-env.
+linked series. Rebuilding shards and training BC run offline.
 
 `build-shards` publishes a dataset folder holding `manifest.json` and `splits.json`,
 and prints the `manifest_path`. Use `create-splits` only when you intentionally want to
@@ -153,14 +153,15 @@ uv run p0-train --pikapro
 ```
 
 Pass `--pikapro` on each invocation, including resume. It works with `--reduced`.
-With built resources and a packed team corpus, this path runs in process
-without starting Showdown servers or importing poke-env. Each seat gets its
-own Pikapro player view, private request, visible events and the opponent's
-open sheet. Both backends use the same p0 encoder, collector and PPO update.
+With built resources and a packed team corpus, native training runs in process
+without starting Showdown servers. Each seat gets its own Pikapro player view,
+private request, visible events and the opponent's open sheet.
+
 Showdown remains the default for training and hosts live play and evaluation.
-The default Showdown training backend and corpus construction still need poke-env.
-Live play and evaluation use Pikapro's Showdown client and the same p0 seat
-tracker and policy encoder as native training.
+These paths use Pikapro's WebSocket client with a separate connection per player.
+Both training backends use the same p0 encoder, collector and PPO update.
+Training, resource generation and tests run without poke-env.
+
 Use the [locked Pikapro revision](pyproject.toml) for the Flash Fire fix.
 The release wheel reports the same version but lacks that fix.
 A [Commander targeting discrepancy](tests/migration/fixtures/commander.md)
@@ -259,7 +260,8 @@ The default and heavy suites must pass before a commit. Integration tests need N
 the Showdown submodule and dependencies, and loopback sockets. The default run excludes
 heavy, stress, migration, network, and GPU tests. Keep the heavy replay workload at 50 games or
 fewer per run. GPU checks are deferred; CPU passes do not validate CUDA execution.
-The heavy suite tests live play on loopback, including a three-game series
+The heavy suite exercises default Showdown PPO and checkpoint resume with
+`--reduced`. It also tests live play on loopback, including a three-game series
 with signed login, throttling, a rejected order and both players' histories.
 The migration suite compares both private Showdown streams with frozen decisions
 and checks the terminal boards used for series memory.

@@ -5,10 +5,8 @@ description = "A RL agent to play VGC in a competent manner"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
-    "poke-env==0.15.0",
     "pikapro[showdown] @ git+https://github.com/spedr/pikapro-engine.git@bd86e0728a719207e564e6a3e05baf08c35d5f27#subdirectory=crates/pikapro-py",
     "numpy>=1.21.6",
-    "gymnasium>=0.26.3",
     "tensorboard>=2.20.0",
     "omegaconf>=2.3.0",
     "orjson>=3.11.9",
