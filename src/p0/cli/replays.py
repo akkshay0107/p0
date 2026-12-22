@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+from collections.abc import Sequence, Set
 from pathlib import Path
 from typing import Any
 
@@ -12,7 +13,8 @@ from p0.format_config import FORMAT
 from p0.replays.compile import compile_to_shards
 from p0.replays.dataset import LazyReplayDataset, assign_series_splits, write_split_manifest
 from p0.replays.group import group_replays
-from p0.replays.protocol import ReplayInputContractError, parse_replay_payload
+from p0.replays.protocol import ReplayDocument, ReplayInputContractError, parse_replay_payload
+from p0.replays.schema import FetchIndexEntry
 from p0.replays.scrape import (
     ReplayFetcher,
     ScrapeConfig,
@@ -77,23 +79,28 @@ def _scrape(args: argparse.Namespace) -> dict[str, Any]:
     return {"index_path": str(fetcher.index_path.resolve()), "cached_games": len(entries)}
 
 
-def _build(args: argparse.Namespace, selected_ids: set[str]) -> dict[str, Any]:
-    index = args.cache_dir / args.format / "index.jsonl"
-    entries = read_fetch_index(index)
+def select_series_documents(
+    entries: Sequence[FetchIndexEntry],
+    raw_root: Path,
+    selected_ids: Set[str],
+    *,
+    format_id: str,
+) -> tuple[list[ReplayDocument], list[str]]:
+    """Load selected replays with their cached series siblings and record rejected IDs."""
     selected_parents = {
         entry.parent_room
         for entry in entries
         if entry.replay_id in selected_ids and entry.parent_room
     }
-    documents = []
+    documents: list[ReplayDocument] = []
     rejected_ids: set[str] = set()
     rejected_parents: set[str] = set()
     for entry in entries:
         try:
             document = parse_replay_payload(
-                load_raw_replay(index.parent / entry.raw_path),
+                load_raw_replay(raw_root / entry.raw_path),
                 replay_id=entry.replay_id,
-                format_id=args.format,
+                format_id=format_id,
             )
             if any(not sheet.is_complete for sheet in document.ots):
                 raise ReplayInputContractError("Replay requires complete six-member OTS")
@@ -107,11 +114,11 @@ def _build(args: argparse.Namespace, selected_ids: set[str]) -> dict[str, Any]:
                 if entry.parent_room:
                     rejected_parents.add(entry.parent_room)
     # Selecting one game selects its complete cached series, preserving BC history.
-    groups = group_replays(documents, format_id=args.format).series
-    selected = []
+    groups = group_replays(documents, format_id=format_id).series
+    selected: list[ReplayDocument] = []
     for group in groups:
         parent = group.games[0].metadata.parent_room
-        if not selected_ids.intersection(group.record.game_replay_ids) and (
+        if selected_ids.isdisjoint(group.record.game_replay_ids) and (
             not parent or parent not in selected_parents
         ):
             continue
@@ -119,12 +126,27 @@ def _build(args: argparse.Namespace, selected_ids: set[str]) -> dict[str, Any]:
             rejected_ids.update(group.record.game_replay_ids)
         else:
             selected.extend(group.games)
+    return selected, sorted(rejected_ids)
+
+
+def _build(
+    args: argparse.Namespace,
+    catalog: Sequence[FetchIndexEntry],
+    selected_ids: set[str],
+) -> dict[str, Any]:
+    raw_root = args.cache_dir / args.format
+    selected, rejected_ids = select_series_documents(
+        catalog,
+        raw_root,
+        selected_ids,
+        format_id=args.format,
+    )
     built = compile_to_shards(
         selected,
         args.output_dir,
         format_id=args.format,
         force_reconstruct=args.force_reconstruct,
-        external_rejections=sorted(rejected_ids),
+        external_rejections=rejected_ids,
     )
     return {
         "manifest_path": str(built.manifest_path.resolve()),
@@ -154,8 +176,9 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "create-splits":
         result = _create_splits(args.shard_manifest, args.seed)
     else:
+        catalog = read_fetch_index(args.cache_dir / args.format / "index.jsonl")
         entries = select_replays(
-            read_fetch_index(args.cache_dir / args.format / "index.jsonl"),
+            catalog,
             format_id=args.format,
             min_rating=args.min_elo,
             max_rating=args.max_elo,
@@ -166,7 +189,7 @@ def main(argv: list[str] | None = None) -> None:
         result = (
             [entry.to_dict() for entry in entries]
             if args.command == "list"
-            else _build(args, {entry.replay_id for entry in entries})
+            else _build(args, catalog, {entry.replay_id for entry in entries})
         )
     print(json.dumps(result, sort_keys=True))
 
