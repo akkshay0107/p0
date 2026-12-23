@@ -55,14 +55,6 @@ def _variant_dict(
     return {"format": format_id, "team": team}
 
 
-def showdown_payload(
-    variant: TeamRecord,
-    *,
-    format_id: str = FORMAT.battle_format,
-) -> str:
-    return orjson.dumps(_variant_dict(variant, format_id=format_id)).decode("utf-8")
-
-
 def validate_many_batched(
     variants: Sequence[TeamRecord],
     *,
@@ -135,18 +127,3 @@ def validate_many_batched(
 
 # The default corpus validator; every validation goes through the batched path.
 validate_many = validate_many_batched
-
-
-def validate_variant(
-    variant: TeamRecord,
-    *,
-    timeout: float = 30.0,
-    repository_root: Path = DEFAULT_PATHS.repository_root,
-    format_id: str = FORMAT.battle_format,
-) -> AdmissionResult:
-    return validate_many(
-        (variant,),
-        timeout=timeout,
-        repository_root=repository_root,
-        format_id=format_id,
-    )[0]

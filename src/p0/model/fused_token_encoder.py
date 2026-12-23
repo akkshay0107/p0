@@ -218,7 +218,6 @@ class DeepSetEncoder(nn.Module):
         super().__init__()
         if max_members <= 0:
             raise ValueError("max_members must be positive")
-        self.d_model = d_model
         self.max_members = max_members
         self.member_network = nn.Sequential(
             nn.Linear(in_features, d_model),

@@ -37,7 +37,6 @@ class EffectReference(NamedTuple):
     """A normalized protocol effect such as a move, item, or ability."""
 
     namespace: str
-    name: str
     normalized: str
 
 
@@ -54,7 +53,6 @@ class ProtocolEvent:
 
     replay_id: str
     line_index: int
-    turn: int | None
     tag: str
     arguments: tuple[str, ...]
     raw_line: str
@@ -126,7 +124,7 @@ def _effect_reference(value: str) -> EffectReference | None:
     normalized = normalize_showdown_id(name)
     if not normalized:
         return None
-    return EffectReference(namespace, name, normalized)
+    return EffectReference(namespace, normalized)
 
 
 def _cause(arguments: tuple[str, ...]) -> EffectReference | None:
@@ -290,7 +288,6 @@ def parse_protocol_event(replay_id: str, line: ProtocolLine) -> ProtocolEvent:
         return ProtocolEvent(
             replay_id,
             line.index,
-            line.turn,
             tag,
             arguments,
             line.raw,
@@ -303,7 +300,6 @@ def parse_protocol_event(replay_id: str, line: ProtocolLine) -> ProtocolEvent:
         return ProtocolEvent(
             replay_id,
             line.index,
-            line.turn,
             tag,
             arguments,
             line.raw,
@@ -319,7 +315,6 @@ def parse_protocol_event(replay_id: str, line: ProtocolLine) -> ProtocolEvent:
         return ProtocolEvent(
             replay_id,
             line.index,
-            line.turn,
             tag,
             arguments,
             line.raw,
@@ -365,7 +360,6 @@ def parse_protocol_event(replay_id: str, line: ProtocolLine) -> ProtocolEvent:
     return ProtocolEvent(
         replay_id,
         line.index,
-        line.turn,
         tag,
         arguments,
         line.raw,

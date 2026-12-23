@@ -335,33 +335,6 @@ class SeriesMembership:
         if not 0.0 <= self.confidence <= 1.0:
             raise ValueError("SeriesMembership.confidence must be in [0, 1]")
 
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "series_id": self.series_id,
-            "replay_id": self.replay_id,
-            "game_number": self.game_number,
-            "canonical_player_roles": list(self.canonical_player_roles),
-            "grouping_method": int(self.grouping_method),
-            "confidence": self.confidence,
-            "diagnostics": list(self.diagnostics),
-        }
-
-    @classmethod
-    def from_dict(cls, value: Mapping[str, Any]) -> SeriesMembership:
-        require_dataclass_fields(value, cls)
-        roles = tuple(int(role) for role in value["canonical_player_roles"])
-        if len(roles) != 2:
-            raise ValueError("SeriesMembership roles must contain two entries")
-        return cls(
-            series_id=str(value["series_id"]),
-            replay_id=str(value["replay_id"]),
-            game_number=int(value["game_number"]),
-            canonical_player_roles=(roles[0], roles[1]),
-            grouping_method=GroupingMethod(value["grouping_method"]),
-            confidence=float(value["confidence"]),
-            diagnostics=tuple(str(item) for item in value["diagnostics"]),
-        )
-
 
 def _require_iso_timestamp(value: str, owner: str) -> None:
     try:
@@ -450,22 +423,6 @@ class ActionEvidence:
             "tags": list(self.tags),
         }
 
-    @classmethod
-    def from_dict(cls, value: Mapping[str, Any]) -> ActionEvidence:
-        require_dataclass_fields(value, cls)
-        try:
-            return cls(
-                label_kind=LabelKind(value["label_kind"]),
-                candidates=tuple(
-                    (int(candidate[0]), int(candidate[1])) for candidate in value["candidates"]
-                ),
-                confidence=float(value["confidence"]),
-                mask_provenance=MaskProvenance(value["mask_provenance"]),
-                tags=tuple(str(tag) for tag in value["tags"]),
-            )
-        except (IndexError, TypeError, ValueError) as exc:
-            raise ValueError(f"Invalid serialized ActionEvidence: {exc}") from exc
-
 
 @dataclass(frozen=True, slots=True)
 class DecisionRecord:
@@ -497,18 +454,6 @@ class DecisionRecord:
             "post_line_index": self.post_line_index,
             "evidence": self.evidence.to_dict(),
         }
-
-    @classmethod
-    def from_dict(cls, value: Mapping[str, Any]) -> DecisionRecord:
-        require_dataclass_fields(value, cls)
-        return cls(
-            decision_index=int(value["decision_index"]),
-            player=int(value["player"]),
-            decision_type=DecisionType(value["decision_type"]),
-            pre_line_index=int(value["pre_line_index"]),
-            post_line_index=int(value["post_line_index"]),
-            evidence=ActionEvidence.from_dict(value["evidence"]),
-        )
 
 
 @dataclass(frozen=True, slots=True)

@@ -206,7 +206,6 @@ class TestReplaySchemas:
             dtype=torch.float32,
         )
         observation.validate_overflow_contract()
-        assert observation.overflow_totals() == (2, 0)
 
         observation.numerical[13, NUM_IDX_EFFECT_OVERFLOW] = 1.0
         with pytest.raises(

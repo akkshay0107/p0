@@ -222,7 +222,9 @@ class TestReplayCompiler:
         ) == {"accepted", "malformed"}
         chunks = tuple(dataset)
         assert len(chunks) == 2
-        assert all(chunk.series_id in dataset.accepted_series_ids() for chunk in chunks)
+        assert {chunk.series_id for chunk in chunks} == {
+            entry.series_id for entry in built.manifest.shards
+        }
 
     def test_cached_dataset_reuses_tensors_and_force_reconstructs(self, tmp_path: Path) -> None:
         payload = golden_replay_payload("legacy-report", series_id="legacy-series")

@@ -13,7 +13,6 @@ from p0.battle.actions import (
     decode_team_pair,
     encode_action,
     encode_team_pair,
-    team_selection,
 )
 from p0.format_config import FORMAT
 
@@ -38,7 +37,7 @@ class TestActions:
         for action_id, expected_action in action_cases:
             assert decode_action(action_id) == expected_action
             assert encode_action(expected_action) == action_id
-        assert team_selection(1, 8)[:4] == (0, 1, 2, 3)
+        assert (decode_team_pair(1), decode_team_pair(8)) == ((0, 1), (1, 2))
 
     def test_action_encoding_and_decoding_boundary_errors(self) -> None:
         """Verify boundary checks on action encoding and decoding."""

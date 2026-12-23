@@ -139,7 +139,7 @@ MOVE_CATEGORY_PHYSICAL = "physical"
 MOVE_CATEGORY_SPECIAL = "special"
 MOVE_CATEGORY_STATUS = "status"
 
-# Both fallback shapes spend the full 66-point budget.
+# Every fallback shape spends the full 66-point budget.
 _FALLBACK_PHYSICAL = StatPoints(hp=32, atk=32, spe=2)
 _FALLBACK_SPECIAL = StatPoints(hp=32, spa=32, spe=2)
 _FALLBACK_STATUS = StatPoints(hp=32, defense=17, spd=17)

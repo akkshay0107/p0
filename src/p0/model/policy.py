@@ -216,7 +216,6 @@ class ActorPolicy(nn.Module):
     ) -> None:
         super().__init__()
         self.act_size = act_size
-        self.d_model = d_model
         self.d_k = d_model // 4
 
         self.reducer = MemoryReducer(

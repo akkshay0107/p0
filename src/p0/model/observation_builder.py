@@ -144,16 +144,11 @@ def _selected_ally_pokemon(battle: Any) -> set[Any]:
 def _get_ordered_pokemon(
     battle: Any,
     is_opponent: bool,
-    orig_idx_map: Mapping[Any, int] | None = None,
+    orig_idx_map: Mapping[Any, int],
 ) -> list[tuple[Any | None, int, int | None]]:
     # returns list of (pokemon, orig_id, active_id)
     active = battle.opponent_active_pokemon if is_opponent else battle.active_pokemon
     team = battle.opponent_team if is_opponent else battle.team
-
-    # both sides: dict insertion order is stable across the battle, so this gives
-    # every mon a persistent identity even as the active-first ordering reshuffles
-    if orig_idx_map is None:
-        orig_idx_map = {mon: i for i, mon in enumerate(team.values())}
 
     if battle.teampreview:
         res: list[tuple[PokemonView | None, int, int | None]] = [
@@ -182,7 +177,7 @@ def _slot_condition(
     mon: Any | None,
     seq_idx: int,
     is_opponent: bool,
-    selected_allies: set[Any] | None = None,
+    selected_allies: set[Any],
 ) -> int:
     if mon is None:
         return 0
@@ -196,8 +191,6 @@ def _slot_condition(
         return 2
     if mon.selected_in_teampreview is None:
         return 0
-    if selected_allies is None:
-        selected_allies = _selected_ally_pokemon(battle)
     return 2 if mon in selected_allies else -1
 
 
@@ -283,7 +276,7 @@ def _side_mega_available(
     battle: Any,
     *,
     is_opponent: bool,
-    selected_allies: set[Any] | None = None,
+    selected_allies: set[Any],
 ) -> tuple[bool, bool]:
     """
     Whether the side still has a compatible Mega Stone, and whether that is knowable.
@@ -298,7 +291,7 @@ def _side_mega_available(
     else:
         if battle.used_mega_evolve:
             return False, True
-        candidates = _selected_ally_pokemon(battle) if selected_allies is None else selected_allies
+        candidates = selected_allies
 
     available = any(_holds_mega_stone(mon) for mon in candidates)
     if available or is_opponent:
@@ -641,6 +634,8 @@ def _write_observation(
     numerical.fill(0)
 
     selected_allies = _selected_ally_pokemon(battle)
+    # both sides: dict insertion order is stable across the battle, so this gives
+    # every mon a persistent identity even as the active-first ordering reshuffles
     ally_orig_idx = {mon: i for i, mon in enumerate(battle.team.values())}
     opponent_orig_idx = {mon: i for i, mon in enumerate(battle.opponent_team.values())}
     stat_cache = battle.stat_cache
@@ -656,9 +651,7 @@ def _write_observation(
             orig_idx_map,
         )
         for slot_idx, (mon, orig_idx, active_idx) in enumerate(ordered):
-            cond = _slot_condition(
-                battle, mon, slot_idx, is_opponent, selected_allies if not is_opponent else None
-            )
+            cond = _slot_condition(battle, mon, slot_idx, is_opponent, selected_allies)
             if mon is not None:
                 level_stats, stat_prov = _resolve_stats(
                     mon, is_opponent, stat_cache, stat_overrides
@@ -713,7 +706,9 @@ def _write_observation(
     idx += 1
 
     opp_fainted = sum(mon.fainted for mon in battle.opponent_team.values())
-    opp_mega_available, _ = _side_mega_available(battle, is_opponent=True)
+    opp_mega_available, _ = _side_mega_available(
+        battle, is_opponent=True, selected_allies=selected_allies
+    )
     _side_token_into(
         battle,
         battle.opponent_side_conditions,

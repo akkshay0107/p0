@@ -70,7 +70,7 @@ class ThreadVecEnv:
         self.last_finished: list[FinishedGame | None] | None = None
 
     def _reset_env(
-        self, env_id: int, env: SimEnv | PikaproEnv
+        self, env: SimEnv | PikaproEnv
     ) -> tuple[np.ndarray, np.ndarray, dict[str, object]]:
         obs, raw_info = env.reset()
         info: dict[str, object] = dict(raw_info)
@@ -86,7 +86,7 @@ class ThreadVecEnv:
         return mask1, mask2, info
 
     def reset(self) -> tuple[np.ndarray, np.ndarray, list[dict[str, object]]]:
-        results = list(self.executor.map(self._reset_env, range(self.n_envs), self.envs))
+        results = list(self.executor.map(self._reset_env, self.envs))
 
         masks1 = np.stack([r[0] for r in results])
         masks2 = np.stack([r[1] for r in results])
@@ -132,7 +132,7 @@ class ThreadVecEnv:
                 action_mask1=mask1.copy(),
                 action_mask2=mask2.copy(),
             )
-            mask1, mask2, _ = self._reset_env(env_id, env)
+            mask1, mask2, _ = self._reset_env(env)
 
         info["series_id"] = env.series_id
         _publish_seats(info, env)

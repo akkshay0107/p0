@@ -164,21 +164,23 @@ class BCTrainer:
         self._series_history = SeriesHistoryStore(policy.d_model)
         self.cancel_requested = cancel_requested
 
-    def train(self) -> dict[str, float | int]:
-        """Run configured epochs over the streaming dataset."""
-        if self.config.epochs > 1 and iter(self.dataset) is self.dataset:
-            raise ValueError("BC datasets must be re-iterable when epochs is greater than one")
-
-        totals = _empty_training_totals()
-        for epoch in range(1, self.config.epochs + 1):
-            epoch_totals = self._train_epoch_totals(epoch)
-            for key in totals:
-                totals[key] += epoch_totals[key]
-        return self._metrics(totals)
-
     def train_epoch(self, epoch: int = 1) -> dict[str, float | int]:
         """Use the absolute epoch number so resume preserves the series order."""
-        return self._metrics(self._train_epoch_totals(epoch))
+        self.policy.train()
+        self._series_history.clear()
+        totals = _empty_training_totals()
+        chunk_size = min(self.batch_decisions, self.config.max_chunk_size)
+        self.optimizer.zero_grad(set_to_none=True)
+        try:
+            for update_batches in bc_updates(
+                self._epoch_games(epoch), self.batch_decisions, chunk_size
+            ):
+                if self.cancel_requested():
+                    raise BCCancelled("Behavior-cloning training was cancelled")
+                self._train_update(update_batches, totals)
+        finally:
+            self._series_history.clear()
+        return self._metrics(totals)
 
     def _epoch_games(self, epoch: int) -> Iterator[ReplayGameChunk]:
         dataset = self.dataset
@@ -201,23 +203,6 @@ class BCTrainer:
         )
         for games in series:
             yield from games
-
-    def _train_epoch_totals(self, epoch: int) -> dict[str, Any]:
-        self.policy.train()
-        self._series_history.clear()
-        totals = _empty_training_totals()
-        chunk_size = min(self.batch_decisions, self.config.max_chunk_size)
-        self.optimizer.zero_grad(set_to_none=True)
-        try:
-            for update_batches in bc_updates(
-                self._epoch_games(epoch), self.batch_decisions, chunk_size
-            ):
-                if self.cancel_requested():
-                    raise BCCancelled("Behavior-cloning training was cancelled")
-                self._train_update(update_batches, totals)
-        finally:
-            self._series_history.clear()
-        return totals
 
     def _train_update(
         self,

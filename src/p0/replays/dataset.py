@@ -246,10 +246,8 @@ class LazyReplayDataset(IterableDataset):
         self.split_manifest = loaded_split
         self._root = self.manifest_path.parent.resolve()
 
-        self._accepted_series_ids = tuple(entry.series_id for entry in self.manifest.shards)
-        if loaded_split is not None and set(loaded_split.assignments) != set(
-            self._accepted_series_ids
-        ):
+        accepted = {entry.series_id for entry in self.manifest.shards}
+        if loaded_split is not None and set(loaded_split.assignments) != accepted:
             raise ValueError("Split assignments must cover every accepted series")
 
     def for_split(self, split: str) -> LazyReplayDataset:
@@ -308,10 +306,6 @@ class LazyReplayDataset(IterableDataset):
                 )
             )
         return tuple(games)
-
-    def accepted_series_ids(self) -> tuple[str, ...]:
-        """Return series that have games in the shard payloads."""
-        return self._accepted_series_ids
 
     def _load_shard(
         self, entry: ShardIndexEntry

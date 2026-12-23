@@ -26,7 +26,7 @@ data/*.tmp
 data/*.json
 teams/**/*.txt
 
-# temporary golden replay to use as reference while building the reconstruction pipeline
+# Local golden replays checked by tests/integration/test_replay_compile.py
 src/p0/replays/reconstruction/golden_replays/*.json
 
 # Generated corpus manifests

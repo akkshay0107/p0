@@ -56,8 +56,6 @@ class RolloutCollector:
         vector_env: ThreadVecEnv,
         policy: PolicyNet,
         config: PPOConfig,
-        *,
-        max_trajectory_steps: int = MAX_TRAJECTORY_STEPS,
     ) -> None:
         if vector_env.n_envs != config.n_envs:
             raise ValueError("Rollout environment count does not match training configuration")
@@ -71,7 +69,7 @@ class RolloutCollector:
             _SeatRollout(
                 TrajectoryStorage.allocate(
                     config.n_envs,
-                    max_trajectory_steps,
+                    MAX_TRAJECTORY_STEPS,
                     policy.d_model,
                     policy.device,
                 ),

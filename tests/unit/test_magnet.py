@@ -19,12 +19,10 @@ def _tiny_policy() -> PolicyNet:
     return build_policy(ModelConfig(64, 2, 1, 256), default_runtime_resources())
 
 
-def _batch(
-    policy: PolicyNet, batch_size: int = 3
-) -> tuple[StructuredObservation, torch.Tensor, torch.Tensor]:
-    obs = StructuredObservation.empty_batch(batch_size)
-    masks = torch.ones((batch_size, 2, policy.act_size), dtype=torch.bool)
-    actions = torch.zeros((batch_size, 2), dtype=torch.long)
+def _batch(policy: PolicyNet) -> tuple[StructuredObservation, torch.Tensor, torch.Tensor]:
+    obs = StructuredObservation.empty_batch(3)
+    masks = torch.ones((3, 2, policy.act_size), dtype=torch.bool)
+    actions = torch.zeros((3, 2), dtype=torch.long)
     return obs, masks, actions
 
 

@@ -44,7 +44,6 @@ class _EnumIdTable(dict[NamedEffectView | str, int]):
 class Resolution:
     """Knownness for categorical values; ID zero remains structural padding."""
 
-    PAD = "pad"
     UNKNOWN = "unknown"
     KNOWN_NONE = "known_none"
     OOV = "oov"

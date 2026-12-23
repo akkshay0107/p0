@@ -249,7 +249,6 @@ assert main(["train", "bc", "--resume", "--config", resume]) == 0
 assert main(["train", "ppo", "--config", config]) == 0
 assert "p0.pikapro.native" in sys.modules
 assert "p0.runtime.showdown" not in sys.modules
-assert "p0.runtime.poke_env_patches" not in sys.modules
 """
     subprocess.run(
         [sys.executable, "-c", script, str(config), str(resume)],

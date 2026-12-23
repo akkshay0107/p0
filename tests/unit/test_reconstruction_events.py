@@ -15,8 +15,8 @@ from p0.replays.reconstruction.identity import (
 from p0.replays.schema import ProtocolLine
 
 
-def _line(raw: str, *, index: int = 0, turn: int | None = None) -> ProtocolLine:
-    return ProtocolLine(index, raw, tuple(raw.split("|")), turn)
+def _line(raw: str, *, index: int = 0) -> ProtocolLine:
+    return ProtocolLine(index, raw, tuple(raw.split("|")), None)
 
 
 class TestReconstructionEvents:

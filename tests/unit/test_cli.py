@@ -16,7 +16,7 @@ def write_config(tmp_path: Path) -> str:
 
 
 @pytest.mark.parametrize("resume", [False, True])
-def test_training_takes_the_experiment_from_the_config(tmp_path, monkeypatch, capsys, resume):
+def test_training_takes_the_experiment_from_the_config(tmp_path, monkeypatch, resume):
     calls = []
 
     def record(config, **options):

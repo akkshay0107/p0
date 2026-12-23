@@ -29,7 +29,6 @@ TEAM_SIZE = 6
 MOVE_SLOTS = 4
 MAX_EFFECTS = 12
 SEQUENCE_LENGTH = OBSERVATION_ENTITY_COUNT
-POKEMON_IDENTITY_WIDTH = 19
 CAT_IDX_STATUS = 17
 CAT_IDX_NATURE = 18
 CAT_IDX_STATUS_COUNTER_KIND = 19
@@ -168,11 +167,6 @@ class StructuredObservation:
 
     def is_teampreview(self) -> torch.Tensor:
         return is_teampreview(self.numerical)
-
-    def overflow_totals(self) -> tuple[int, int]:
-        """Return effect overflow counts for telemetry and corpus audits."""
-        effect_overflow = int(self.numerical[..., NUM_IDX_EFFECT_OVERFLOW].sum().item())
-        return effect_overflow, 0
 
     def validate_overflow_contract(self) -> None:
         """Reject counts that imply silent effect truncation."""

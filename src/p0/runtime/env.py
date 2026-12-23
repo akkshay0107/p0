@@ -207,10 +207,7 @@ class SimEnv:
             }
         return observations
 
-    def reset(self, seed: int | None = None):
-        if seed is not None:
-            self._agent_rng.seed(seed)
-            self._opponent_rng.seed(seed + 1)
+    def reset(self):
         if not self._games or self.series_complete:
             self.series_scores = [0, 0]
             self._games = 0

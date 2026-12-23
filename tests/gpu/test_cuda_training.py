@@ -217,7 +217,7 @@ class TestCudaTraining:
         trainer.scaler = torch.amp.GradScaler(
             "cuda", enabled=dtype is torch.float16, init_scale=16.0
         )
-        metrics = trainer.train()
+        metrics = trainer.train_epoch()
         torch.cuda.synchronize()
 
         assert metrics["games"] == 2
@@ -317,16 +317,16 @@ class TestCudaTrainingLoops:
         trainer = BCTrainer(
             policy,
             games,
-            BCConfig(batch_decisions=2, lr=1e-3, epochs=2, enable_optim=True),
+            BCConfig(batch_decisions=2, lr=1e-3, enable_optim=True),
             device=cuda_device,
         )
 
-        metrics = trainer.train()
+        epochs = [trainer.train_epoch(epoch) for epoch in (1, 2)]
         torch.cuda.synchronize()
 
-        assert metrics["games"] == 4
-        assert metrics["updates"] >= 2
-        assert all(math.isfinite(float(value)) for value in metrics.values())
+        assert [metrics["games"] for metrics in epochs] == [2, 2]
+        assert sum(metrics["updates"] for metrics in epochs) >= 2
+        assert all(math.isfinite(float(value)) for metrics in epochs for value in metrics.values())
         assert any(
             not torch.equal(before[name], value)
             for name, value in canonical_policy_state_dict(policy).items()

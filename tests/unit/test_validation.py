@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import json
-
 import pytest
 
 from p0.format_config import FORMAT
 from p0.teams.validation import (
-    showdown_payload,
+    _variant_dict,
     validate_many,
     validate_many_batched,
 )
@@ -16,11 +14,8 @@ from tests.team_fixtures import team_variant
 
 
 class TestVariantPayload:
-    def test_showdown_payload_json_structure(self) -> None:
-        variant = team_variant()
-        raw = showdown_payload(variant)
-        assert isinstance(raw, str)
-        payload = json.loads(raw)
+    def test_showdown_payload_structure(self) -> None:
+        payload = _variant_dict(team_variant())
         assert payload["format"] == FORMAT.battle_format
         pika = next(m for m in payload["team"] if m["species"] == "pikachu")
         assert pika["name"] == ""

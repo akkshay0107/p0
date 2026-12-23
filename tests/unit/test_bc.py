@@ -243,7 +243,7 @@ class TestBCTrainer:
             for name, parameter in trainer.policy.named_parameters()
         }
 
-        metrics = trainer.train()
+        metrics = trainer.train_epoch()
 
         assert metrics["decisions"] == 2
         assert metrics["updates"] == 1
@@ -283,7 +283,7 @@ class TestBCTrainer:
             name: parameter.detach().clone() for name, parameter in policy.series.named_parameters()
         }
 
-        metrics = trainer.train()
+        metrics = trainer.train_epoch()
 
         assert metrics["games"] == 2
         assert any(
@@ -340,7 +340,7 @@ class TestBCTrainer:
         trainer = _trainer(chunk)
 
         evaluation = trainer.evaluate()
-        metrics = trainer.train()
+        metrics = trainer.train_epoch()
 
         assert evaluation.labeled_count == 1
         assert evaluation.exact_count == 1
@@ -361,7 +361,7 @@ class TestBCTrainer:
         }
         before_optimizer = copy.deepcopy(trainer.optimizer.state_dict())
 
-        metrics = trainer.train()
+        metrics = trainer.train_epoch()
 
         assert metrics["updates"] == 0
         assert metrics["games"] == 1
@@ -632,19 +632,6 @@ class TestBCTrainer:
         # The last window also carries the game's final board after its targets.
         assert first.observations.categorical.size(0) == 64
         assert second.observations.categorical.size(0) == HISTORY_WINDOW + length - 64 + 1
-
-    def test_multi_epoch_training_rejects_one_shot_dataset(self) -> None:
-        chunk = _chunk([int(LabelKind.EXACT)], [(7, 8)], [0, 1])
-        policy = build_policy(ModelConfig(64, 4, 1, 128), default_runtime_resources())
-        trainer = BCTrainer(
-            policy,
-            iter((chunk,)),
-            BCConfig(epochs=2, enable_optim=False),
-            device="cpu",
-        )
-
-        with pytest.raises(ValueError, match="re-iterable"):
-            trainer.train()
 
     def test_collator_fills_budget_across_games_and_rebases_candidates(self) -> None:
         first = _chunk(

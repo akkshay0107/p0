@@ -123,8 +123,7 @@ class TestReplayHTTP:
             )
             fetcher = ReplayFetcher(config)
 
-            assert fetcher.discover_ids() == (first_id,)
-            assert tuple(entry.replay_id for entry in fetcher.acquire((first_id,))) == (
+            assert tuple(entry.replay_id for entry in fetcher.acquire()) == (
                 first_id,
                 second_id,
             )
@@ -183,19 +182,27 @@ class TestReplayHTTP:
             {
                 "/search.json?format=gen9stress&page=1": ((200, body),),
                 "/search.json?format=gen9stress&page=2": ((200, b"[]"),),
+                "/gen9stress-2.json": (
+                    (200, json.dumps(sample_replay_payload("gen9stress-2")).encode()),
+                ),
+                "/other-1.json": ((200, json.dumps(sample_replay_payload("other-1")).encode()),),
             }
         ) as server:
             config = ScrapeConfig(
                 format_id="gen9stress",
                 cache_dir=tmp_path,
                 search_url=f"{server.url}/search.json",
+                replay_url_template=f"{server.url}/{{replay_id}}.json",
                 page_size=3,
                 max_pages=3,
                 retries=1,
                 rate_limit_per_second=0,
             )
 
-            assert ReplayFetcher(config).discover_ids() == ("gen9stress-2",)
+            entries = ReplayFetcher(config).acquire()
+            assert [entry.replay_id for entry in entries] == ["gen9stress-2"]
+            assert server.calls["/gen9stress-2.json"] == 1
+            assert server.calls["/other-1.json"] == 0
 
     def test_unsafe_id_cannot_write_outside_the_cache(self, tmp_path: Path) -> None:
         with ReplayHTTPServer({"/../escape.json": ((200, b"{}"),)}) as server:

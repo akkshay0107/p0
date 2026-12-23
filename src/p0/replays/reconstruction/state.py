@@ -1,4 +1,4 @@
-"""Owned battle state and immutable snapshots for replay reconstruction v2."""
+"""Owned battle state and immutable snapshots for replay reconstruction."""
 
 from __future__ import annotations
 

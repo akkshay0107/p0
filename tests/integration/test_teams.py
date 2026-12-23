@@ -1,13 +1,10 @@
-import json
-
 import pytest
 from pikapro import to_id as to_id_str
 
 from p0.format_config import FORMAT
 from p0.teams.validation import (
-    showdown_payload,
+    _variant_dict,
     validate_many_batched,
-    validate_variant,
 )
 from tests.stress._helpers import stress_count, stress_random_team_record, stress_rng
 from tests.team_fixtures import team_variant
@@ -21,7 +18,7 @@ class TestTeams:
         self, move: str, valid: bool
     ) -> None:
         variant = team_variant(move=move)
-        result = validate_variant(variant)
+        (result,) = validate_many_batched((variant,))
         assert result.valid is valid, result.problems
         assert result.team_key == variant.team.team_key
         if valid:
@@ -77,7 +74,7 @@ class TestTeamScale:
                 assert [int(v or 0) for v in evs.split(",")] == list(spread.as_tuple())
             assert not expected_members
 
-        payload = json.loads(showdown_payload(variants[0], format_id=FORMAT.bo3_format))
+        payload = _variant_dict(variants[0], format_id=FORMAT.bo3_format)
         assert payload["format"] == FORMAT.bo3_format
         assert len(payload["team"]) == 6
         assert {"species", "moves", "evs", "ivs"} <= payload["team"][0].keys()

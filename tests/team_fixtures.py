@@ -40,7 +40,6 @@ def team_variant(
     item: str = "Light Ball",
     move: str = "Fake Out",
     members: Sequence[TeamMember] | None = None,
-    spreads: tuple[StatPoints, ...] | None = None,
 ) -> TeamRecord:
     """Build a valid six-member team record for corpus and validation tests."""
     if members is None:
@@ -89,8 +88,7 @@ def team_variant(
             ),
         )
 
-    if spreads is None:
-        spreads = tuple(StatPoints(hp=2, spa=32, spe=32) for _ in members)
+    spreads = tuple(StatPoints(hp=2, spa=32, spe=32) for _ in members)
     return TeamRecord(team=CanonicalTeam(tuple(members)), spreads=spreads)
 
 

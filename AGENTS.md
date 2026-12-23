@@ -2,7 +2,7 @@
 
 - Prioritize trustworthy, scalable search-free training. Compare playing strength against both wall time and acting-seat decisions. Simulator throughput alone cannot establish training speed.
 - Keep simulator truth, each player's visible information, and public replay evidence separate. Preserve checkpoint-facing observation and action semantics unless a change is explicitly decided.
-- Start the Pikapro migration with the stock dependency and a p0-owned adapter. Defer a separate fork until engine changes justify it. p0 owns model representations and training.
+- Use the stock Pikapro dependency through the p0-owned adapter. Defer a separate fork until engine changes justify it. p0 owns model representations and training.
 - Treat tests as necessary properties of correct behavior. State the invariant, exercise its preconditions and check the observable consequences against independent evidence. Never make a test easier to pass without explicit owner approval, including by changing expectations, tolerances, input coverage, skips or reference data.
 - The owner decides changes to reference pins, rules, model-visible semantics, holdouts, and acceptance criteria. Surface their implications rather than silently changing the experiment.
 - Work toward the agreed outcome. Identify exactly what a blocker prevents. Keep optional improvements off the critical path.

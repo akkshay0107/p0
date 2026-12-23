@@ -117,15 +117,3 @@ def decode_team_pair(action: int, team_size: int = TEAM_SIZE) -> tuple[int, int]
     if action < 0 or first >= team_size or second >= team_size or first == second:
         raise ValueError(f"Invalid canonical team-preview action {action}")
     return first, second
-
-
-def team_selection(
-    lead_action: int, back_action: int, team_size: int = TEAM_SIZE
-) -> tuple[int, ...]:
-    """Construct full team ordering from lead and back pair preview actions."""
-    leads = decode_team_pair(lead_action, team_size)
-    backs = decode_team_pair(back_action, team_size)
-
-    selected: list[int] = list(dict.fromkeys((*leads, *backs)))
-    selected.extend(index for index in range(team_size) if index not in selected)
-    return tuple(selected)

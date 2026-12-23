@@ -42,7 +42,7 @@ function handleChunk(chunk) {
     handleChunk(chunk);
     if (forceWinSent && protocol.some((line) => line.startsWith("|win|"))) break;
   }
-  process.stdout.write(JSON.stringify({commit, protocol, teamMembers: species}) + "\n");
+  process.stdout.write(JSON.stringify({commit, protocol}) + "\n");
 })().catch((error) => { process.stderr.write(`${error.stack || error}\n`); process.exitCode = 1; });
 
 write(`>start ${JSON.stringify({formatid: source.battleFormat})}

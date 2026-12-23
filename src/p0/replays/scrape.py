@@ -221,9 +221,6 @@ class ReplayFetcher:
             if terminal:
                 break
 
-    def discover_ids(self) -> tuple[str, ...]:
-        return tuple(sorted(self._iter_discovered_ids()))
-
     def _fetch_one(self, replay_id: str) -> tuple[FetchIndexEntry, tuple[str, ...]]:
         if not re.fullmatch(r"[A-Za-z0-9_-]+", replay_id):
             raise ReplayFetchError(f"Replay id contains unsafe path characters: {replay_id!r}")

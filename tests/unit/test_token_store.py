@@ -51,7 +51,7 @@ class TestSeriesTokenStore:
         store.append("series-B", tokens2)
         store.append("series-B", tokens3)
 
-        out_tokens, out_mask = store.get_tokens(["series-B"], device=torch.device("cpu"))
+        out_tokens, _ = store.get_tokens(["series-B"], device=torch.device("cpu"))
 
         # Oldest tokens (tokens1) must be evicted; tokens2 and tokens3 retained
         assert torch.allclose(out_tokens[0, :SERIES_TOKENS_PER_GAME], tokens2)

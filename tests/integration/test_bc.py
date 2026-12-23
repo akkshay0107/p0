@@ -133,7 +133,7 @@ class TestBCTrainingIntegration:
             device="cpu",
         )
 
-        metrics = trainer.train()
+        metrics = trainer.train_epoch()
 
         assert metrics["decisions"] == 8
         assert metrics["games"] == 4

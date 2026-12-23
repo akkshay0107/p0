@@ -1,4 +1,4 @@
-"""Causal player-relative views and replay stat estimates for reconstruction v2."""
+"""Causal player-relative views and replay stat estimates for reconstruction."""
 
 from __future__ import annotations
 

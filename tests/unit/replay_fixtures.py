@@ -16,9 +16,6 @@ def golden_replay_payload(
     replay_id: str,
     *,
     series_id: str = "series-1",
-    game_number: int = 1,
-    winner: str = "Alice",
-    players: tuple[str, str] = ("Alice", "Bob"),
     first_move_target: str | None = "p1a: Pikachu",
 ) -> dict[str, Any]:
     """Return a replay payload with the pinned protocol shape."""
@@ -56,17 +53,17 @@ def golden_replay_payload(
         "|move|p2a: Bulbasaur|Protect|p2a: Bulbasaur",
         "|move|p2b: Charmander|Tackle|p1b: Eevee",
         "|",
-        f"|win|{winner}",
+        "|win|Alice",
     ]
     return {
         "id": replay_id,
         "formatid": FORMAT.bo3_format,
-        "p1": players[0],
-        "p2": players[1],
+        "p1": "Alice",
+        "p2": "Bob",
         "uploadtime": 1_750_000_000,
         "roomid": replay_id,
         "parent": series_id,
-        "game_number": game_number,
+        "game_number": 1,
         "log": "\n".join(lines),
     }
 

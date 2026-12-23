@@ -41,8 +41,6 @@ _CONTINUATION_TAGS = frozenset({"win", "tie", "forfeit", "turn"})
 class ReplayParseError(ValueError):
     """Raised when a response is not a supported public replay payload."""
 
-    category = "INVALID_INPUT_CONTRACT"
-
 
 class ReplayInputContractError(ReplayParseError):
     """Raised when transport, metadata, OTS, or terminal input is unusable."""
@@ -466,12 +464,6 @@ def _outcome(metadata: ReplayMetadata, lines: tuple[ProtocolLine, ...]) -> Repla
         # terminal marker is required before reconstruction, but its absence
         # is not malformed transport input.
         return ReplayOutcome(-1, GameEndReason.NORMAL, turns, None)
-    if (
-        winner < 0
-        and end_reason is GameEndReason.NORMAL
-        and any(line.parts[1] == "win" for line in lines if len(line.parts) > 1)
-    ):
-        raise ReplayInputContractError("Replay win outcome has no recognized winner")
     return ReplayOutcome(winner, end_reason, turns, terminal)
 
 
