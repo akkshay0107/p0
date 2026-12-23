@@ -143,6 +143,11 @@ class Member:
     def is_transformed(self) -> bool:
         return self.transformed is not None
 
+    @property
+    def stats_are_imputed(self) -> bool:
+        # Only an ally's copied stats were available in our private request.
+        return self.transformed is not None and self.transformed.stats is None
+
     def transform(self, target: Member) -> None:
         # Copy the visible form at this instant, including its current moves.
         # Later changes to the target must not rewrite this snapshot.
@@ -732,8 +737,7 @@ class Seat(VisibleState):
                     # An ally's exact stats are known from our own request.
                     member.stats = {**target.stats, "hp": hp}
                 elif target:
-                    # Frozen p0 substitutes the open sheet's zero-point stats
-                    # for copied non-HP stats. Never use the opponent's request.
+                    # Estimate the copied non-HP stats from the open sheet alone.
                     copied = calculate_stats(
                         BaseStats.from_mapping(target.base_stats),
                         StatPoints(),

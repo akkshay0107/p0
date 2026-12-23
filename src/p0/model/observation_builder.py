@@ -241,38 +241,24 @@ def _cached_imputed_stats(
 _STAT_KEYS = ("hp", "atk", "def", "spa", "spd", "spe")
 
 
-def _has_exact_stats(pokemon: PokemonView) -> bool:
-    stats = pokemon.stats
-    return stats is not None and all(stats.get(key) is not None for key in _STAT_KEYS)
-
-
-def _get_pokemon_level_stats(
-    pokemon: PokemonView,
-    is_opponent: bool,
-    precomputed: tuple[int, int, int, int, int, int] | None,
-) -> tuple[tuple[float, ...], StatProvenance]:
-    if not is_opponent and _has_exact_stats(pokemon):
-        stats = pokemon.stats
-        return tuple(float(stats[key]) for key in _STAT_KEYS), StatProvenance.KNOWN  # type: ignore
-
-    if precomputed is not None:
-        return tuple(float(value) for value in precomputed), StatProvenance.IMPUTED
-    return (0.0,) * 6, StatProvenance.UNKNOWN
-
-
 def _resolve_stats(
-    pokemon: PokemonView | None,
+    pokemon: PokemonView,
     is_opponent: bool,
     cache: dict[Any, tuple[int, int, int, int, int, int]],
     overrides: Mapping[Any, tuple[int, int, int, int, int, int] | None] | None,
-) -> tuple[int, int, int, int, int, int] | None:
-    if pokemon is None:
-        return None
+) -> tuple[tuple[float, ...], StatProvenance]:
+    if not is_opponent and (stats := pokemon.stats):
+        values = tuple(float(v) for key in _STAT_KEYS if (v := stats.get(key)) is not None)
+        if len(values) == len(_STAT_KEYS):
+            source = StatProvenance.IMPUTED if pokemon.stats_are_imputed else StatProvenance.KNOWN
+            return values, source
     if overrides is not None and pokemon in overrides:
-        return overrides[pokemon]
-    if not is_opponent and _has_exact_stats(pokemon):
-        return None
-    return _cached_imputed_stats(pokemon, cache)
+        estimate = overrides[pokemon]
+    else:
+        estimate = _cached_imputed_stats(pokemon, cache)
+    if estimate is None:
+        return (0.0,) * 6, StatProvenance.UNKNOWN
+    return tuple(float(value) for value in estimate), StatProvenance.IMPUTED
 
 
 def _is_mega_form(pokemon: PokemonView | None) -> bool:
@@ -673,8 +659,9 @@ def _write_observation(
                 battle, mon, slot_idx, is_opponent, selected_allies if not is_opponent else None
             )
             if mon is not None:
-                precomputed = _resolve_stats(mon, is_opponent, stat_cache, stat_overrides)
-                level_stats, stat_prov = _get_pokemon_level_stats(mon, is_opponent, precomputed)
+                level_stats, stat_prov = _resolve_stats(
+                    mon, is_opponent, stat_cache, stat_overrides
+                )
             else:
                 level_stats, stat_prov = (0.0,) * 6, StatProvenance.PAD
 

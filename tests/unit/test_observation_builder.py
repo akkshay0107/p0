@@ -95,6 +95,7 @@ class ObservationPokemon:
     status: Any = None
     base_stats: dict[str, int] = field(default_factory=dict)
     stats: dict[str, int | None] | None = None
+    stats_are_imputed: bool = False
     boosts: dict[str, int] = field(default_factory=dict)
     current_hp_fraction: float = 0.0
     protect_counter: int = 0

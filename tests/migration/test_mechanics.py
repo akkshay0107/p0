@@ -15,11 +15,14 @@ from p0.model.observation_builder import ObservationBuilder
 from p0.model.resources import default_runtime_resources
 from p0.model.structured_observation import (
     CAT_EFFECT_START,
+    CAT_IDX_STAT_PROVENANCE,
     EFFECT_CATEGORICAL_WIDTH,
     NUM_IDX_HP_FRACTION,
+    NUM_IDX_LEVEL_STATS,
     NUM_IDX_MOVE_LAST,
     NUM_IDX_MOVE_PP,
     TOKEN_IDX_GLOBAL_FIELD,
+    StatProvenance,
     effect_num_slice,
 )
 from p0.model.tokenizer import tokenizer
@@ -45,6 +48,7 @@ GRASS = "Rillaboom|||GrassySurge|fakeout,grassyglide,protect,woodhammer|Adamant|
 WIND = "Whimsicott|||Prankster|taunt,moonblast,protect,tailwind|Timid|32,,,2,,32|M|||50|"
 SLOWBRO = "Slowbro|||regenerator|round,psychic,protect,substitute|Bold|32,,17,,17,|F|||50|"
 PELIPPER = "Pelipper|||drizzle|hurricane,tailwind,protect,wideguard|Bold|32,,17,,17,|F|||50|"
+DITTO = "Ditto|||imposter|transform|Bold|32,,17,,17,|N|||50|"
 
 BASE = json.loads((ROOT / "fixtures/showdown.json").read_text())["teams"]
 _, _, INCIN, INDEEDEE, _, _ = BASE[0].split("]")
@@ -714,9 +718,20 @@ def test_recharge_replaces_moves_for_one_decision():
     assert tuple(leads(trace)[0].moves) == original
 
 
+def test_transform_cannot_reveal_an_opponents_spread():
+    first = opening(team(MILO, GIRAFFE), team(DITTO, CHOMP))
+    alternate = GIRAFFE.replace("32,,17,,17,", "32,,15,,19,")
+    second = opening(team(MILO, alternate), team(DITTO, CHOMP))
+    for trace in (first, second):
+        events = trace.compare(1)
+        assert "|-transform|p2a: Ditto|p1b: Farigiraf|[from] ability: Imposter" in events
+        for obs in trace.observations(1):
+            assert obs.categorical[0, CAT_IDX_STAT_PROVENANCE] == StatProvenance.IMPUTED
+    assert_same_opponent_view(first, second)
+
+
 def test_transform_copies_moves_until_switch():
-    ditto = "Ditto|||imposter|transform|Bold|32,,17,,17,|N|||50|"
-    trace = opening(team(ditto, CHOMP), team(MILO, GIRAFFE))
+    trace = opening(team(DITTO, CHOMP), team(MILO, GIRAFFE))
     for member in leads(trace):
         assert member.species == "farigiraf" and member.base_stats["hp"] == 48
         assert tuple(member.moves) == ("helpinghand", "protect", "psychic", "trickroom")
@@ -726,12 +741,32 @@ def test_transform_copies_moves_until_switch():
     trace.step({0: (3, 19), 1: (14, 14)})
     events = trace.compare(3)
     assert "|-transform|p1a: Ditto|p2b: Farigiraf|[from] ability: Imposter" in events
+    for decision in trace.decisions[0][1:]:
+        assert (
+            decision.observation.categorical[0, CAT_IDX_STAT_PROVENANCE] == StatProvenance.IMPUTED
+        )
+    for restored in trace.observations(0):
+        assert restored.categorical[2, CAT_IDX_STAT_PROVENANCE] == StatProvenance.KNOWN
     for member in (
         trace.native.view(0).team["p1: Ditto"],
         trace.native.view(1).opponent_team["p1: Ditto"],
     ):
         assert member.species == "ditto" and member.ability == "imposter"
         assert tuple(member.moves) == ("transform",)
+
+
+def test_transform_into_an_ally_preserves_known_stats():
+    ditto = DITTO.replace("imposter", "limber")
+    trace = opening(team(ditto, GIRAFFE), team(MILO, CHOMP))
+    trace.step({0: (7, 24), 1: (19, 19)})
+    events = trace.compare(2)
+    assert "|-transform|p1a: Ditto|p1b: Farigiraf" in events
+    before = trace.decisions[0][-1].observation.numerical
+    copied = slice(NUM_IDX_LEVEL_STATS + 1, NUM_IDX_LEVEL_STATS + 6)
+    for obs in trace.observations(0):
+        assert obs.categorical[0, CAT_IDX_STAT_PROVENANCE] == StatProvenance.KNOWN
+        assert obs.numerical[0, NUM_IDX_LEVEL_STATS] == before[0, NUM_IDX_LEVEL_STATS]
+        assert torch.equal(obs.numerical[0, copied], before[1, copied])
 
 
 def test_commander_releases_partner_after_faint():
@@ -839,8 +874,7 @@ def test_disguised_healing_identifies_an_item_before_the_user():
 def test_transform_and_duplicate_displays_do_not_steal_switch_history(seed):
     from tests.migration.test_requests import ZOROARK
 
-    ditto = "Ditto|||imposter|transform|Bold|32,,17,,17,|N|||50|"
-    trace = play_seeded([team(ditto, KING), team(ZOROARK, INCIN)], seed)
+    trace = play_seeded([team(DITTO, KING), team(ZOROARK, INCIN)], seed)
     if seed == 14012132:
         lines = trace.native.engine.log(1)
         copied = lines.index("|-transform|p1b: Ditto|p2a: Rillaboom|[from] ability: Imposter")
@@ -853,9 +887,8 @@ def test_transform_and_duplicate_displays_do_not_steal_switch_history(seed):
 
 
 def test_imposter_switches_out_and_is_dragged_back_before_next_request():
-    ditto = "Ditto|||imposter|transform|Bold|32,,17,,17,|N|||50|"
     heracross = "Heracross|||Guts|circlethrow,protect|Adamant|32,32,,,,2|M|||50|"
-    trace = opening(team(ditto, CHOMP), team(MILO, heracross))
+    trace = opening(team(DITTO, CHOMP), team(MILO, heracross))
     assert leads(trace)[0].species == "heracross"
     trace.step({0: (3, 10), 1: (19, 11)})
     events = trace.compare(2)

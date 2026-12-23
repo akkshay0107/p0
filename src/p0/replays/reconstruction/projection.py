@@ -76,6 +76,8 @@ class ReplayMoveView(NamedTuple):
 class ReplayPokemonView:
     """Causal observation view for one stable replay member."""
 
+    stats_are_imputed = True
+
     member_id: ReplayMemberId
     state: ReplayPokemonState
     species: str

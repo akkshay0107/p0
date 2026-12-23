@@ -68,6 +68,9 @@ class PokemonView(Protocol):
     def stats(self) -> Mapping[str, int | None] | None: ...
 
     @property
+    def stats_are_imputed(self) -> bool: ...
+
+    @property
     def boosts(self) -> Mapping[str, int]: ...
 
     @property
