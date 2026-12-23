@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import weakref
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
@@ -20,7 +21,7 @@ from p0.battle.events import (
     EventRecord,
 )
 from p0.battle.legality import DecisionView, SlotDecision
-from p0.model.observation_builder import ObservationBuilder
+from p0.model.observation_builder import ObservationBuilder, _cached_imputed_stats
 from p0.model.resources import default_runtime_resources
 from p0.model.structured_observation import (
     CAT_EFFECT_START,
@@ -801,3 +802,23 @@ class TestObservationBuilderLegalityAndState:
         assert obs.spatial_num[-1, 0].item() == pytest.approx(0.5)
         # Trailing records beyond capacity were evicted
         assert not (obs.spatial_cat[:, 0] == int(EventKind.FAINT)).any()
+
+
+def test_cached_stats_never_pass_to_another_pokemon():
+    # Python can give a discarded Pokemon's address to the next one, so the
+    # cache must hold every Pokemon it describes.
+    @dataclass(eq=False)
+    class Pokemon:
+        view: ObservationPokemon
+
+        def __getattr__(self, name: str) -> Any:
+            return getattr(self.view, name)
+
+    cache: dict[Any, Any] = {}
+    pokemon: Any = Pokemon(
+        make_pokemon_view(species="pikachu", nature="timid", moves={"thunderbolt": 8, "thunder": 8})
+    )
+    assert _cached_imputed_stats(pokemon, cache) is not None
+    held = weakref.ref(pokemon)
+    del pokemon
+    assert held() is not None

@@ -31,7 +31,54 @@
     "Basculegion||LifeOrb|SwiftSwim|aquajet,lastrespects,protect,wavecrash|Adamant|32,32,,,,2|M|||50|]Gengar||Gengarite|CursedBody|perishsong,protect,shadowball,sludgebomb|Timid|32,,,32,,2||||50|]Manectric||FocusSash|LightningRod|protect,snarl,thunder,voltswitch|Timid|32,,,32,,2||||50|]Politoed||DampRock|Drizzle|encore,perishsong,protect,weatherball|Calm|32,,17,,17,||||50|]Tsareena||AssaultVest|QueenlyMajesty|highjumpkick,powerwhip,tripleaxel,uturn|Adamant|32,32,,,,2|F|||50|]Vaporeon||SitrusBerry|WaterAbsorb|haze,helpinghand,icebeam,muddywater|Calm|32,,,32,,2||||50|",
     "Excadrill||FocusSash|SandRush|highhorsepower,ironhead,protect,rockslide|Adamant|32,32,,,,2||||50|]Heatran||LifeOrb|FlashFire|earthpower,flashcannon,heatwave,protect|Modest|32,,,32,,2||||50|]Milotic||SitrusBerry|Competitive|haze,icebeam,protect,scald|Calm|32,,,32,,2||||50|]Pawmot||AssaultVest|IronFist|closecombat,doubleshock,fakeout,icepunch|Jolly|32,32,,,,2||||50|]Salamence||Salamencite|Intimidate|dracometeor,hypervoice,protect,tailwind|Timid|32,,,32,,2||||50|]Tyranitar||Tyranitarite|SandStream|dragondance,knockoff,protect,rockslide|Jolly|32,32,,,,2||||50|",
     "Delphox||Delphoxite|Blaze|heatwave,nastyplot,protect,psyshock|Timid|32,,,32,,2||||50|]Farigiraf||SitrusBerry|ArmorTail|helpinghand,psychic,thunderbolt,trickroom|Bold|32,,,32,,2||||50|]Gholdengo||LifeOrb|GoodasGold|makeitrain,nastyplot,protect,shadowball|Timid|32,,,32,,2|N|||50|]Regidrago||DragonFang|DragonsMaw|dracometeor,dragonenergy,earthpower,protect|Timid|32,,,32,,2|N|||50|]Staraptor||Staraptite|Intimidate|bravebird,closecombat,protect,roost|Jolly|32,32,,,,2||||50|]Whimsicott||OccaBerry|Prankster|faketears,lightscreen,moonblast,tailwind|Timid|32,,17,,17,||||50|",
-    "Alcremie||SitrusBerry|AromaVeil|dazzlinggleam,decorate,mistyterrain,protect|Bold|32,,17,,17,|F|||50|]Banette||Banettite|CursedBody|disable,shadowsneak,trickroom,willowisp|Brave|32,,17,,17,||||50|]Gyarados||WacanBerry|Intimidate|protect,taunt,thunderwave,waterfall|Jolly|32,,17,,17,||||50|]Pawmot||AirBalloon|IronFist|closecombat,doubleshock,fakeout,revivalblessing|Jolly|32,32,,,,2||||50|]Primarina||MysticWater|LiquidVoice|aquajet,hypervoice,moonblast,protect|Modest|32,,,32,,2||||50|]Salazzle||FocusSash|Oblivious|disable,encore,fakeout,flamethrower|Timid|32,,17,,17,|F|||50|"
+    "Alcremie||SitrusBerry|AromaVeil|dazzlinggleam,decorate,mistyterrain,protect|Bold|32,,17,,17,|F|||50|]Banette||Banettite|CursedBody|disable,shadowsneak,trickroom,willowisp|Brave|32,,17,,17,||||50|]Gyarados||WacanBerry|Intimidate|protect,taunt,thunderwave,waterfall|Jolly|32,,17,,17,||||50|]Pawmot||AirBalloon|IronFist|closecombat,doubleshock,fakeout,revivalblessing|Jolly|32,32,,,,2||||50|]Primarina||MysticWater|LiquidVoice|aquajet,hypervoice,moonblast,protect|Modest|32,,,32,,2||||50|]Salazzle||FocusSash|Oblivious|disable,encore,fakeout,flamethrower|Timid|32,,17,,17,|F|||50|",
+    "Charizard||CharizarditeY|Blaze|heatwave,protect,solarbeam,weatherball|Modest|32,,,32,,2||||50|]Indeedee|IndeedeeF|RockyHelmet|PsychicSurge|followme,helpinghand,protect,psychic|Bold|32,,17,,17,|F|||50|]Metagross||Metagrossite|ClearBody|ironhead,protect,psychicfangs,stompingtantrum|Jolly|32,32,,,,2|N|||50|]Regidrago||LifeOrb|DragonsMaw|dracometeor,dragonenergy,earthpower,protect|Timid|32,,,32,,2|N|||50|]Sneasler||PsychicSeed|Unburden|closecombat,direclaw,protect,rocktomb|Adamant|32,32,,,,2||||50|]Whimsicott||FocusSash|Prankster|encore,moonblast,protect,tailwind|Timid|32,,17,,17,||||50|",
+    "Charizard||CharizarditeY|Blaze|heatwave,protect,scorchingsands,weatherball|Modest|32,,,32,,2||||50|]Gholdengo||ChoiceSpecs|GoodasGold|makeitrain,powergem,shadowball,trick|Modest|32,,,32,,2|N|||50|]Regidrago||LifeOrb|DragonsMaw|dracometeor,dragonenergy,earthpower,protect|Timid|32,,,32,,2|N|||50|]Rillaboom||AssaultVest|GrassySurge|fakeout,grassyglide,highhorsepower,woodhammer|Adamant|32,32,,,,2||||50|]Sneasler||WhiteHerb|Unburden|closecombat,gunkshot,protect,rocktomb|Adamant|32,32,,,,2||||50|]Whimsicott||FocusSash|Prankster|encore,moonblast,protect,tailwind|Timid|32,,17,,17,||||50|",
+    "Ditto||KebiaBerry|Imposter|transform|Impish|12,27,11,,9,|N|||50|]Grapploct||Audinite|Limber|brutalswing,feint,payback,soak|Serious|4,14,4,18,4,4||||50|]Infernape||Golisopite|Blaze|faketears,gigaimpact,gunkshot|Jolly|30,10,2,6,2,9||||50|]Scizor||BabiriBerry|Swarm|bulletpunch,counter|Relaxed|3,,14,5,3,13||||50|]Scrafty||FocusBand|Moxie|darkpulse,fakeout,smackdown,upperhand|Calm|3,,9,19,,18||||50|]Toxtricity|ToxtricityLowKey|ShellBell|Technician|brickbreak,thunderpunch,venoshock|Bashful|2,2,7,,18,3||||50|",
+    "Absol||Steelixite|Pressure|foulplay,gigaimpact,hyperbeam|Bashful|13,11,2,5,12,5||||50|]Malamar||ChoiceBand|SuctionCups|expandingforce,trickroom|Relaxed|23,8,,9,2,22||||50|]Meowscarada||Scovillainite|Protean|copycat,facade,lashout|Quiet|17,5,,30,1,3||||50|]Mr. Mime||FlameOrb|Soundproof|encore,focusblast,powerswap,protect|Bold|2,3,16,2,6,9||||50|]Qwilfish||ExpertBelt|PoisonPoint|acidspray,rest,spitup|Gentle|20,1,3,18,11,2||||50|]Raichu||DragonFang|LightningRod|drainingkiss,voltswitch|Naughty|12,19,9,1,10,6||||50|",
+    "Aromatisse||Lopunnite|AromaVeil|gigaimpact,helpinghand|Hardy|2,5,13,10,6,2||||50|]Cofagrigus||Metronome|Mummy|guardsplit,nightshade|Timid|29,17,,,2,1||||50|]Gallade||ShucaBerry|Justified|alluringvoice,lightscreen,safeguard,storedpower|Quiet|14,3,15,10,12,1|M|||50|]Mudsdale||ChestoBerry|Stamina|earthquake,sandstorm,smackdown|Timid|7,,7,23,12,7||||50|]Snorlax||Victreebelite|Immunity|bite,focuspunch,seedbomb|Naive|13,14,19,1,17,1||||50|]Torterra||DampRock|Overgrow|crunch,outrage,stompingtantrum,substitute|Hardy|14,8,15,17,4,7||||50|",
+    "Empoleon||Metagrossite|Competitive|aerialace,blizzard,flipturn,waterpulse|Hardy|17,24,3,3,1,8||||50|]Gengar||Chimechite|CursedBody|meanlook,perishsong|Hardy|12,,4,7,10,4||||50|]Polteageist||Blastoisinite|WeakArmor|allyswitch,gigadrain,spite|Hasty|18,3,22,4,7,6|N|||50|]Rotom|RotomWash|Venusaurite|Levitate|chargebeam,endure,snore,willowisp|Lonely|1,26,,11,5,11|N|||50|]Tauros||PersimBerry|SheerForce|rest,thief|Lonely|7,3,6,6,3,3|M|||50|]Tyrantrum||RoseliBerry|RockHead|closecombat,dragonclaw,rocktomb,zenheadbutt|Hardy|,1,19,26,4,3||||50|",
+    "Gourgeist|GourgeistSmall|MentalHerb|Pickup|hypnosis,imprison,mysticalfire|Adamant|30,9,,2,,14||||50|]Mawile||IcyRock|HyperCutter|ancientpower,seismictoss,sleeptalk|Modest|3,21,3,3,11,11||||50|]Musharna||GarchompiteZ|Synchronize|attract,psychic|Adamant|15,10,17,4,1,11||||50|]Rampardos||Audinite|SheerForce|dragonclaw,stealthrock,supercellslam,zenheadbutt|Brave|5,25,8,6,6,1||||50|]Regice||BigRoot|IceBody|gigaimpact,icywind|Serious|13,23,1,2,15,|N|||50|]Scovillain||IronBall|Chlorophyll|burningjealousy,growth,ingrain|Calm|18,1,19,1,3,13||||50|",
+    "Aegislash||Slowbronite|StanceChange|airslash,closecombat,substitute|Calm|1,32,,3,17,11||||50|]Garganacl||SoftSand|PurifyingSalt|protect,recover|Impish|2,21,12,12,7,4||||50|]Gyarados||Golurkite|Intimidate|earthquake,flail|Jolly|22,,5,1,9,28||||50|]Raichu|RaichuAlola|LumBerry|SurgeSurfer|calmmind,endure,speedswap|Naive|25,3,16,7,1,11||||50|]Seviper||Salamencite|Infiltrator|brickbreak,hyperbeam,scaleshot,seedbomb|Naughty|2,15,12,26,5,6||||50|]Thievul||Golisopite|Unburden|gigaimpact,howl,hyperbeam,nightslash|Serious|4,32,18,2,3,1||||50|",
+    "Dragalge||LifeOrb|Adaptability|dracometeor,muddywater,protect,sludgebomb|Quiet|32,,,32,,2||||50|]Gallade||Galladite|Sharpness|protect,psychocut,sacredsword,wideguard|Jolly|32,32,,,,2|M|||50|]Indeedee||PsychicSeed|PsychicSurge|encore,expandingforce,helpinghand,protect|Timid|32,,17,,17,|M|||50|]Kingambit||AssaultVest|Defiant|ironhead,kowtowcleave,lowkick,suckerpunch|Brave|32,32,,,,2||||50|]Oranguru||MentalHerb|InnerFocus|instruct,protect,psychic,trickroom|Sassy|32,,17,,17,||||50|]Slowbro||Leftovers|Regenerator|amnesia,bodypress,skillswap,trickroom|Sassy|32,,17,,17,||||50|",
+    "Corviknight||AirBalloon|Unnerve|aircutter,airslash,round,snore|Sassy|4,12,2,6,15,26||||50|]Persian|PersianAlola|Hawluchanite|FurCoat|chillingwater,playrough,thunderwave|Docile|15,,6,9,11,16||||50|]Snorlax||FairyFeather|Gluttony|bodypress,gastroacid,highhorsepower,yawn|Relaxed|13,23,,13,,||||50|]Tsareena||ElectricSeed|QueenlyMajesty|grassknot,swagger|Docile|,11,11,10,3,15|F|||50|]Watchog||NeverMeltIce|KeenEye|bulletseed,fling,sleeptalk,zenheadbutt|Calm|4,8,9,,21,5||||50|]Weavile||Lopunnite|Pressure|lowsweep,upperhand|Impish|6,1,6,22,11,10||||50|",
+    "Aegislash||Falinksite|StanceChange|airslash,doublehit,psychocut|Bashful|1,11,3,3,15,16||||50|]Altaria||ChoiceScarf|NaturalCure|alluringvoice,cottonguard,gigaimpact,playrough|Hasty|2,12,4,2,22,17||||50|]Flapple||GrassySeed|Gluttony|acidspray,bulletseed,round,seedbomb|Serious|7,8,8,5,25,8||||50|]Lucario||SharpBeak|InnerFocus|bodyslam,counter|Naive|6,9,24,21,2,4||||50|]Qwilfish||RedCard|PoisonPoint|liquidation,sludgewave|Quiet|15,17,1,9,10,14||||50|]Rillaboom||Malamarite|GrassySurge|grassknot,hyperbeam,megakick,worryseed|Quirky|1,13,10,6,20,5||||50|",
+    "Clawitzer||RawstBerry|MegaLauncher|entrainment,hydropump|Serious|6,6,17,3,15,15||||50|]Houndstone||Mawilite|SandRush|bite,charm,sandstorm|Sassy|5,5,6,21,8,2||||50|]Perrserker||Leek|BattleArmor|helpinghand,shadowclaw|Adamant|11,10,3,9,,9||||50|]Registeel||Blastoisinite|ClearBody|stealthrock,zapcannon|Lonely|,10,11,25,2,2|N|||50|]Sinistcha||ScopeLens|Hospitality|leafstorm,scald,spite|Serious|7,1,6,12,6,31|N|||50|]Whimsicott||FlameOrb|Infiltrator|charm,cottonguard,energyball,taunt|Bashful|18,3,5,,28,9||||50|",
+    "Skarmory||RedCard|Sturdy|roar,whirlwind,sunnyday,ironhead|Hardy|||||50|]Torkoal||Charcoal|Drought|sunnyday,weatherball,bodyslam,protect|Hardy|||||50|]Morpeko||EjectButton|HungerSwitch|voltswitch,partingshot,aurawheel,knockoff|Hardy|||||50|]Castform||DampRock|Forecast|sunnyday,raindance,snowscape,icebeam|Hardy|||||50|]Pelipper||LumBerry|Drizzle|uturn,raindance,snowscape,knockoff|Hardy|||||50|]Mimikyu||Leftovers|Disguise|sunnyday,raindance,shadowsneak,shadowclaw|Hardy|||||50|",
+    "Greninja||Greninjite|Protean|uturn,flipturn,raindance,snowscape|Hardy|||||50|]Gengar||Gengarite|CursedBody|sunnyday,raindance,knockoff,shadowclaw|Hardy|||||50|]Skarmory||RedCard|Sturdy|roar,whirlwind,sunnyday,ironhead|Hardy|||||50|]Mimikyu||Leftovers|Disguise|sunnyday,raindance,shadowsneak,shadowclaw|Hardy|||||50|]Dragonite||Dragoninite|Multiscale|roar,whirlwind,dragontail,sunnyday|Hardy|||||50|]Castform||DampRock|Forecast|sunnyday,raindance,snowscape,icebeam|Hardy|||||50|",
+    "Palafin||MysticWater|ZerotoHero|flipturn,raindance,closecombat,wavecrash|Hardy|||||50|]Greninja-Bond||SitrusBerry|BattleBond|uturn,flipturn,raindance,snowscape|Hardy|||||50|]Arcanine||EjectButton|Intimidate|roar,sunnyday,closecombat,ironhead|Hardy|||||50|]Mimikyu||Leftovers|Disguise|sunnyday,raindance,shadowsneak,shadowclaw|Hardy|||||50|]Tyranitar||Tyranitarite|SandStream|roar,dragontail,sunnyday,raindance|Hardy|||||50|]Ninetales-Alola||IcyRock|SnowWarning|roar,raindance,snowscape,icebeam|Hardy|||||50|",
+    "Gengar||Gengarite|CursedBody|sunnyday,raindance,knockoff,shadowclaw|Hardy|||||50|]Castform||DampRock|Forecast|sunnyday,raindance,snowscape,icebeam|Hardy|||||50|]Greninja-Bond||SitrusBerry|BattleBond|uturn,flipturn,raindance,snowscape|Hardy|||||50|]Ditto||ChoiceScarf|Imposter|transform|Hardy|||||50|]Arcanine||EjectButton|Intimidate|roar,sunnyday,closecombat,ironhead|Hardy|||||50|]Ninetales-Alola||IcyRock|SnowWarning|roar,raindance,snowscape,icebeam|Hardy|||||50|",
+    "Tyranitar||Tyranitarite|SandStream|roar,dragontail,sunnyday,raindance|Hardy|||||50|]Greninja-Bond||SitrusBerry|BattleBond|uturn,flipturn,raindance,snowscape|Hardy|||||50|]Palafin||MysticWater|ZerotoHero|flipturn,raindance,closecombat,wavecrash|Hardy|||||50|]Mimikyu||Leftovers|Disguise|sunnyday,raindance,shadowsneak,shadowclaw|Hardy|||||50|]Pelipper||LumBerry|Drizzle|uturn,raindance,snowscape,knockoff|Hardy|||||50|]Torkoal||Charcoal|Drought|sunnyday,weatherball,bodyslam,protect|Hardy|||||50|",
+    "Torkoal||Charcoal|Drought|sunnyday,weatherball,bodyslam,protect|Hardy|||||50|]Mimikyu||Leftovers|Disguise|sunnyday,raindance,shadowsneak,shadowclaw|Hardy|||||50|]Aegislash||RedCard|StanceChange|kingsshield,sunnyday,raindance,shadowsneak|Hardy|||||50|]Pelipper||LumBerry|Drizzle|uturn,raindance,snowscape,knockoff|Hardy|||||50|]Corviknight||RockyHelmet|Pressure|uturn,sunnyday,raindance,ironhead|Hardy|||||50|]Palafin||MysticWater|ZerotoHero|flipturn,raindance,closecombat,wavecrash|Hardy|||||50|",
+    "Morpeko||EjectButton|HungerSwitch|voltswitch,partingshot,aurawheel,knockoff|Hardy|||||50|]Ditto||ChoiceScarf|Imposter|transform|Hardy|||||50|]Palafin||MysticWater|ZerotoHero|flipturn,raindance,closecombat,wavecrash|Hardy|||||50|]Dragonite||Dragoninite|Multiscale|roar,whirlwind,dragontail,sunnyday|Hardy|||||50|]Charizard||CharizarditeX|Blaze|roar,dragontail,sunnyday,weatherball|Hardy|||||50|]Ninetales-Alola||IcyRock|SnowWarning|roar,raindance,snowscape,icebeam|Hardy|||||50|",
+    "Morpeko||EjectButton|HungerSwitch|voltswitch,partingshot,aurawheel,knockoff|Hardy|||||50|]Ninetales-Alola||IcyRock|SnowWarning|roar,raindance,snowscape,icebeam|Hardy|||||50|]Greninja-Bond||SitrusBerry|BattleBond|uturn,flipturn,raindance,snowscape|Hardy|||||50|]Garchomp||Garchompite|RoughSkin|dragontail,sunnyday,raindance,shadowclaw|Hardy|||||50|]Charizard||CharizarditeX|Blaze|roar,dragontail,sunnyday,weatherball|Hardy|||||50|]Mimikyu||Leftovers|Disguise|sunnyday,raindance,shadowsneak,shadowclaw|Hardy|||||50|",
+    "Greninja-Bond||SitrusBerry|BattleBond|uturn,flipturn,raindance,snowscape|Hardy|||||50|]Mimikyu||Leftovers|Disguise|sunnyday,raindance,shadowsneak,shadowclaw|Hardy|||||50|]Morpeko||EjectButton|HungerSwitch|voltswitch,partingshot,aurawheel,knockoff|Hardy|||||50|]Skarmory||RedCard|Sturdy|roar,whirlwind,sunnyday,ironhead|Hardy|||||50|]Torkoal||Charcoal|Drought|sunnyday,weatherball,bodyslam,protect|Hardy|||||50|]Dragonite||Dragoninite|Multiscale|roar,whirlwind,dragontail,sunnyday|Hardy|||||50|",
+    "Tyranitar||Tyranitarite|SandStream|roar,dragontail,sunnyday,raindance|Hardy|||||50|]Ditto||ChoiceScarf|Imposter|transform|Hardy|||||50|]Greninja-Bond||SitrusBerry|BattleBond|uturn,flipturn,raindance,snowscape|Hardy|||||50|]Arcanine||EjectButton|Intimidate|roar,sunnyday,closecombat,ironhead|Hardy|||||50|]Dragonite||Dragoninite|Multiscale|roar,whirlwind,dragontail,sunnyday|Hardy|||||50|]Palafin||MysticWater|ZerotoHero|flipturn,raindance,closecombat,wavecrash|Hardy|||||50|",
+    "Gengar||Gengarite|CursedBody|sunnyday,raindance,knockoff,shadowclaw|Hardy|||||50|]Ditto||ChoiceScarf|Imposter|transform|Hardy|||||50|]Corviknight||RockyHelmet|Pressure|uturn,sunnyday,raindance,ironhead|Hardy|||||50|]Palafin||MysticWater|ZerotoHero|flipturn,raindance,closecombat,wavecrash|Hardy|||||50|]Mimikyu||Leftovers|Disguise|sunnyday,raindance,shadowsneak,shadowclaw|Hardy|||||50|]Garchomp||Garchompite|RoughSkin|dragontail,sunnyday,raindance,shadowclaw|Hardy|||||50|",
+    "Morpeko||EjectButton|HungerSwitch|voltswitch,partingshot,aurawheel,knockoff|Hardy|||||50|]Torkoal||Charcoal|Drought|sunnyday,weatherball,bodyslam,protect|Hardy|||||50|]Skarmory||RedCard|Sturdy|roar,whirlwind,sunnyday,ironhead|Hardy|||||50|]Castform||DampRock|Forecast|sunnyday,raindance,snowscape,icebeam|Hardy|||||50|]Pelipper||LumBerry|Drizzle|uturn,raindance,snowscape,knockoff|Hardy|||||50|]Ditto||ChoiceScarf|Imposter|transform|Hardy|||||50|",
+    "Charizard||CharizarditeX|Blaze|roar,dragontail,sunnyday,weatherball|Hardy|||||50|]Aegislash||RedCard|StanceChange|kingsshield,sunnyday,raindance,shadowsneak|Hardy|||||50|]Tyranitar||Tyranitarite|SandStream|roar,dragontail,sunnyday,raindance|Hardy|||||50|]Greninja-Bond||SitrusBerry|BattleBond|uturn,flipturn,raindance,snowscape|Hardy|||||50|]Morpeko||EjectButton|HungerSwitch|voltswitch,partingshot,aurawheel,knockoff|Hardy|||||50|]Corviknight||RockyHelmet|Pressure|uturn,sunnyday,raindance,ironhead|Hardy|||||50|",
+    "Palafin||MysticWater|ZerotoHero|flipturn,raindance,closecombat,wavecrash|Hardy|||||50|]Dragonite||Dragoninite|Multiscale|roar,whirlwind,dragontail,sunnyday|Hardy|||||50|]Charizard||CharizarditeX|Blaze|roar,dragontail,sunnyday,weatherball|Hardy|||||50|]Ditto||ChoiceScarf|Imposter|transform|Hardy|||||50|]Morpeko||EjectButton|HungerSwitch|voltswitch,partingshot,aurawheel,knockoff|Hardy|||||50|]Ninetales-Alola||IcyRock|SnowWarning|roar,raindance,snowscape,icebeam|Hardy|||||50|",
+    "Pelipper||LumBerry|Drizzle|uturn,raindance,snowscape,knockoff|Hardy|||||50|]Palafin||MysticWater|ZerotoHero|flipturn,raindance,closecombat,wavecrash|Hardy|||||50|]Zoroark||FocusSash|Illusion|uturn,roar,sunnyday,raindance|Hardy|||||50|]Tyranitar||Tyranitarite|SandStream|roar,dragontail,sunnyday,raindance|Hardy|||||50|]Greninja||Greninjite|Protean|uturn,flipturn,raindance,snowscape|Hardy|||||50|]Aegislash||RedCard|StanceChange|kingsshield,sunnyday,raindance,shadowsneak|Hardy|||||50|",
+    "Zoroark||FocusSash|Illusion|uturn,roar,sunnyday,raindance|Hardy|||||50|]Aegislash||RedCard|StanceChange|kingsshield,sunnyday,raindance,shadowsneak|Hardy|||||50|]Ditto||ChoiceScarf|Imposter|transform|Hardy|||||50|]Tyranitar||Tyranitarite|SandStream|roar,dragontail,sunnyday,raindance|Hardy|||||50|]Castform||DampRock|Forecast|sunnyday,raindance,snowscape,icebeam|Hardy|||||50|]Charizard||CharizarditeX|Blaze|roar,dragontail,sunnyday,weatherball|Hardy|||||50|",
+    "Palafin||MysticWater|ZerotoHero|flipturn,raindance,closecombat,wavecrash|Hardy|||||50|]Zoroark||FocusSash|Illusion|uturn,roar,sunnyday,raindance|Hardy|||||50|]Torkoal||Charcoal|Drought|sunnyday,weatherball,bodyslam,protect|Hardy|||||50|]Greninja||Greninjite|Protean|uturn,flipturn,raindance,snowscape|Hardy|||||50|]Tyranitar||Tyranitarite|SandStream|roar,dragontail,sunnyday,raindance|Hardy|||||50|]Ditto||ChoiceScarf|Imposter|transform|Hardy|||||50|",
+    "Arcanine||EjectButton|Intimidate|roar,sunnyday,closecombat,ironhead|Hardy|||||50|]Zoroark||FocusSash|Illusion|uturn,roar,sunnyday,raindance|Hardy|||||50|]Mimikyu||Leftovers|Disguise|sunnyday,raindance,shadowsneak,shadowclaw|Hardy|||||50|]Ditto||ChoiceScarf|Imposter|transform|Hardy|||||50|]Palafin||MysticWater|ZerotoHero|flipturn,raindance,closecombat,wavecrash|Hardy|||||50|]Gengar||Gengarite|CursedBody|sunnyday,raindance,knockoff,shadowclaw|Hardy|||||50|",
+    "Zoroark||FocusSash|Illusion|uturn,roar,sunnyday,raindance|Hardy|||||50|]Greninja-Bond||SitrusBerry|BattleBond|uturn,flipturn,raindance,snowscape|Hardy|||||50|]Ditto||ChoiceScarf|Imposter|transform|Hardy|||||50|]Garchomp||Garchompite|RoughSkin|dragontail,sunnyday,raindance,shadowclaw|Hardy|||||50|]Charizard||CharizarditeX|Blaze|roar,dragontail,sunnyday,weatherball|Hardy|||||50|]Morpeko||EjectButton|HungerSwitch|voltswitch,partingshot,aurawheel,knockoff|Hardy|||||50|",
+    "Skarmory||RedCard|Sturdy|roar,whirlwind,sunnyday,ironhead|Hardy|||||50|]Zoroark||FocusSash|Illusion|uturn,roar,sunnyday,raindance|Hardy|||||50|]Greninja-Bond||SitrusBerry|BattleBond|uturn,flipturn,raindance,snowscape|Hardy|||||50|]Torkoal||Charcoal|Drought|sunnyday,weatherball,bodyslam,protect|Hardy|||||50|]Palafin||MysticWater|ZerotoHero|flipturn,raindance,closecombat,wavecrash|Hardy|||||50|]Castform||DampRock|Forecast|sunnyday,raindance,snowscape,icebeam|Hardy|||||50|",
+    "Tyranitar||Tyranitarite|SandStream|roar,dragontail,sunnyday,raindance|Hardy|||||50|]Ditto||ChoiceScarf|Imposter|transform|Hardy|||||50|]Aegislash||RedCard|StanceChange|kingsshield,sunnyday,raindance,shadowsneak|Hardy|||||50|]Greninja||Greninjite|Protean|uturn,flipturn,raindance,snowscape|Hardy|||||50|]Torkoal||Charcoal|Drought|sunnyday,weatherball,bodyslam,protect|Hardy|||||50|]Corviknight||RockyHelmet|Pressure|uturn,sunnyday,raindance,ironhead|Hardy|||||50|",
+    "Ditto||ChoiceScarf|Imposter|transform|Hardy|||||50|]Gengar||Gengarite|CursedBody|sunnyday,raindance,knockoff,shadowclaw|Hardy|||||50|]Castform||DampRock|Forecast|sunnyday,raindance,snowscape,icebeam|Hardy|||||50|]Ninetales-Alola||IcyRock|SnowWarning|roar,raindance,snowscape,icebeam|Hardy|||||50|]Greninja-Bond||SitrusBerry|BattleBond|uturn,flipturn,raindance,snowscape|Hardy|||||50|]Tyranitar||Tyranitarite|SandStream|roar,dragontail,sunnyday,raindance|Hardy|||||50|",
+    "Garchomp||Houndoominite|RoughSkin|stompingtantrum,stoneedge|Sassy|6,5,3,7,19,||||50|]Incineroar||AspearBerry|Intimidate|overheat,thunderpunch|Quirky|9,5,18,3,4,22||||50|]Latias||Barbaracite|Levitate|dragonclaw,healingwish|Quirky|10,6,1,32,13,2|F|||50|]Overqwil||WhiteHerb|PoisonPoint|gyroball,taunt|Timid|16,8,22,1,3,11||||50|]Tauros|TaurosPaldeaBlaze|Alakazite|Intimidate|gigaimpact,irontail,uproar|Bold|,13,7,8,6,20|M|||50|]Tsareena||Salamencite|SweetVeil|rest,round|Hardy|2,4,5,10,11,23|F|||50|",
+    "Alakazam||ChilanBerry|Synchronize|disable,guardsplit,shadowball|Gentle|16,12,9,13,5,||||50|]Eelektross||FlameOrb|Levitate|closecombat,thrash|Hasty|,12,6,9,21,8||||50|]Krookodile||SmoothRock|Intimidate|scorchingsands,skittersmack|Relaxed|1,7,13,10,16,||||50|]Milotic||RaichuniteY|Competitive|icywind,imprison|Quirky|15,7,,11,11,10||||50|]Politoed||SharpBeak|Drizzle|bodyslam,helpinghand|Jolly|4,16,5,22,3,14||||50|]Vileplume||KebiaBerry|EffectSpore|sweetscent,teeterdance,venoshock|Naughty|,29,9,22,2,||||50|",
+    "Chandelure||LightBall|FlameBody|psychup,clearsmog,snore,temperflare|Timid|1,1,8,14,11,19||||50|]Dedenne||Kangaskhanite|Plus|facade,uturn|Timid|6,2,7,32,14,2||||50|]Gourgeist|GourgeistLarge|Chandelurite|Pickup|trickortreat,grassyglide,solarbeam|Brave|3,,17,3,27,13||||50|]Liepard||RoseliBerry|Limber|psychup,uturn|Impish|19,,5,8,10,18||||50|]Machamp||CobaBerry|Steadfast|assurance,lightscreen|Mild|1,2,2,1,32,8||||50|]Metagross||Charcoal|ClearBody|psychup,icepunch,shadowclaw|Bashful|,2,24,3,25,2|N|||50|",
+    "Basculegion||LifeOrb|SwiftSwim|aquajet,lastrespects,soak,wavecrash|Adamant|32,32,,,,2|M|||50|]Gengar||Gengarite|CursedBody|perishsong,reflecttype,shadowball,sludgebomb|Timid|32,,,32,,2||||50|]Manectric||FocusSash|LightningRod|protect,snarl,thunder,voltswitch|Timid|32,,,32,,2||||50|]Politoed||DampRock|Drizzle|haze,perishsong,protect,weatherball|Calm|32,,17,,17,||||50|]Tsareena||AssaultVest|QueenlyMajesty|highjumpkick,powerwhip,acupressure,uturn|Adamant|32,32,,,,2|F|||50|]Vaporeon||SitrusBerry|WaterAbsorb|haze,helpinghand,batonpass,muddywater|Calm|32,,,32,,2||||50|",
+    "Gourgeist|GourgeistSmall|MentalHerb|Pickup|hypnosis,imprison,trickortreat|Adamant|30,9,,2,,14||||50|]Mawile||IcyRock|HyperCutter|psychup,seismictoss,batonpass|Modest|3,21,3,3,11,11||||50|]Musharna||GarchompiteZ|Synchronize|powerswap,skillswap|Adamant|15,10,17,4,1,11||||50|]Rampardos||Audinite|SheerForce|dragonclaw,stealthrock,supercellslam,zenheadbutt|Brave|5,25,8,6,6,1||||50|]Regice||BigRoot|IceBody|psychup,icywind|Serious|13,23,1,2,15,|N|||50|]Scovillain||IronBall|Chlorophyll|worryseed,growth,ingrain|Calm|18,1,19,1,3,13||||50|",
+    "Chandelure||LightBall|FlameBody|memento,heatwave,snore,clearsmog|Timid|1,1,8,14,11,19||||50|]Dedenne||Kangaskhanite|Plus|uturn,entrainment|Timid|6,2,7,32,14,2||||50|]Gourgeist|GourgeistLarge|Chandelurite|Pickup|disable,trickortreat,solarbeam|Brave|3,,17,3,27,13||||50|]Liepard||RoseliBerry|Limber|uturn,batonpass|Impish|19,,5,8,10,18||||50|]Machamp||CobaBerry|Steadfast|assurance,lightscreen|Mild|1,2,2,1,32,8||||50|]Metagross||Charcoal|ClearBody|psychup,icepunch,shadowclaw|Bashful|,2,24,3,25,2|N|||50|",
+    "Charizard||CharizarditeY|Blaze|heatwave,protect,roost,weatherball|Modest|32,,,32,,2||||50|]Gholdengo||ChoiceSpecs|GoodasGold|memento,powergem,shadowball,trick|Modest|32,,,32,,2|N|||50|]Regidrago||LifeOrb|DragonsMaw|dracometeor,dragonenergy,earthpower,protect|Timid|32,,,32,,2|N|||50|]Rillaboom||AssaultVest|GrassySurge|fakeout,grassyglide,highhorsepower,worryseed|Adamant|32,32,,,,2||||50|]Sneasler||WhiteHerb|Unburden|closecombat,uturn,protect,rocktomb|Adamant|32,32,,,,2||||50|]Whimsicott||FocusSash|Prankster|encore,moonblast,worryseed,tailwind|Timid|32,,17,,17,||||50|",
+    "Empoleon||Metagrossite|Competitive|aerialace,blizzard,psychup,waterpulse|Hardy|17,24,3,3,1,8||||50|]Gengar||Chimechite|CursedBody|meanlook,skillswap|Hardy|12,,4,7,10,4||||50|]Polteageist||Blastoisinite|WeakArmor|allyswitch,skillswap,spite|Hasty|18,3,22,4,7,6|N|||50|]Rotom|RotomWash|Venusaurite|Levitate|psychup,endure,snore,willowisp|Lonely|1,26,,11,5,11|N|||50|]Tauros||PersimBerry|SheerForce|rest,thief|Lonely|7,3,6,6,3,3|M|||50|]Tyrantrum||RoseliBerry|RockHead|closecombat,dragonclaw,rocktomb,zenheadbutt|Hardy|,1,19,26,4,3||||50|",
+    "Ampharos||ChoiceScarf|Static|doubleedge,lowkick,thunderwave|Hasty|16,,,5,21,4||||50|]Gourgeist|GourgeistLarge|Lucarionite|Pickup|skillswap,worryseed|Quirky|7,1,12,28,9,7||||50|]Mr. Mime||LeppaBerry|Filter|skillswap,suckerpunch|Impish|12,,20,10,,19||||50|]Sableye||Floettite|Prankster|energyball,skillswap|Serious|14,5,7,20,13,6||||50|]Seviper||FairyFeather|Infiltrator|nightslash,gastroacid|Rash|2,3,23,3,21,12||||50|]Toxapex||Latiasite|Limber|haze,mudshot|Lax|8,,2,10,8,16||||50|",
+    "Dragonite||TerrainExtender|Multiscale|fling,haze,roost|Rash|15,16,3,27,5,||||50|]Floette|FloetteEternal|IronBall|Symbiosis|solarbeam,skillswap|Bold|10,19,1,8,6,19|F|||50|]Gallade||RawstBerry|Justified|focusblast,skillswap|Mild|22,1,19,6,3,12|M|||50|]Kommo-o||Leftovers|Overcoat|flashcannon,metalsound,bellydrum,snore|Hardy|20,1,,27,8,7||||50|]Simipour||Scovillainite|Gluttony|irontail,uproar,waterfall|Quirky|8,4,21,3,2,18||||50|]Swalot||Galladite|LiquidOoze|amnesia,gigadrain,gastroacid,yawn|Bashful|29,2,19,6,,8||||50|",
+    "Zoroark||FocusSash|Illusion|uturn,roar,sunnyday,raindance|Hardy|||||50|]Palafin||MysticWater|ZerotoHero|flipturn,raindance,closecombat,wavecrash|Hardy|||||50|]Greninja||Greninjite|Protean|uturn,flipturn,raindance,snowscape|Hardy|||||50|]Pelipper||LumBerry|Drizzle|uturn,raindance,snowscape,knockoff|Hardy|||||50|]Aegislash||RedCard|StanceChange|kingsshield,sunnyday,raindance,shadowsneak|Hardy|||||50|]Charizard||CharizarditeX|Blaze|roar,dragontail,sunnyday,weatherball|Hardy|||||50|",
+    "Charizard||CharizarditeX|Blaze|roar,dragontail,sunnyday,weatherball|Hardy|||||50|]Palafin||MysticWater|ZerotoHero|flipturn,raindance,closecombat,wavecrash|Hardy|||||50|]Zoroark||FocusSash|Illusion|uturn,roar,sunnyday,raindance|Hardy|||||50|]Ditto||ChoiceScarf|Imposter|transform|Hardy|||||50|]Greninja-Bond||SitrusBerry|BattleBond|uturn,flipturn,raindance,snowscape|Hardy|||||50|]Pelipper||LumBerry|Drizzle|uturn,raindance,snowscape,knockoff|Hardy|||||50|",
+    "Excadrill||IcyRock|SandForce|fling,mudshot,sandstorm,steelbeam|Quiet|21,3,11,9,12,3||||50|]Musharna||GarchompiteZ|Forewarn|protect,psyshock|Docile|11,14,5,,12,13||||50|]Pikachu||Eelektrossite|LightningRod|electricterrain,lightscreen,sleeptalk|Bashful|4,8,18,15,7,3||||50|]Porygon-Z||Galladite|Analytic|eerieimpulse,gigaimpact,irontail,powerswap|Quiet|20,11,1,3,2,18|N|||50|]Slowking||LightBall|Oblivious|firepunch,icywind,waterpulse,whirlpool|Lax|10,6,5,9,11,23||||50|]Toucannon||MentalHerb|KeenEye|flashcannon,overheat,thief|Bold|5,18,2,15,13,7||||50|"
   ],
   "games": {
     "typeless": {
@@ -159,6 +206,209 @@
         31
       ],
       "seed": 8665492666597476887
+    },
+    "terminal-white-herb": {
+      "matchup": [
+        32,
+        33
+      ],
+      "seed": 10253253228926524411
+    },
+    "terminal-protean": {
+      "matchup": [
+        34,
+        35
+      ],
+      "seed": 13845921975318390358
+    },
+    "terminal-mummy": {
+      "matchup": [
+        36,
+        37
+      ],
+      "seed": 77000052
+    },
+    "terminal-double-shock": {
+      "matchup": [
+        29,
+        3
+      ],
+      "seed": 77100014
+    },
+    "terminal-mega": {
+      "matchup": [
+        28,
+        38
+      ],
+      "seed": 77100038
+    },
+    "terminal-stance-change": {
+      "matchup": [
+        35,
+        39
+      ],
+      "seed": 77500070
+    },
+    "terminal-switch": {
+      "matchup": [
+        40,
+        41
+      ],
+      "seed": 77000039
+    },
+    "returning-aegislash": {
+      "matchup": [
+        42,
+        43
+      ],
+      "seed": 77100060
+    },
+    "returning-morpeko": {
+      "matchup": [
+        44,
+        45
+      ],
+      "seed": 79000003
+    },
+    "returning-castform": {
+      "matchup": [
+        46,
+        47
+      ],
+      "seed": 79000025
+    },
+    "returning-palafin": {
+      "matchup": [
+        48,
+        49
+      ],
+      "seed": 79000017
+    },
+    "returning-mega": {
+      "matchup": [
+        50,
+        51
+      ],
+      "seed": 79000010
+    },
+    "transform-busted-mimikyu": {
+      "matchup": [
+        52,
+        53
+      ],
+      "seed": 79100031
+    },
+    "transform-castform-form": {
+      "matchup": [
+        54,
+        55
+      ],
+      "seed": 79400010
+    },
+    "terminal-returning-morpeko": {
+      "matchup": [
+        56,
+        57
+      ],
+      "seed": 79000024
+    },
+    "illusion-beside-transformed-ditto": {
+      "matchup": [
+        58,
+        59
+      ],
+      "seed": 79200019
+    },
+    "illusion-of-transformed-ditto": {
+      "matchup": [
+        60,
+        61
+      ],
+      "seed": 79500033
+    },
+    "terminal-broken-disguise": {
+      "matchup": [
+        62,
+        63
+      ],
+      "seed": 80100047
+    },
+    "transformed-protean": {
+      "matchup": [
+        64,
+        65
+      ],
+      "seed": 79000503
+    },
+    "terminal-roost": {
+      "matchup": [
+        66,
+        26
+      ],
+      "seed": 83000031
+    },
+    "terminal-transform-boosts": {
+      "matchup": [
+        6,
+        67
+      ],
+      "seed": 83300037
+    },
+    "terminal-reflect-type": {
+      "matchup": [
+        68,
+        69
+      ],
+      "seed": 85000083
+    },
+    "terminal-added-type": {
+      "matchup": [
+        70,
+        71
+      ],
+      "seed": 85000206
+    },
+    "mega-after-skill-swap": {
+      "matchup": [
+        72,
+        73
+      ],
+      "seed": 86100056
+    },
+    "replaced-swapped-ability": {
+      "matchup": [
+        74,
+        75
+      ],
+      "seed": 86200002
+    },
+    "illusion-beside-opposing-form": {
+      "matchup": [
+        61,
+        58
+      ],
+      "seed": 89500015
+    },
+    "illusion-beside-own-form": {
+      "matchup": [
+        59,
+        59
+      ],
+      "seed": 90000018
+    },
+    "illusion-of-transformed-ditto-ability": {
+      "matchup": [
+        76,
+        77
+      ],
+      "seed": 79200023
+    },
+    "mimicry-ends": {
+      "matchup": [
+        78,
+        20
+      ],
+      "seed": 89000108
     }
   }
 }

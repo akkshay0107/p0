@@ -227,7 +227,8 @@ def _imputed_stats(pokemon: PokemonView) -> tuple[int, int, int, int, int, int] 
 def _cached_imputed_stats(
     pokemon: PokemonView, cache: dict[Any, tuple[int, int, int, int, int, int]]
 ) -> tuple[int, int, int, int, int, int] | None:
-    cache_key = (id(pokemon), pokemon.species)
+    # An id can be reused once an Illusion copy is discarded. Keep the object.
+    cache_key = (pokemon, pokemon.species)
     result = cache.get(cache_key)
     if result is not None:
         return result

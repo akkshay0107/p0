@@ -3,6 +3,7 @@
 import json
 import random
 from itertools import permutations
+from typing import Any
 
 import numpy as np
 import pytest
@@ -61,6 +62,29 @@ def team(first: str, second: str) -> str:
     return "]".join([first, second] + [m for m in reserves if m not in (first, second)][:4])
 
 
+def shown_forms(log: list[str]) -> dict[str, str]:
+    """Read each active form from the public log, without either seat's tracker."""
+    forms = {}
+    for line in log:
+        match line.split("|"):
+            case [
+                _,
+                "switch" | "drag" | "replace" | "detailschange" | "-formechange",
+                mon,
+                form,
+                *_,
+            ]:
+                forms[mon[:3]] = to_id(form.split(",")[0])
+            case [_, "-transform", mon, target, *_]:
+                forms[mon[:3]] = forms[target[:3]]
+            case [_, "swap", mon, position, *_]:
+                slot, other = mon[:3], mon[:2] + "ab"[int(position)]
+                forms[slot], forms[other] = forms[other], forms[slot]
+            case [_, "faint", mon, *_]:
+                forms.pop(mon[:3], None)
+    return forms
+
+
 class Trace:
     def __init__(self, teams: list[str], seed: bytes = bytes(16)):
         self.teams = teams
@@ -91,6 +115,35 @@ class Trace:
                 assert actual.request == json.loads(self.battle.engine.request_json(side)), context
             assert actual.spatial_events == reference.spatial_events, context
             assert actual.decision == reference.decision, context
+            # The two trackers share code, so agreement alone cannot show a
+            # stale form. A seat may know that Greninja is Greninja-Bond, and
+            # which of its own Pokemon is a disguised Zoroark.
+            log = self.battle.engine.log(side)
+            for slot, form in shown_forms(log).items():
+                species = actual._slots[slot].species
+                own_zoroark = slot[:2] == actual.player_role and species == "zoroark"
+                if not own_zoroark:
+                    assert species.replace("greninjabond", "greninja") == form, (context, slot)
+            if not any("|illusion|" in sheet.lower() for sheet in self.teams):
+                # Without Illusion, Pikapro tracks types and boosts independently.
+                view: Any = self.battle.engine.view(side)
+                for tracked, shown in (
+                    (actual.active_pokemon, view.active_pokemon),
+                    (actual.opponent_active_pokemon, view.opponent_active_pokemon),
+                ):
+                    for mon, row in zip(tracked, shown, strict=True):
+                        if mon is None or row is None or mon.fainted or row.fainted:
+                            continue
+                        types = [
+                            t.name.lower() for t in mon.types if t.name != "THREE_QUESTION_MARKS"
+                        ]
+                        assert types == list(row.types), (context, mon.identity)
+                        assert mon.boosts == dict(row.boosts), (context, mon.identity)
+            if actual.request is not None:
+                for mon in actual.request["side"]["pokemon"]:
+                    if mon["active"] and not mon["condition"].endswith("fnt"):
+                        ability = actual.team[mon["ident"]].ability
+                        assert ability == mon["ability"], (context, mon["ident"])
             native = self.builder.build(actual)
             expected = self.builder.build(reference)
             if (

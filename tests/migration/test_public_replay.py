@@ -88,3 +88,19 @@ def test_rejected_switch_does_not_create_a_public_decision():
         accepted.append(rows)
     assert sum(map(len, accepted)) == len(trace.orders) - 1
     _compare_public(public, accepted)
+
+
+def test_transformed_protean_type_matches_the_public_log():
+    # Both seats share tracking code. The replay path checks them against Showdown.
+    game = REGRESSIONS["games"]["transformed-protean"]
+    teams = [REGRESSIONS["teams"][i] for i in game["matchup"]]
+    trace = play_seeded(teams, game["seed"])
+    record = dict(
+        seed="sodium," + trace.seed.hex(),
+        orders=trace.orders,
+        turns=trace.battle.engine.turn,
+        spectator=True,
+    )
+    ((_, _, public),) = replay_showdown(dict(teams=teams, games=[record]))
+    assert any("typechange" in line and ": Ditto|" in line for line in public)
+    _compare_public(public, trace.decisions)

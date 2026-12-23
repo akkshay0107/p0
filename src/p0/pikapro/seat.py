@@ -18,7 +18,11 @@ from p0.teams.stat_points import STAT_NAMES, BaseStats, StatPoints, calculate_st
 
 _DEX = default_runtime_resources().dex
 _MOVES = {entry["id"]: entry for entry in _DEX["moves"]}
-_WEIGHTS = {entry["id"]: entry["weightkg"] for entry in _DEX["species"]}
+_SPECIES = {entry["id"]: entry for entry in _DEX["species"]}
+_BASE_FORMS = {key: to_id(entry["baseSpecies"]) for key, entry in _SPECIES.items()}
+# These forms revert on leaving. Mega, Hero and Busted forms last.
+_REVERTING = {"aegislash", "castform", "morpeko"}
+_BOOSTS: tuple[str, ...] = ("atk", "def", "spa", "spd", "spe", "accuracy", "evasion")
 
 
 class Name(NamedTuple):
@@ -78,6 +82,10 @@ _ONE_TURN = frozenset(
 )
 
 
+def _form_types(species: str) -> tuple[Name, ...]:
+    return tuple(Name(t.upper()) for t in _SPECIES[species]["types"])
+
+
 class Member:
     """A stable roster row, including the two allies omitted after preview."""
 
@@ -91,6 +99,9 @@ class Member:
         ability: str = "",
     ):
         self.row = pokemon.row
+        # Forms and Transform change the displayed species during a game. Species
+        # Clause keeps the base species unique on a team, so it names the member.
+        self.identity = _BASE_FORMS.get(pokemon.species, pokemon.species)
         self.stats: dict[str, int] | None = None
         self.nature = to_id(nature) or None
         self.item = to_id(item) or None
@@ -98,18 +109,22 @@ class Member:
         if moves is None:
             moves = tuple(pokemon.moves)
         self.sheet_ability = self.ability
+        self.original_ability = self.ability
+        # The form that survives switching out, known once a view arrives.
+        self.lasting_form: str | None = None
         self.status: Name | None = None
         self.status_counter = 0
         self.fainted = False
         self.revealed = False
-        self.boosts: dict[str, int] = {}
+        self.boosts: dict[str, int] = dict.fromkeys(_BOOSTS, 0)
         self.current_hp_fraction = 0.0
+        # HP, status and its counter before this display last entered.
+        self.before_entry: tuple[float, Name | None, int] = (0.0, None, 0)
         self.base_moves = {key: Move.from_id(key) for key in map(to_id, moves)}
         # Like the live adapter, leave selection to the encoder's evidence
         # from active slots, available switches and faints.
         self.selected_in_teampreview = False
         self.effects: dict[Name, int] = {}
-        self.untransformed_species: str | None = None
         self.untransformed_stats: dict[str, int] | None = None
         self.leave()
 
@@ -119,19 +134,16 @@ class Member:
         return cls(pokemon, moves=tuple(ids.split(",")), nature=nature, item=item, ability=ability)
 
     def leave(self) -> None:
-        if self.untransformed_species is not None:
-            # Circle Throw can bring Ditto back before the next private
-            # request. Match that switch to Ditto, not the copied species.
-            self.species = self.untransformed_species
-            self.untransformed_species = None
         if self.untransformed_stats is not None:
             # A terminal faint has no subsequent request to restore these.
             self.stats = self.untransformed_stats
             self.untransformed_stats = None
         self.transformed: Member | None = None
         self.moves = self.base_moves
-        self.type_change: tuple[Name, ...] | None = None
-        self.swapped_ability: str | None = None
+        if self.lasting_form is not None:
+            # The member can return, or the game can end, before the next view.
+            self.show_form(self.lasting_form)
+            self.ability = self._lasting_ability()
         self.active_turns = 0
         self.boosts = dict.fromkeys(self.boosts, 0)
         self.effects.clear()
@@ -151,7 +163,6 @@ class Member:
     def transform(self, target: Member) -> None:
         # Copy the visible form at this instant, including its current moves.
         # Later changes to the target must not rewrite this snapshot.
-        self.untransformed_species = self.species
         self.untransformed_stats = self.stats
         self.transformed = copy(target)
         self.moves = {}
@@ -159,6 +170,50 @@ class Member:
             copied = copy(move)
             copied.current_pp = copied.max_pp = min(5, move.max_pp)
             self.moves[key] = copied
+        self.species = target.species
+        self.base_species = target.base_species
+        self.base_stats = {**target.base_stats, "hp": self.base_stats["hp"]}
+        self.weight = target.weight
+        self._set_types(target.own_types, target.added_type)
+        self.ability = target.ability
+        self.boosts = dict(target.boosts)
+
+    def _set_types(self, types: tuple[Name, ...], added: Name | None = None) -> None:
+        self.own_types, self.added_type = types, added
+        self.types = types = (*types, added) if added else types
+        # Roost's lost Flying type returns at upkeep, unless the types change.
+        self.airborne_types: tuple[Name, ...] | None = None
+        self.type_1 = types[0] if types else Name("THREE_QUESTION_MARKS")
+        self.type_2 = types[1] if len(types) > 1 else None
+
+    def land(self) -> None:
+        airborne = self.own_types
+        grounded = tuple(t for t in airborne if t.name != "FLYING")
+        self._set_types(grounded or (Name("NORMAL"),), self.added_type)
+        self.airborne_types = airborne
+
+    def take_off(self) -> None:
+        if self.airborne_types is not None:
+            self._set_types(self.airborne_types, self.added_type)
+
+    def reflect_type(self, source: Member) -> None:
+        types = tuple(t for t in source.own_types if t.name != "THREE_QUESTION_MARKS")
+        self._set_types(types or (Name("NORMAL"),), source.added_type)
+
+    def show_form(self, species: str) -> None:
+        """Apply a form the log announced, without waiting for the next view."""
+        form = _SPECIES[species]
+        self.species = species
+        self.base_species = _BASE_FORMS[species]
+        self.base_stats = form["baseStats"]
+        self.weight = form["weightkg"]
+        self._set_types(_form_types(species))
+
+    def _lasting_ability(self) -> str | None:
+        form = _SPECIES[self.lasting_form] if self.lasting_form else None
+        if form and "Mega" in form["forme"].split("-"):
+            return to_id(form["abilities"]["0"])
+        return self.original_ability
 
     @property
     def first_turn(self) -> bool:
@@ -201,6 +256,23 @@ class Member:
             if tag != "-setboost":
                 amount = self.boosts.get(stat, 0) + (amount if tag == "-boost" else -amount)
             self.boosts[stat] = max(-6, min(6, amount))
+        elif tag == "-clearboost":
+            self.boosts = dict.fromkeys(self.boosts, 0)
+        elif tag == "-clearnegativeboost":
+            self.boosts = {stat: max(0, n) for stat, n in self.boosts.items()}
+        elif tag == "-clearpositiveboost":
+            self.boosts = {stat: min(0, n) for stat, n in self.boosts.items()}
+        elif tag == "-invertboost":
+            self.boosts = {stat: -n for stat, n in self.boosts.items()}
+        elif tag in {"detailschange", "-formechange"}:
+            form = to_id(parts[3].split(",")[0])
+            self.show_form(form)
+            if tag == "detailschange":
+                # Unlike -formechange, this form survives switching out.
+                self.lasting_form = form
+                self.ability = self._lasting_ability()
+        elif tag == "-ability":
+            self.ability = to_id(parts[3])
         elif tag == "move":
             self._move(parts, pressure)
         elif tag == "cant":
@@ -222,12 +294,20 @@ class Member:
             return
         elif tag in {"-singleturn", "-singlemove", "-start", "-activate"}:
             effect = _effect(parts[3])
-            if effect.name == "TYPECHANGE" and "???" in parts[4]:
+            if effect.name == "TYPECHANGE" and not parts[4].startswith("["):
                 # Burn Up and Double Shock preserve the lost type's position.
-                self.type_change = tuple(
-                    Name("THREE_QUESTION_MARKS" if t == "???" else t.upper())
-                    for t in parts[4].split("/")
+                self._set_types(
+                    tuple(
+                        Name("THREE_QUESTION_MARKS" if t == "???" else t.upper())
+                        for t in parts[4].split("/")
+                    )
                 )
+            elif effect.name == "TYPEADD":
+                airborne = self.airborne_types
+                self._set_types(self.own_types, Name(parts[4].upper()))
+                self.airborne_types = airborne
+            elif effect.name == "ROOST":
+                self.land()
             if effect.name in {
                 "FEINT",
                 "SHADOWFORCE",
@@ -239,6 +319,8 @@ class Member:
             self.effects.setdefault(effect, 0)
         elif tag == "-end":
             self.effects.pop(_effect(parts[3]), None)
+            if parts[3] == "typechange":
+                self._set_types(_form_types(self.species))
 
     def _move(self, parts: list[str], pressure: int) -> None:
         move_id = to_id(parts[3])
@@ -288,19 +370,21 @@ class Member:
         if self.species == "greninja" and (pokemon.ability or self.sheet_ability) == "battlebond":
             self.species = "greninjabond"
         self.base_species = pokemon.base_species or self.species
-        self.weight = _WEIGHTS[self.species]
+        self.weight = _SPECIES[self.species]["weightkg"]
         self.base_stats = pokemon.base_stats
         self.level = pokemon.level
-        self.types = self.type_change or tuple(Name(t.upper()) for t in pokemon.types)
-        self.type_1 = self.types[0] if self.types else Name("THREE_QUESTION_MARKS")
-        self.type_2 = self.types[1] if len(self.types) > 1 else None
+        self._set_types(tuple(Name(t.upper()) for t in pokemon.types))
 
-    def update(self, pokemon: PokemonView, *, shared_display: bool = False) -> None:
-        self._update_form(pokemon)
-        # Pikapro collapses identical Illusion displays onto one roster row.
-        # While both are on the field, only the log identifies who was boosted.
-        if not shared_display:
-            self.boosts = dict(pokemon.boosts)
+    def update(self, pokemon: PokemonView) -> None:
+        # Pikapro keeps one record per roster member, so a Pokemon and its
+        # Illusion copy overwrite each other, and errors can outlast the
+        # disguise. After the first view, forms, types and boosts come from the
+        # log, as do opposing abilities. Our request names our own abilities.
+        if self.lasting_form is None:
+            self._update_form(pokemon)
+            self.lasting_form = self.species
+        if pokemon.own:
+            self.ability = pokemon.ability or self.sheet_ability
         self.revealed |= pokemon.revealed or pokemon.active
         # The public log assigns HP and items to the displayed slot. Only
         # our own private snapshot can override those readings after a reveal.
@@ -310,16 +394,6 @@ class Member:
             self.current_hp_fraction = pokemon.current_hp_fraction
             if pokemon.item != "unknown_item":
                 self.item = pokemon.item or None
-        self.ability = self.swapped_ability or pokemon.ability or self.sheet_ability
-        target = self.transformed
-        if target:
-            self.species = target.species
-            self.base_species = target.base_species
-            self.base_stats = {**target.base_stats, "hp": self.base_stats["hp"]}
-            self.weight = target.weight
-            self.types = target.types
-            self.type_1, self.type_2 = target.type_1, target.type_2
-            self.ability = target.ability
 
 
 def _targets(target: str, position: int) -> tuple[int, ...]:
@@ -373,11 +447,13 @@ class VisibleState:
         if role == self.player_role:
             return self.team[role + parts[2][3:]]
         species = to_id(parts[3].split(",")[0])
-        return next(
-            m
-            for m in self.opponent_team.values()
-            if not m.is_transformed
-            and (m.species == species or (m.species == "greninjabond" and species == "greninja"))
+        identity = _BASE_FORMS.get(species, species)
+        foes = self.opponent_team.values()
+        shown = next((m for m in foes if m.identity == identity), None)
+        # Illusion can also copy a transformed partner, which shows the species
+        # it copied. That species need not be on this team.
+        return shown or next(
+            m for m in foes if m.is_transformed and _BASE_FORMS.get(m.species) == identity
         )
 
     def _depart(self, slot: str, leaving: Member, *, revealed: bool = False) -> None:
@@ -386,7 +462,7 @@ class VisibleState:
         if slot[:2] != self.opponent_role or self._illusion is None:
             return
         partner = self._slots.get(slot[:2] + ("b" if slot[2] == "a" else "a"))
-        if partner and partner.base_species == leaving.base_species:
+        if partner and partner.identity == leaving.identity:
             for key, member in self.opponent_team.items():
                 if member is leaving:
                     self.opponent_team[key] = partner
@@ -408,6 +484,7 @@ class VisibleState:
         if outgoing := self._slots.get(slot):
             causes = {to_id(value.removeprefix("[from]")) for value in parts[5:]}
             if causes & {"batonpass", "movebatonpass"}:
+                member.boosts = dict(outgoing.boosts)
                 member.effects.update(
                     {
                         key: value
@@ -438,6 +515,15 @@ class VisibleState:
             # Revival Blessing heal would already have cleared the faint.
             self._illusion.fainted = True
             self._illusion.current_hp_fraction = 0.0
+        member.before_entry = (member.current_hp_fraction, member.status, member.status_counter)
+        form = to_id(parts[3].split(",")[0])
+        if form != member.species and member.species != "greninjabond":
+            # An Illusion copy can predate a lasting change to the real member,
+            # or show the species a transformed partner copied.
+            member.show_form(form)
+            if member.identity == _BASE_FORMS[form] and member.identity not in _REVERTING:
+                member.lasting_form = form
+                member.ability = member._lasting_ability()
         member.fainted = False
         member.revealed = True
         member.set_condition(parts[4])
@@ -471,6 +557,11 @@ class VisibleState:
         member.protect_counter = shown.protect_counter
         member.preparing = shown.preparing
         member.effects.update(shown.effects)
+        member.boosts = dict(shown.boosts)
+        types = shown.airborne_types or shown.own_types
+        if shown.added_type or types != _form_types(shown.species):
+            # Soak and similar moves changed the user, not the copied member.
+            member._set_types(types, shown.added_type)
         member.current_hp_fraction = shown.current_hp_fraction
         member.status, shown.status = shown.status, None
         if slot[:2] == self.opponent_role:
@@ -478,6 +569,10 @@ class VisibleState:
             self._reveal(shown)
         shown.leave()
         shown.current_hp_fraction = 0.0
+        if slot[:2] == self.player_role:
+            # The disguise's readings never belonged to our copied member. No
+            # private request corrects them after the last turn.
+            shown.current_hp_fraction, shown.status, shown.status_counter = shown.before_entry
         self._slots[slot] = member
 
     def read_lines(self, lines: list[str], recorder: SpatialEventRecorder | None = None) -> None:
@@ -493,6 +588,7 @@ class VisibleState:
                 # A forced replacement can precede the next turn marker.
                 for active in self._slots.values():
                     active.effects.pop(Name("ROOST"), None)
+                    active.take_off()
                 for guard in _GUARDS:
                     self.side_conditions.pop(_effect(guard), None)
                     self.opponent_side_conditions.pop(_effect(guard), None)
@@ -528,6 +624,9 @@ class VisibleState:
                     conditions[condition] = conditions.get(condition, 0) + 1
                 else:
                     conditions[condition] = self.turn
+            elif tag == "-clearallboost":
+                for mon in self._slots.values():
+                    mon.boosts = dict.fromkeys(mon.boosts, 0)
             elif tag in {"switch", "drag"}:
                 self._switch(parts)
             elif tag in {"-damage", "-heal", "-sethp"}:
@@ -557,7 +656,8 @@ class VisibleState:
                     self._identify(slot, self._shown_member(parts))
                 elif tag == "-activate" and parts[3] == "ability: Mummy":
                     target = parts[-1] if parts[-1].startswith("[of] ") else parts[4]
-                    self._slots[target.removeprefix("[of] ")[:3]].swapped_ability = None
+                    holder = self._slots[target.removeprefix("[of] ")[:3]]
+                    holder.ability = "mummy"
                 elif (
                     tag == "-activate"
                     and parts[3] in {"Skill Swap", "move: Skill Swap"}
@@ -569,20 +669,29 @@ class VisibleState:
                     if parts[4:6] == ["", ""]:
                         # At zero HP the public parser has already cleared
                         # temporary abilities. The private party still knows them.
-                        member.swapped_ability, other.swapped_ability = (
+                        member.ability, other.ability = (
                             other.ability
                             if other.current_hp_fraction or slot[:2] == self.player_role
                             else other.sheet_ability,
                             member.ability,
                         )
                     else:
-                        member.swapped_ability, other.swapped_ability = (
+                        member.ability, other.ability = (
                             to_id(parts[4]),
                             to_id(parts[5]),
                         )
                         member.apply(parts, 0)
-                    member.ability = member.swapped_ability
-                    other.ability = other.swapped_ability
+                elif tag == "-start" and "[from] move: Reflect Type" in parts:
+                    source = self._slots[parts[5].removeprefix("[of] ")[:3]]
+                    member.reflect_type(source)
+                elif tag == "-copyboost":
+                    member.boosts = dict(self._slots[parts[3][:3]].boosts)
+                elif tag == "-swapboost":
+                    other = self._slots[parts[3][:3]]
+                    named = parts[4] if len(parts) > 4 and not parts[4].startswith("[") else ""
+                    for stat in named.split(", ") if named else _BOOSTS:
+                        ours, theirs = member.boosts.get(stat, 0), other.boosts.get(stat, 0)
+                        member.boosts[stat], other.boosts[stat] = theirs, ours
                 elif tag == "-transform":
                     member.transform(self._slots[parts[3][:3]])
                 elif tag == "faint":
@@ -601,11 +710,8 @@ class VisibleState:
     def update_opponents(self, view: BattleView) -> None:
         foes = tuple(self.opponent_team.values())
         self.opponent_active_pokemon = [self._slots.get(self.opponent_role + pos) for pos in "ab"]
-        # Only the temporary copy made in _switch is outside the roster.
-        shared = any(m is not None and m not in foes for m in self.opponent_active_pokemon)
         for mon in view.opponent_team.values():
-            member = foes[mon.row]
-            member.update(mon, shared_display=shared and member in self.opponent_active_pokemon)
+            foes[mon.row].update(mon)
 
 
 class Seat(VisibleState):
@@ -630,7 +736,8 @@ class Seat(VisibleState):
         self._events = SpatialEventRecorder(player_role=self.player_role)
         self.stat_cache: dict[Any, Any] = {}
         self.refresh(view, request, [])
-        self._starting_abilities = tuple(mon.ability for mon in team.values())
+        for mon in team.values():
+            mon.original_ability = mon.ability
 
     @property
     def spatial_events(self):
@@ -663,7 +770,7 @@ class Seat(VisibleState):
                 if entry["active"] and slot in self._slots:
                     ident = entry["ident"]
                     shown = self._slots[slot]
-                    if shown.species == self.team[ident].species:
+                    if shown.identity == self.team[ident].identity:
                         # The private request identifies the original of two copies.
                         self.team[ident] = shown
                     else:
@@ -692,17 +799,8 @@ class Seat(VisibleState):
         if not view.finished or view.player_role != self.player_role:
             raise ValueError("Expected this seat's finished channel")
         self.read_lines(lines, self._events)
-        # Switching or fainting ends Transform, temporary forms, type and ability changes.
-        # The channel reflects the restored form but retains the last requested
-        # ability. Use our preview ability for the original form.
-        own = tuple(self.team.values())
-        for pokemon in view.team.values():
-            member = own[pokemon.row]
-            if member not in self._slots.values():
-                member._update_form(pokemon)
-                member.ability = (
-                    pokemon.ability if pokemon.is_mega else self._starting_abilities[pokemon.row]
-                )
+        # The view's party positions predate any last switch, so our own forms,
+        # types, abilities and boosts come from the log just applied.
         self.active_pokemon = [self._slots.get(self.player_role + pos) for pos in "ab"]
         self.update_opponents(view)
         self.used_mega_evolve = view.used_mega_evolve
