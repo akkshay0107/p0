@@ -25,6 +25,32 @@ ITEM_CATEGORICAL_INDEX = 2
 
 
 class TestDeepSetEncoder:
+    @pytest.mark.parametrize("name", ["type_set", "typed_effect_set"])
+    def test_small_bias_update_preserves_empty_set_representation(self, name: str) -> None:
+        """An empty set must remain recognizable after a first Adam-sized step."""
+        torch.manual_seed(1)
+        encoder = FusedTokenEncoder(384, 8, 1536, default_runtime_resources())
+        pool: DeepSetEncoder = getattr(encoder, name)
+        projection = pool.set_network[0]
+        member = pool.member_network[0]
+        assert isinstance(projection, torch.nn.Linear) and isinstance(member, torch.nn.Linear)
+        members = torch.randn(1, pool.max_members, member.in_features)
+        empty = torch.zeros(1, pool.max_members, dtype=torch.bool)
+
+        def representation() -> torch.Tensor:
+            return encoder.pokemon_pool.source_norm(pool(members, empty))
+
+        before = representation()
+        direction = torch.ones_like(projection.bias)
+        direction[::2] = -1
+        gradient = torch.autograd.grad((before * direction).sum(), projection.bias)[0]
+        assert torch.isfinite(gradient).all() and gradient.norm() > 0
+        with torch.no_grad():
+            projection.bias.add_(direction, alpha=3e-5)
+            # The old zero bias turned this small change into a full-scale
+            # component. Compare the displacement with the signal itself.
+            assert (representation() - before).norm() < 0.01 * before.norm()
+
     def test_encoding_is_permutation_invariant_and_trainable(self) -> None:
         torch.manual_seed(23)
         encoder = DeepSetEncoder(in_features=5, d_model=16, max_members=4)

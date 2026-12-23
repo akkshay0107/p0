@@ -224,12 +224,16 @@ class DeepSetEncoder(nn.Module):
             nn.Linear(in_features, d_model),
             nn.SiLU(),
         )
+        projection = nn.Linear(d_model + 1, d_model)
         self.set_network = nn.Sequential(
-            nn.Linear(d_model + 1, d_model),
+            projection,
             nn.SiLU(),
             nn.RMSNorm(d_model),
         )
         initialize_module(self)
+        # For an empty set the bias is the only signal. Starting it at zero
+        # makes the two successive RMS normalizations amplify tiny updates.
+        nn.init.normal_(projection.bias, std=MODEL_INIT_STD)
 
     def forward(self, members: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
         if members.dim() < 2 or members.size(-2) != self.max_members:
