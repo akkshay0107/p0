@@ -74,6 +74,10 @@ class TestRolloutCollector:
                     break
             assert len(collector.fragments) == 4
             device = model_policy.device
+            # An untrained policy barely reads its memory, so stale scores can be off by only
+            # 1e-5. Correct ones agree to float32 rounding, below 1e-6.
+            tolerance = 2e-6
+            stale_errors = []
             for prior, unchanged, current in zip(
                 completed_before,
                 collector.fragments[:2],
@@ -125,10 +129,12 @@ class TestRolloutCollector:
                 without_refresh = model_policy.evaluate(
                     model_policy.prepare(new_encoded[1:2], stale), masks[1:2], actions[1:2]
                 )
-                torch.testing.assert_close(current.log_probs[1:2].to(device), expected.log_probs)
-                torch.testing.assert_close(current.values[1:2].to(device), expected.value)
-                assert not torch.isclose(
-                    expected.log_probs, without_refresh.log_probs, rtol=0, atol=1e-6
-                ).all()
+                recorded = torch.stack([current.log_probs[1:2], current.values[1:2]]).to(device)
+                refreshed = torch.stack([expected.log_probs, expected.value])
+                stale_scores = torch.stack([without_refresh.log_probs, without_refresh.value])
+                torch.testing.assert_close(recorded, refreshed, rtol=0, atol=tolerance)
+                stale_errors.append((recorded - stale_scores).abs().max().item())
+            # Without the refresh, the comparison above would have failed for a player.
+            assert max(stale_errors) > tolerance
         finally:
             vector_env.shutdown()
