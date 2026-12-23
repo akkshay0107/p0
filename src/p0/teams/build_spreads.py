@@ -1,14 +1,16 @@
 """
-Build Stat Point spread priors from Showdown usage exports or an empty table.
+Build Stat Point spread priors from Showdown usage exports, as a step of init-data.sh.
 
-Raw exports are cached by month. --fetch downloads missing exports and reuses
-existing bytes without downloading them again.
+Raw exports are cached by month. A chosen month downloads only its missing exports.
+Without one, the newest month cached for the current format is used, or else an empty
+table that leaves every spread to the move-category estimate.
 """
 
 from __future__ import annotations
 
 import argparse
 import gzip
+from collections.abc import Mapping
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -76,7 +78,9 @@ def _read_dex(path: Path) -> dict[str, Any]:
 
 
 def _read_chaos(path: Path) -> dict[str, Any]:
-    return _read_json(path, "Usage export", "Add --fetch to download the selected month.")
+    return _read_json(
+        path, "Usage export", "Run 'bash scripts/init-data.sh --usage-month YYYY-MM'."
+    )
 
 
 def _write_table(path: Path, payload: dict[str, Any]) -> None:
@@ -114,57 +118,68 @@ def build(
     return payload
 
 
-def main(argv: list[str] | None = None) -> int:
-    """Build spread priors CLI entrypoint."""
-    parser = argparse.ArgumentParser()
-    mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--month", help="Usage month, as YYYY-MM.")
-    mode.add_argument("--empty", action="store_true", help="Build without usage exports.")
-    parser.add_argument(
-        "--fetch",
-        action="store_true",
-        help="Download missing month-specific usage exports before building.",
+def _export_paths(usage_dir: Path, month: str, source: Mapping[str, Any]) -> tuple[Path, Path]:
+    """Return where one month's Bo1 and Bo3 exports are cached."""
+    bo1, bo3 = (
+        usage_dir / month / f"{source[name]}-{DEFAULT_CUTOFF}.json"
+        for name in ("battleFormat", "bo3Format")
     )
-    args = parser.parse_args(argv)
+    return bo1, bo3
 
-    if args.empty:
-        if args.fetch:
-            parser.error("--fetch requires --month")
-        dex = _read_dex(DEFAULT_DEX)
-        empty_export = {"data": {}}
-        payload = build_spread_table(
-            empty_export, empty_export, format_id=dex["source"]["battleFormat"], dex=dex
-        )
+
+def newest_cached_month(usage_dir: Path, source: Mapping[str, Any]) -> str | None:
+    """Return the latest month that holds both exports for the dex's formats."""
+    months = (path.name for path in usage_dir.glob("[0-9][0-9][0-9][0-9]-[0-9][0-9]"))
+    complete = (
+        month
+        for month in months
+        if all(path.is_file() for path in _export_paths(usage_dir, month, source))
+    )
+    return max(complete, default=None)
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Build the Stat Point spread table.")
+    parser.add_argument("--month", help="usage month to download, as YYYY-MM")
+    month = parser.parse_args(argv).month
+
+    dex = _read_dex(DEFAULT_DEX)
+    source = dex["source"]
+    if month is not None:
+        date.fromisoformat(f"{month}-01")
+        for format_id, path in zip(
+            (source["battleFormat"], source["bo3Format"]),
+            _export_paths(DEFAULT_USAGE_DIR, month, source),
+            strict=True,
+        ):
+            if not path.is_file():
+                written = fetch_usage_export(month, format_id, DEFAULT_CUTOFF, path.parent)
+                print(f"Fetched {written.name} ({written.stat().st_size / 1024:.0f} KiB)")
+    else:
+        month = newest_cached_month(DEFAULT_USAGE_DIR, source)
+
+    if month is None:
+        empty = {"data": {}}
+        payload = build_spread_table(empty, empty, format_id=source["battleFormat"], dex=dex)
         payload["source"] = {"exports": []}
         _write_table(DEFAULT_OUTPUT, payload)
         print(f"Wrote empty spread table to {DEFAULT_OUTPUT}")
-        return 0
-
-    date.fromisoformat(f"{args.month}-01")
-    source = _read_dex(DEFAULT_DEX)["source"]
-    usage_dir = DEFAULT_USAGE_DIR / args.month
-    for format_id in (source["battleFormat"], source["bo3Format"]):
-        if args.fetch and not (usage_dir / f"{format_id}-{DEFAULT_CUTOFF}.json").is_file():
-            written = fetch_usage_export(args.month, format_id, DEFAULT_CUTOFF, usage_dir)
-            print(f"Fetched {written.name} ({written.stat().st_size / 1024:.0f} KiB)")
+        return
 
     payload = build(
-        usage_dir / f"{source['battleFormat']}-{DEFAULT_CUTOFF}.json",
-        usage_dir / f"{source['bo3Format']}-{DEFAULT_CUTOFF}.json",
+        *_export_paths(DEFAULT_USAGE_DIR, month, source),
         DEFAULT_DEX,
         DEFAULT_OUTPUT,
         MAX_SPREADS_PER_BUCKET,
         MIN_NATURE_SHARE,
-        args.month,
+        month,
     )
-
     buckets = sum(len(by_nature) for by_nature in payload["spreads"].values())
     print(
-        f"Wrote {DEFAULT_OUTPUT}: {len(payload['spreads'])} species, {buckets} buckets, "
-        f"{DEFAULT_OUTPUT.stat().st_size / 1024:.0f} KiB"
+        f"Wrote {DEFAULT_OUTPUT} from {month}: {len(payload['spreads'])} species, "
+        f"{buckets} buckets, {DEFAULT_OUTPUT.stat().st_size / 1024:.0f} KiB"
     )
-    return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()

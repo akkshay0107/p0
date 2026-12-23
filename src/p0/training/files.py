@@ -45,10 +45,18 @@ def training_run(
     metrics_dir: Path,
     *,
     trainer_kind: str,
-    source_path: Path | None = None,
+    initial_policy: Path | None = None,
     resume: bool = False,
 ) -> Iterator[TrainingRun]:
-    """Exclude concurrent writers and read the input before any output changes."""
+    """
+    Exclude concurrent writers and read the input before any output changes.
+
+    A resumed run reads and keeps writing its own checkpoint. Any other run needs
+    unused output and may start from the weights in initial_policy.
+    """
+    if resume and not checkpoint_path.is_file():
+        raise FileNotFoundError(f"No checkpoint to resume at {checkpoint_path}")
+    source_path = checkpoint_path if resume else initial_policy
     with ExitStack() as stack:
         for directory in sorted({checkpoint_path.parent.resolve(), metrics_dir.resolve()}):
             directory.mkdir(parents=True, exist_ok=True)
@@ -58,18 +66,10 @@ def training_run(
             except BlockingIOError as exc:
                 raise ValueError(f"Training output is already in use: {directory}") from exc
 
-        # Only a run that resumes its own checkpoint may reuse existing output.
-        resumes_in_place = (
-            resume
-            and source_path is not None
-            and source_path.resolve() == checkpoint_path.resolve()
-        )
-        if not resumes_in_place and (
-            checkpoint_path.exists() or (metrics_dir / METRICS_FILENAME).exists()
-        ):
+        if not resume and (checkpoint_path.exists() or (metrics_dir / METRICS_FILENAME).exists()):
             raise ValueError(
                 f"Training output already contains an experiment: {metrics_dir}; "
-                "choose a fresh output directory"
+                "resume it or choose a fresh output directory"
             )
 
         source = store.read(source_path) if source_path is not None else None

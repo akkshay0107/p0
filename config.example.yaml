@@ -11,8 +11,11 @@ enable_optim: true
 ppo:
   # Holds ppo_checkpoint.pt, metrics.jsonl, TensorBoard files, and server logs.
   output_dir: artifacts/runs/ppo
-  # Set at most one: continue a PPO run, or start a new run from policy weights.
-  resume_checkpoint: null
+  # Simulator for self-play: showdown, or the experimental in-process pikapro.
+  backend: showdown
+  # Sample one seat's teams from teams/reduced; the other seat keeps teams/all.
+  reduced_teams: false
+  # Start a new run from these policy weights. `--resume` ignores it.
   initial_policy_checkpoint: null
   num_episodes: 2000
   n_envs: 8
@@ -25,11 +28,10 @@ ppo:
   magnet_alpha: 0.03
 
 bc:
-  # The `p0-replays build-shards` output folder; the newest dataset in it is used.
+  # The `p0 replays build` output folder; the newest dataset in it is used.
   # Point it at one <dataset-uuid> folder to train on that dataset instead.
   dataset_dir: artifacts/datasets
   output_dir: artifacts/checkpoints/bc
-  resume_checkpoint: null
   epochs: 1
   batch_decisions: 256
   learning_rate: 0.0003

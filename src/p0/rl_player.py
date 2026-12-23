@@ -13,11 +13,9 @@ from p0.battle.legality import action_mask
 from p0.format_config import FORMAT
 from p0.model.architecture_contract import HISTORY_WINDOW
 from p0.model.cls_reducer import pack_history_tokens
-from p0.model.config import ModelConfig
-from p0.model.factory import build_policy, compile_policy
+from p0.model.factory import compile_policy
 from p0.model.observation_builder import ObservationBuilder
 from p0.model.policy import MemoryInputs, PolicyNet
-from p0.model.resources import default_runtime_resources
 from p0.model.token_store import SeriesTokenStore
 from p0.pikapro.actions import to_choice
 from p0.pikapro.live import LiveBattle
@@ -174,29 +172,20 @@ class RLPlayer(BattleHandler):
 
 
 def load_player_policy(
-    checkpoint_path: Path | None,
-    allow_random_init: bool = False,
+    checkpoint_path: Path,
     policy_store: CheckpointStore = DEFAULT_CHECKPOINT_STORE,
 ) -> PolicyNet:
     """
     Load and prepare a policy network for live player inference.
 
     Arguments:
-        checkpoint_path: Path to the model checkpoint, or None for random weights.
-        allow_random_init: Whether to allow random initialization when no checkpoint is given.
+        checkpoint_path: Path to the model checkpoint.
         policy_store: CheckpointStore used to load checkpoint weights.
 
     Returns:
         Evaluated, compiled policy network ready for inference.
     """
     device = default_device()
-
-    if checkpoint_path is None:
-        if not allow_random_init:
-            raise ValueError("A checkpoint is required unless random init is explicitly allowed.")
-
-        LOGGER.warning("Starting bot with randomly initialized policy weights.")
-        return build_policy(ModelConfig.baseline(), default_runtime_resources()).to(device).eval()
 
     if not checkpoint_path.exists():
         raise FileNotFoundError(f"Checkpoint file not found: {checkpoint_path}")

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import time
 from pathlib import Path
 
 import pytest
@@ -57,39 +56,6 @@ class TestReplayHTTP:
             assert server.calls == {search_path: 2, path: 2}
             assert raw_path.read_bytes() == original
             assert raw_path.stat().st_mtime_ns == modified_at
-
-    def test_naive_cutoff_is_treated_as_utc(self, tmp_path: Path, monkeypatch) -> None:
-        body = json.dumps(
-            [
-                {"id": "test-before", "formatid": "test", "uploadtime": 119},
-                {"id": "test-at", "formatid": "test", "uploadtime": 120},
-                {"id": "test-after", "formatid": "test", "uploadtime": 121},
-            ]
-        ).encode()
-        try:
-            with monkeypatch.context() as environment:
-                environment.setenv("TZ", "Etc/GMT+5")
-                time.tzset()
-                assert time.timezone == 5 * 3600
-                with ReplayHTTPServer(
-                    {"/search.json?format=test&page=1": ((200, body),)}
-                ) as server:
-                    for cutoff in (
-                        "1970-01-01T00:02:00",
-                        "1970-01-01T00:02:00Z",
-                        "1970-01-01T01:02:00+01:00",
-                        "1969-12-31T19:02:00-05:00",
-                    ):
-                        config = ScrapeConfig(
-                            format_id="test",
-                            cache_dir=tmp_path,
-                            search_url=f"{server.url}/search.json",
-                            cutoff=cutoff,
-                            rate_limit_per_second=0,
-                        )
-                        assert ReplayFetcher(config).discover_ids() == ("test-after", "test-at")
-        finally:
-            time.tzset()
 
     def test_soft_limit_completes_the_final_linked_series(self, tmp_path: Path) -> None:
         format_id = FORMAT.bo3_format

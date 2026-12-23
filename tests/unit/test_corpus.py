@@ -126,7 +126,7 @@ class TestLoadTeamCorpus:
     ) -> None:
         (tmp_path / "team.txt").write_text(DEFAULT_TEST_TEAM, encoding="utf-8")
 
-        with pytest.raises(FileNotFoundError, match="p0-corpus build"):
+        with pytest.raises(FileNotFoundError, match="p0 teams build"):
             load_team_corpus(tmp_path, FORMAT.bo3_format)
 
     def test_rejects_invalid_manifest(self, tmp_path: Path) -> None:
@@ -139,5 +139,5 @@ class TestLoadTeamCorpus:
         value = {"artifact_schema": "p0.team_corpus.v2", "format_id": "f", "entries": []}
         (tmp_path / "corpus_manifest.json").write_bytes(orjson.dumps(value))
 
-        with pytest.raises(ValueError, match="rebuild it with `p0-corpus build"):
+        with pytest.raises(ValueError, match="rebuild it with `p0 teams build"):
             load_team_corpus(tmp_path, FORMAT.bo3_format)

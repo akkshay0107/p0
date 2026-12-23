@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import argparse
 import json
 import re
 from pathlib import Path
@@ -183,10 +182,8 @@ def build(
     return coverage
 
 
-def main(argv: list[str] | None = None) -> int:
-    """Build vocab CLI entrypoint."""
-    argparse.ArgumentParser().parse_args(argv)
-
+def main() -> None:
+    """Write the vocabulary and coverage audit, as a step of scripts/init-data.sh."""
     build(DEFAULT_DEX, DEFAULT_VOCAB, DEFAULT_COVERAGE)
 
     print(
@@ -195,8 +192,7 @@ def main(argv: list[str] | None = None) -> int:
             indent=2,
         )
     )
-    return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()

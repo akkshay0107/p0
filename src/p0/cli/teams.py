@@ -1,8 +1,7 @@
-"""Command-line composition roots for corpus construction and auditing."""
+"""Build a team pool from Showdown exports."""
 
 from __future__ import annotations
 
-import argparse
 import json
 import logging
 import random
@@ -15,12 +14,8 @@ from typing import Any
 from p0.format_config import FORMAT
 from p0.model.tokenizer import PokemonTokenizer
 from p0.paths import DEFAULT_PATHS
-from p0.teams.corpus import TEAM_SIZE, load_team_corpus
-from p0.teams.corpus_build import (
-    audit_corpus,
-    build_corpus,
-    write_corpus_manifest,
-)
+from p0.teams.corpus import TEAM_SIZE
+from p0.teams.corpus_build import build_corpus, write_corpus_manifest
 from p0.teams.spread_usage import load_spread_table_file
 from p0.teams.stat_points import StatPoints
 from p0.teams.team import CanonicalTeam, TeamMember, TeamRecord, normalize_id
@@ -142,81 +137,30 @@ def _variants_from_showdown(
     return tuple(variants)
 
 
-def _load_variants(path: Path, dex: Mapping[str, Any] | None = None) -> tuple[TeamRecord, ...]:
-    """Load variants from a file or directory of showdown exports."""
-    if not path.exists():
-        raise FileNotFoundError(f"Input path does not exist: {path}")
-    files = (
-        sorted(f for f in path.rglob("*") if f.is_file() and not f.name.startswith("."))
-        if path.is_dir()
-        else [path]
-    )
+def _load_variants(pool_dir: Path, dex: Mapping[str, Any]) -> tuple[TeamRecord, ...]:
+    """Load every showdown export under a pool directory."""
     texts = [
         text
-        for file_path in files
-        if file_path.suffix in {".txt", ""}
-        and (text := file_path.read_text(encoding="utf-8").strip())
+        for path in sorted(pool_dir.rglob("*"))
+        if path.is_file()
+        and not path.name.startswith(".")
+        and path.suffix in {".txt", ""}
+        and (text := path.read_text(encoding="utf-8").strip())
     ]
-    return _variants_from_showdown("\n\n".join(texts), dex=dex) if texts else ()
+    if not texts:
+        raise ValueError(f"No team exports (.txt) in {pool_dir}")
+    return _variants_from_showdown("\n\n".join(texts), dex=dex)
 
 
-def _parser() -> argparse.ArgumentParser:
-    """Build the argument parser for corpus operations."""
-    parser = argparse.ArgumentParser(prog="p0-corpus")
-    subparsers = parser.add_subparsers(dest="command", required=True)
-
-    build_parser = subparsers.add_parser("build")
-    build_parser.add_argument(
-        "--input",
-        type=Path,
-        required=True,
-        help="Input file or directory containing team definitions or export strings",
+def build_pool(name: str) -> dict[str, Any]:
+    """Validate the exports in teams/<name>, write the pool there and return its audit."""
+    pool_dir = DEFAULT_PATHS.teams_root / name
+    dex_path = DEFAULT_PATHS.data_root / "champions_dex.json"
+    corpus, audit = build_corpus(
+        _load_variants(pool_dir, json.loads(dex_path.read_text(encoding="utf-8"))),
+        tokenizer=PokemonTokenizer.from_file(),
+        validator=partial(validate_many, format_id=FORMAT.battle_format),
+        format_id=FORMAT.battle_format,
     )
-    build_parser.add_argument(
-        "--output-dir",
-        type=Path,
-        default=None,
-        help="Pool directory for the manifest; defaults to the input directory",
-    )
-    audit_parser = subparsers.add_parser("audit")
-    audit_parser.add_argument(
-        "--path",
-        type=Path,
-        required=True,
-        help="Team pool directory holding a built corpus manifest",
-    )
-    return parser
-
-
-def main(argv: list[str] | None = None) -> None:
-    """Corpus CLI entrypoint."""
-    args = _parser().parse_args(argv)
-
-    if args.command == "build":
-        dex_path = DEFAULT_PATHS.data_root / "champions_dex.json"
-        dex = json.loads(dex_path.read_text(encoding="utf-8")) if dex_path.is_file() else None
-        variants = _load_variants(args.input, dex=dex)
-        tokenizer = PokemonTokenizer.from_file()
-        format_id = FORMAT.battle_format
-
-        corpus, audit = build_corpus(
-            variants,
-            tokenizer=tokenizer,
-            validator=partial(validate_many, format_id=format_id),
-            format_id=format_id,
-        )
-        output_dir = args.output_dir
-        if output_dir is None:
-            output_dir = args.input if args.input.is_dir() else args.input.parent
-        write_corpus_manifest(corpus, output_dir)
-        print(json.dumps(audit, sort_keys=True))
-        return
-
-    if args.command == "audit":
-        corpus = load_team_corpus(args.path, FORMAT.battle_format)
-        print(json.dumps(audit_corpus(corpus), sort_keys=True))
-        return
-
-
-if __name__ == "__main__":
-    main()
+    write_corpus_manifest(corpus, pool_dir)
+    return audit

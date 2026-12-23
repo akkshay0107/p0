@@ -39,9 +39,7 @@ class TestMetricsOnResume:
             # The process stops after recording step 3 but before saving it.
             run.record(3, {"loss": 9.0}, {"train": {"loss": 9.0}})
 
-        with training_run(
-            store, checkpoint, metrics_dir, trainer_kind="ppo", source_path=checkpoint, resume=True
-        ) as run:
+        with training_run(store, checkpoint, metrics_dir, trainer_kind="ppo", resume=True) as run:
             assert run.source is not None
             assert store.load_episode(run.source) == 2
             run.start(2)
@@ -88,9 +86,7 @@ class TestMetricsOnResume:
         with (tmp_path / "metrics.jsonl").open("ab") as stream:
             stream.write(b'{"loss": 0.2, "st')
 
-        with training_run(
-            store, checkpoint, tmp_path, trainer_kind="ppo", source_path=checkpoint, resume=True
-        ) as run:
+        with training_run(store, checkpoint, tmp_path, trainer_kind="ppo", resume=True) as run:
             run.start(1)
             run.record(2, {"loss": 0.25}, {"train": {"loss": 0.25}})
 
@@ -98,51 +94,6 @@ class TestMetricsOnResume:
             (record["step"], record["loss"])
             for record in map(json.loads, (tmp_path / "metrics.jsonl").read_text().splitlines())
         ] == [(1, 0.5), (2, 0.25)]
-
-    def test_resume_into_a_fresh_directory_starts_new_metrics(self, tmp_path: Path) -> None:
-        store = CheckpointStore()
-        policy = build_policy(ModelConfig(32, 4, 1, 64), default_runtime_resources())
-        optimizer = torch.optim.SGD(policy.parameters(), lr=0.1)
-        checkpoint = tmp_path / "first" / "checkpoint.pt"
-        with training_run(store, checkpoint, checkpoint.parent, trainer_kind="ppo") as run:
-            run.start(0)
-            run.record(1, {"loss": 0.5}, {"train": {"loss": 0.5}})
-            run.save(
-                1,
-                policy,
-                optimizer=optimizer,
-                metadata={},
-                scaler=torch.amp.GradScaler("cpu", enabled=False),
-            )
-        saved = checkpoint.read_bytes()
-
-        destination = tmp_path / "second" / "checkpoint.pt"
-        with training_run(
-            store,
-            destination,
-            destination.parent,
-            trainer_kind="ppo",
-            source_path=checkpoint,
-            resume=True,
-        ) as run:
-            run.start(1)
-            run.record(2, {"loss": 0.25}, {"train": {"loss": 0.25}})
-            run.save(
-                2,
-                policy,
-                optimizer=optimizer,
-                metadata={},
-                scaler=torch.amp.GradScaler("cpu", enabled=False),
-            )
-
-        assert [
-            (record["step"], record["loss"])
-            for record in map(
-                json.loads, (destination.parent / "metrics.jsonl").read_text().splitlines()
-            )
-        ] == [(2, 0.25)]
-        assert store.load_episode(destination) == 2
-        assert checkpoint.read_bytes() == saved
 
 
 class TestOutputReuse:
@@ -183,10 +134,20 @@ class TestOutputReuse:
                 elsewhere,
                 checkpoint.parent,
                 trainer_kind="ppo",
-                source_path=checkpoint,
+                initial_policy=checkpoint,
+            ):
+                pytest.fail("A run started from other weights claimed existing metrics")
+        with pytest.raises(FileNotFoundError, match="No checkpoint to resume"):
+            with training_run(
+                store,
+                elsewhere,
+                elsewhere.parent,
+                trainer_kind="ppo",
+                initial_policy=checkpoint,
                 resume=True,
             ):
-                pytest.fail("A resume to another path claimed existing metrics")
+                pytest.fail("A resume without its own checkpoint fell back to other weights")
+        assert not elsewhere.exists()
 
         assert checkpoint.read_bytes() == saved
         assert (checkpoint.parent / "metrics.jsonl").read_bytes() == metrics

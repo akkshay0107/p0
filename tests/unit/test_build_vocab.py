@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from p0.cli.build_vocab import build
+from p0.model.build_vocab import build
 
 ROOT = Path(__file__).resolve().parents[2]
 

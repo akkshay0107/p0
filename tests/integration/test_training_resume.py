@@ -73,17 +73,14 @@ class TestTrainingResume:
         assert all(record["trajectory_count"] > 0 for record in metrics)
         assert all(record["optimizer_updates"] > 0 for record in metrics)
 
-        resumed = replace(
-            config, initial_policy_checkpoint=None, resume_checkpoint=config.checkpoint_path
-        )
-        run_training(resumed, teams_root=teams_root)
+        run_training(config, resume=True, teams_root=teams_root)
         assert store.load_episode(config.checkpoint_path) == 3
         resumed_metrics = [json.loads(line) for line in metrics_path.read_text().splitlines()]
         assert [record["step"] for record in resumed_metrics] == [1, 2, 3]
         assert resumed_metrics[:2] == metrics
         assert resumed_metrics[-1]["optimizer_updates"] > 0
 
-        run_training(resumed, teams_root=teams_root)
+        run_training(config, resume=True, teams_root=teams_root)
         assert [
             json.loads(line) for line in metrics_path.read_text().splitlines()
         ] == resumed_metrics
@@ -131,10 +128,7 @@ class TestTrainingResume:
         assert completed == 1
         history = [json.loads(line) for line in metrics_path.read_text().splitlines()]
         assert history and history[-1]["step"] == completed
-        resumed = replace(
-            config, initial_policy_checkpoint=None, resume_checkpoint=config.checkpoint_path
-        )
-        run_training(resumed, teams_root=teams_root)
+        run_training(config, resume=True, teams_root=teams_root)
         final = store.read(config.checkpoint_path)
         assert store.load_episode(final) == 3
         metrics = [json.loads(line) for line in metrics_path.read_text().splitlines()]
@@ -176,10 +170,7 @@ class TestTrainingResume:
         assert "optimizer_state_dict" in state
         assert "magnet_state_dict" in state
         assert not (config.output_dir / "metrics.jsonl").exists()
-        resumed = replace(
-            config, initial_policy_checkpoint=None, resume_checkpoint=config.checkpoint_path
-        )
-        run_training(resumed, cancel_requested=lambda: True, teams_root=teams_root)
+        run_training(config, resume=True, cancel_requested=lambda: True, teams_root=teams_root)
         assert store.load_episode(config.checkpoint_path) == 0
 
     @pytest.mark.integration
@@ -255,7 +246,6 @@ class TestTrainingResume:
             checkpoint,
             tmp_path / "metrics",
             trainer_kind="ppo",
-            source_path=checkpoint,
             resume=True,
         ) as resumed:
             resumed.start(1)

@@ -1,17 +1,15 @@
-"""Fetch, filter, and reconstruct replays using JSONL indexes and cached series."""
+"""Fetch replays and compile them into behaviour-cloning datasets."""
 
 from __future__ import annotations
 
-import argparse
-import json
 import logging
 from collections.abc import Sequence, Set
 from pathlib import Path
 from typing import Any
 
 from p0.format_config import FORMAT
+from p0.paths import DEFAULT_PATHS
 from p0.replays.compile import compile_to_shards
-from p0.replays.dataset import LazyReplayDataset, assign_series_splits, write_split_manifest
 from p0.replays.group import group_replays
 from p0.replays.identity import extract_parent_room
 from p0.replays.protocol import ReplayDocument, ReplayInputContractError, parse_replay_payload
@@ -24,60 +22,41 @@ from p0.replays.scrape import (
     select_replays,
 )
 
-DEFAULT_REPLAY_CACHE = Path("artifacts/replays")
-DEFAULT_TENSOR_CACHE = Path("artifacts/datasets")
+REPLAY_CACHE = DEFAULT_PATHS.artifacts_root / "replays"
+DATASETS = DEFAULT_PATHS.artifacts_root / "datasets"
 LOGGER = logging.getLogger(__name__)
 
 
-def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="p0-replays")
-    commands = parser.add_subparsers(dest="command", required=True)
-    scrape = commands.add_parser("scrape")
-    scrape.add_argument("--cache-dir", type=Path, default=DEFAULT_REPLAY_CACHE)
-    scrape.add_argument("--format", default=FORMAT.bo3_format)
-    scrape.add_argument(
-        "--limit-games",
-        type=int,
-        default=50,
-        help="Soft cap for new games; fetching linked siblings can exceed it",
-    )
-    scrape.add_argument("--replay-id", action="append")
-    scrape.add_argument("--after", help="Earliest upload date, ISO-8601")
-
-    for name in ("list", "build-shards"):
-        command = commands.add_parser(name)
-        command.add_argument("--cache-dir", type=Path, default=DEFAULT_REPLAY_CACHE)
-        command.add_argument("--format", default=FORMAT.bo3_format)
-        command.add_argument("--min-elo", type=int)
-        command.add_argument("--max-elo", type=int)
-        command.add_argument("--after", help="Earliest upload date, ISO-8601")
-        command.add_argument("--before", help="Latest upload date, ISO-8601")
-        command.add_argument("--player")
-        if name == "build-shards":
-            command.add_argument("--output-dir", type=Path, default=DEFAULT_TENSOR_CACHE)
-            command.add_argument(
-                "--force-reconstruct",
-                action="store_true",
-                help="Rebuild cached tensors after reconstruction or resource changes",
-            )
-
-    splits = commands.add_parser("create-splits")
-    splits.add_argument("--shard-manifest", type=Path, required=True)
-    splits.add_argument("--seed", type=int, default=0)
-    return parser
-
-
-def _scrape(args: argparse.Namespace) -> dict[str, Any]:
+def fetch_replays(limit: int, *, cache_dir: Path = REPLAY_CACHE) -> dict[str, Any]:
+    """Download up to limit new games, completing the last linked series."""
     fetcher = ReplayFetcher(
-        ScrapeConfig(
-            format_id=args.format,
-            cache_dir=args.cache_dir,
-            limit_games=args.limit_games,
-            cutoff=args.after,
-        )
+        ScrapeConfig(format_id=FORMAT.bo3_format, cache_dir=cache_dir, limit_games=limit)
     )
-    entries = fetcher.acquire(args.replay_id)
+    entries = fetcher.acquire()
     return {"index_path": str(fetcher.index_path.resolve()), "cached_games": len(entries)}
+
+
+def find_replays(
+    *,
+    min_rating: int | None = None,
+    max_rating: int | None = None,
+    after: str | None = None,
+    before: str | None = None,
+    player: str | None = None,
+    cache_dir: Path = REPLAY_CACHE,
+) -> tuple[tuple[FetchIndexEntry, ...], tuple[FetchIndexEntry, ...]]:
+    """Return every downloaded replay and the ones that match the filters."""
+    catalog = read_fetch_index(cache_dir / FORMAT.bo3_format / "index.jsonl")
+    selected = select_replays(
+        catalog,
+        format_id=FORMAT.bo3_format,
+        min_rating=min_rating,
+        max_rating=max_rating,
+        after=after,
+        before=before,
+        player=player,
+    )
+    return catalog, selected
 
 
 def select_series_documents(
@@ -146,23 +125,23 @@ def select_series_documents(
     return selected, sorted(rejected_ids)
 
 
-def _build(
-    args: argparse.Namespace,
+def build_dataset(
     catalog: Sequence[FetchIndexEntry],
-    selected_ids: set[str],
+    selected_ids: Set[str],
+    *,
+    rebuild: bool = False,
+    cache_dir: Path = REPLAY_CACHE,
+    output_dir: Path = DATASETS,
 ) -> dict[str, Any]:
-    raw_root = args.cache_dir / args.format
-    selected, rejected_ids = select_series_documents(
-        catalog,
-        raw_root,
-        selected_ids,
-        format_id=args.format,
+    """Compile the selected replays with their series siblings and publish a dataset."""
+    documents, rejected_ids = select_series_documents(
+        catalog, cache_dir / FORMAT.bo3_format, selected_ids, format_id=FORMAT.bo3_format
     )
     built = compile_to_shards(
-        selected,
-        args.output_dir,
-        format_id=args.format,
-        force_reconstruct=args.force_reconstruct,
+        documents,
+        output_dir,
+        format_id=FORMAT.bo3_format,
+        force_reconstruct=rebuild,
         external_rejections=rejected_ids,
     )
     return {
@@ -172,44 +151,3 @@ def _build(
         "accepted_games": built.manifest.accepted_games,
         "rejected_games": built.manifest.rejected_games,
     }
-
-
-def _create_splits(shard_manifest: Path, seed: int) -> dict[str, Any]:
-    dataset = LazyReplayDataset(shard_manifest)
-    split = assign_series_splits(
-        dataset.accepted_series_ids(),
-        dataset_id=dataset.manifest.dataset_id,
-        seed=seed,
-    )
-    path = shard_manifest.parent / "splits.json"
-    write_split_manifest(split, path)
-    return {"split_manifest_path": str(path.resolve()), "split_id": split.split_id}
-
-
-def main(argv: list[str] | None = None) -> None:
-    args = _parser().parse_args(argv)
-    if args.command == "scrape":
-        result = _scrape(args)
-    elif args.command == "create-splits":
-        result = _create_splits(args.shard_manifest, args.seed)
-    else:
-        catalog = read_fetch_index(args.cache_dir / args.format / "index.jsonl")
-        entries = select_replays(
-            catalog,
-            format_id=args.format,
-            min_rating=args.min_elo,
-            max_rating=args.max_elo,
-            after=args.after,
-            before=args.before,
-            player=args.player,
-        )
-        result = (
-            [entry.to_dict() for entry in entries]
-            if args.command == "list"
-            else _build(args, catalog, {entry.replay_id for entry in entries})
-        )
-    print(json.dumps(result, sort_keys=True))
-
-
-if __name__ == "__main__":
-    main()

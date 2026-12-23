@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import gzip
 import json
+from functools import partial
 from pathlib import Path
 
 import pytest
 
-from p0.cli.replays import main, select_series_documents
+from p0.cli import replays
+from p0.cli.main import main
+from p0.cli.replays import select_series_documents
 from p0.format_config import FORMAT
 from p0.replays.dataset import LazyReplayDataset
 from p0.replays.schema import FetchIndexEntry
@@ -218,6 +221,17 @@ class TestReplaySelection:
 
 
 class TestReplayCLI:
+    @pytest.fixture(autouse=True)
+    def local_folders(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        find, build = replays.find_replays, replays.build_dataset
+        cache = tmp_path / "replays"
+        monkeypatch.setattr(replays, "find_replays", partial(find, cache_dir=cache))
+        monkeypatch.setattr(
+            replays,
+            "build_dataset",
+            partial(build, cache_dir=cache, output_dir=tmp_path / "tensors"),
+        )
+
     def test_filtered_build_includes_siblings_and_reuses_snapshot(
         self, tmp_path: Path, capsys
     ) -> None:
@@ -247,15 +261,10 @@ class TestReplayCLI:
                 )
             )
         write_fetch_index(root / "index.jsonl", rows)
-        args = [
-            "build-shards",
-            "--cache-dir",
-            str(tmp_path / "replays"),
-            "--output-dir",
-            str(tmp_path / "tensors"),
-            "--min-elo",
-            "1700",
-        ]
+        args = ["replays", "build", "--min-elo", "1700"]
+        main([*args, "--dry-run"])
+        assert [row["replay_id"] for row in json.loads(capsys.readouterr().out)] == ["a1"]
+        assert not (tmp_path / "tensors").exists()
         main(args)
         first = json.loads(capsys.readouterr().out)
         dataset = LazyReplayDataset(first["manifest_path"])
@@ -285,17 +294,7 @@ class TestReplayCLI:
         ]
         write_fetch_index(root / "index.jsonl", rows)
 
-        main(
-            [
-                "build-shards",
-                "--cache-dir",
-                str(tmp_path / "replays"),
-                "--output-dir",
-                str(tmp_path / "tensors"),
-                "--min-elo",
-                "1700",
-            ]
-        )
+        main(["replays", "build", "--min-elo", "1700"])
 
         report = json.loads(capsys.readouterr().out)
         assert report["source_games"] == 4

@@ -1,10 +1,8 @@
-"""Integration tests for behavior-cloning runner and CLI orchestration."""
+"""Integration tests for behavior-cloning runner."""
 
 from __future__ import annotations
 
 import json
-import subprocess
-import sys
 from dataclasses import replace
 from pathlib import Path
 
@@ -23,7 +21,7 @@ from p0.replays.dataset import (
 from p0.replays.schema import LabelKind
 from p0.training.bc_runner import evaluate_bc, train_bc
 from p0.training.checkpoint import CheckpointStore
-from p0.training.config import BCConfig
+from p0.training.config import BCConfig, load_config
 from tests.unit.replay_fixtures import sample_replay_payload, write_dataset_replay_dataset
 
 
@@ -197,30 +195,15 @@ class TestBCRunner:
         with pytest.raises(ValueError, match="already contains an experiment"):
             train_bc(first_config, device="cpu")
         first_artifact = torch.load(first_latest, weights_only=True)
-        first_best_bytes = first_best.read_bytes()
-
-        # Resuming a finished run elsewhere trains nothing and leaves the source alone.
-        finished = train_bc(
-            replace(
-                first_config,
-                output_dir=tmp_path / "second-output",
-                resume_checkpoint=first_latest,
-            ),
-            device="cpu",
-        )
-        assert finished["completed_epoch"] == 1
-        assert finished["latest_training_checkpoint"] == str(first_latest)
-        assert finished["best_policy_checkpoint"] is None
-        assert first_best.read_bytes() == first_best_bytes
 
         continued = train_bc(
             replace(
                 first_config,
                 epochs=2,
-                resume_checkpoint=first_latest,
                 learning_rate=1e-5,
                 weight_decay=0.01,
             ),
+            resume=True,
             device="cpu",
         )
         assert continued["completed_epoch"] == 2
@@ -252,26 +235,6 @@ class TestBCRunner:
         assert selection["best_validation_nll"] == min(
             record["validation"]["overall_nll"] for record in history
         )
-
-        # A checkpoint moved away from its best policy starts a new selection.
-        portable = tmp_path / "moved.pt"
-        portable.write_bytes(first_latest.read_bytes())
-        restored = train_bc(
-            replace(
-                first_config,
-                epochs=3,
-                output_dir=tmp_path / "third-output",
-                resume_checkpoint=portable,
-            ),
-            device="cpu",
-        )
-        assert restored["completed_epoch"] == 3
-        moved_best = torch.load(Path(restored["best_policy_checkpoint"]), weights_only=True)
-        assert moved_best["provenance"]["selected_epoch"] == 3
-        moved_history = [
-            json.loads(line) for line in Path(restored["metrics_path"]).read_text().splitlines()
-        ]
-        assert [record["step"] for record in moved_history] == [3]
 
     @pytest.mark.parametrize(
         ("changed_identity", "selected_epoch"),
@@ -330,7 +293,6 @@ class TestBCRunner:
         config = BCConfig(
             dataset_dir=built.manifest_path.parent,
             output_dir=output,
-            resume_checkpoint=latest_path,
             epochs=1,
             batch_decisions=8,
             max_chunk_size=8,
@@ -338,13 +300,13 @@ class TestBCRunner:
             enable_optim=False,
         )
 
-        without_validation = train_bc(config, device="cpu")
+        without_validation = train_bc(config, resume=True, device="cpu")
         assert without_validation["best_policy_checkpoint"] == (
             str(best_path) if changed_identity is None else None
         )
         assert best_path.read_bytes() == previous_best
 
-        resumed = train_bc(replace(config, epochs=2), device="cpu")
+        resumed = train_bc(replace(config, epochs=2), resume=True, device="cpu")
 
         # A perfect prior score blocks replacement only when validation data matches.
         assert resumed["final_validation"]["overall_nll"] > 0.0
@@ -355,11 +317,11 @@ class TestBCRunner:
         if changed_identity is None:
             assert best_path.read_bytes() == previous_best
             # The original policy lacks a top-level score and remains the winner on a second resume.
-            again = train_bc(replace(config, epochs=2), device="cpu")
+            again = train_bc(replace(config, epochs=2), resume=True, device="cpu")
             assert again["best_policy_checkpoint"] == str(best_path)
             assert best_path.read_bytes() == previous_best
 
-    def test_bc_evaluation_and_cli_parity(self, tmp_path: Path) -> None:
+    def test_bc_evaluation_with_loaded_config(self, tmp_path: Path) -> None:
         result = compile_payloads(
             (
                 sample_replay_payload("eval-train", parent="train-series"),
@@ -414,8 +376,8 @@ class TestBCRunner:
             replace(config, gamma=0.95), policy_checkpoint, split="validation", device="cpu"
         )
         assert evaluation["gamma"] == 0.95
-        cli_config = tmp_path / "bc-config.yaml"
-        cli_config.write_text(
+        config_file = tmp_path / "bc-config.yaml"
+        config_file.write_text(
             json.dumps(
                 {
                     "gamma": 0.95,
@@ -425,31 +387,14 @@ class TestBCRunner:
             ),
             encoding="utf-8",
         )
-        cli = subprocess.run(
-            (
-                sys.executable,
-                "-m",
-                "p0.cli.bc",
-                "evaluate",
-                "--config",
-                str(cli_config),
-                "--checkpoint",
-                str(policy_checkpoint),
-                "--split",
-                "validation",
-                "--device",
-                "cpu",
-            ),
-            check=True,
-            capture_output=True,
-            text=True,
+        loaded = evaluate_bc(
+            load_config(config_file).bc, policy_checkpoint, split="validation", device="cpu"
         )
-        cli_evaluation = json.loads(cli.stdout)
-        assert cli_evaluation["split"] == "validation"
+        assert loaded["split"] == "validation"
         # The top-level gamma reaches BC, and the newest dataset in the folder is used.
-        assert cli_evaluation["gamma"] == 0.95
-        assert cli_evaluation["checkpoint"] == str(policy_checkpoint)
-        assert cli_evaluation["metrics"] == evaluation["metrics"]
+        assert loaded["gamma"] == 0.95
+        assert loaded["checkpoint"] == str(policy_checkpoint)
+        assert loaded["metrics"] == evaluation["metrics"]
         with pytest.raises(ValueError, match="test split has no accepted series"):
             evaluate_bc(config, policy_checkpoint, split="test", device="cpu")
 
@@ -538,9 +483,8 @@ class TestBCRunner:
             pytest.fail("Already complete resume must not read a shard")
 
         monkeypatch.setattr(LazyReplayDataset, "load_series", unexpected_read)
-        resume = replace(config, resume_checkpoint=latest)
         for _ in range(2):
-            result = train_bc(resume, device="cpu", evaluate_initial=True)
+            result = train_bc(config, resume=True, device="cpu", evaluate_initial=True)
             assert result["completed_epoch"] == 1
             assert result["initial_training"] is None
             assert result["best_policy_checkpoint"] == str(best)
@@ -589,8 +533,8 @@ class TestBCRunner:
         result = train_bc(config, device="cpu")
         latest = Path(result["latest_training_checkpoint"])
         expanded = publish("next", [("d", "four", "train"), ("b", "two", "validation")])
-        resume = replace(config, resume_checkpoint=latest, dataset_dir=expanded, epochs=2)
-        assert train_bc(resume, device="cpu")["completed_epoch"] == 2
+        resume = replace(config, dataset_dir=expanded, epochs=2)
+        assert train_bc(resume, resume=True, device="cpu")["completed_epoch"] == 2
         before = latest.read_bytes()
 
         for name, rows, conflict in (
@@ -600,18 +544,15 @@ class TestBCRunner:
         ):
             moved = replace(resume, dataset_dir=publish(name, rows), epochs=3)
             with pytest.raises(ValueError, match=conflict):
-                train_bc(moved, device="cpu")
+                train_bc(moved, resume=True, device="cpu")
             with pytest.raises(ValueError, match=conflict):
                 evaluate_bc(moved, latest, device="cpu")
             assert latest.read_bytes() == before
 
         legacy = torch.load(latest, weights_only=True)
         del legacy["provenance"]["split_history"]
-        torch.save(legacy, tmp_path / "legacy.pt")
+        other = tmp_path / "other"
+        other.mkdir()
+        torch.save(legacy, other / latest.name)
         with pytest.raises(ValueError, match="without split history"):
-            train_bc(
-                replace(
-                    config, output_dir=tmp_path / "other", resume_checkpoint=tmp_path / "legacy.pt"
-                ),
-                device="cpu",
-            )
+            train_bc(replace(config, output_dir=other), resume=True, device="cpu")

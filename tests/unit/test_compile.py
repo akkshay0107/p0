@@ -255,7 +255,7 @@ class TestReplayCompiler:
     def test_build_over_an_older_manifest_layout_publishes_a_new_dataset(
         self, tmp_path: Path
     ) -> None:
-        """A manifest with another field set must not stop build-shards from rebuilding."""
+        """A manifest with another field set must not stop a build from rebuilding."""
         payload = golden_replay_payload("older-layout", series_id="older-layout-series")
         result = compile_payloads((payload,))
         first = write_tensor_shards(result, tmp_path, created_at="2026-01-01T00:00:00Z")
@@ -334,7 +334,9 @@ class TestCompilationCache:
         stale_bytes = cached_path.read_bytes()
         manifest_bytes = first.manifest_path.read_bytes()
 
-        with pytest.raises(ValueError, match="Cached observation layout.*--force-reconstruct"):
+        with pytest.raises(
+            ValueError, match="Cached observation layout.*p0 replays build --rebuild"
+        ):
             compile_to_shards((document,), tmp_path)
 
         assert cached_path.read_bytes() == stale_bytes

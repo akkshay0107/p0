@@ -35,6 +35,9 @@ class TestConfig:
         assert isinstance(config, GlobalConfig)
         assert config.ppo.num_episodes == 2000
         assert config.ppo.gamma == 0.99
+        assert config.ppo.backend == "showdown"
+        assert config.ppo.reduced_teams is False
+        assert config.ppo.initial_policy_checkpoint is None
         assert config.ppo.output_dir == ROOT / "artifacts" / "runs" / "ppo"
         assert config.bc.batch_decisions == 256
         assert config.bc.dataset_dir == ROOT / "artifacts" / "datasets"
@@ -85,15 +88,18 @@ class TestConfig:
             ("bc value fixed in code", "bc:\n  weight_decay: 0.1\n", "unknown bc setting"),
             ("gamma is a root setting", "bc:\n  gamma: 0.9\n", "unknown bc setting"),
             ("seed is a root setting", "ppo:\n  seed: 3\n", "unknown ppo setting"),
-            ("bot option that is a p0-play flag", "bot:\n  top_p: 0.5\n", "unknown bot setting"),
+            ("bot value fixed in code", "bot:\n  top_p: 0.5\n", "unknown bot setting"),
             ("section is not a mapping", "ppo: 3\n", "ppo must be a mapping"),
             ("false section is not a mapping", "ppo: false\n", "ppo must be a mapping"),
             ("run too short for warmup", "ppo:\n  num_episodes: 5\n", "too short"),
             (
-                "resume and initial policy together",
-                "ppo:\n  resume_checkpoint: a.pt\n  initial_policy_checkpoint: b.pt\n",
-                "mutually exclusive",
+                "resume is a command flag",
+                "ppo:\n  resume_checkpoint: a.pt\n",
+                "unknown ppo setting",
             ),
+            ("bc resume is a flag", "bc:\n  resume_checkpoint: a.pt\n", "unknown bc setting"),
+            ("unknown simulator", "ppo:\n  backend: other\n", "ppo.backend must be one of"),
+            ("team mode is not a word", "ppo:\n  reduced_teams: some\n", "true or false"),
             (
                 "one server url without the other",
                 "bot:\n  websocket_url: ws://localhost:8000\n",
@@ -123,7 +129,7 @@ class TestConfig:
                 """
                 ppo:
                   output_dir: relative-run
-                  resume_checkpoint: /absolute/ppo.pt
+                  initial_policy_checkpoint: /absolute/ppo.pt
                 bc:
                   dataset_dir: relative-data
                   output_dir: relative-bc
@@ -132,8 +138,7 @@ class TestConfig:
         )
 
         assert config.ppo.output_dir == ROOT / "relative-run"
-        assert config.ppo.resume_checkpoint == Path("/absolute/ppo.pt")
-        assert config.ppo.initial_policy_checkpoint is None
+        assert config.ppo.initial_policy_checkpoint == Path("/absolute/ppo.pt")
         assert config.bc.dataset_dir == ROOT / "relative-data"
         assert config.bc.output_dir == ROOT / "relative-bc"
 

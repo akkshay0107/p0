@@ -74,7 +74,7 @@ def corpus_from_team_files(paths: Sequence[str | Path], format_id: str) -> TeamC
 def load_team_corpus(directory: str | Path, expected_format_id: str) -> TeamCorpus:
     """Load the built corpus of a team pool directory and check its format."""
     manifest_path = Path(directory) / CORPUS_MANIFEST_NAME
-    build_command = f"`p0-corpus build --input {directory}`"
+    build_command = f"`p0 teams build {Path(directory).name}`"
     if not manifest_path.is_file():
         raise FileNotFoundError(f"No team corpus at {manifest_path}; build it with {build_command}")
 

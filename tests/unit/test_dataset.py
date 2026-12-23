@@ -165,7 +165,7 @@ class TestReplayDatasets:
         older["artifact_schema"] = "p0.replay_shard.v2"
         built.manifest_path.write_text(json.dumps(older), encoding="utf-8")
 
-        with pytest.raises(ValueError, match="p0-replays build-shards"):
+        with pytest.raises(ValueError, match="p0 replays build"):
             LazyReplayDataset(built.manifest_path)
 
     def test_dataset_rejects_missing_shard_file(self, tmp_path: Path) -> None:
@@ -193,7 +193,7 @@ class TestReplayDatasets:
         payload["tensors"]["outcome"] = payload["tensors"]["outcome"].to(torch.float64)
         torch.save(payload, shard_path)
 
-        with pytest.raises(ValueError, match="--force-reconstruct"):
+        with pytest.raises(ValueError, match="p0 replays build --rebuild"):
             next(iter(LazyReplayDataset(built.manifest_path)))
 
     def test_dataset_rejects_missing_game_summary_instead_of_dropping_a_game(

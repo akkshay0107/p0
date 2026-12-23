@@ -7,8 +7,8 @@ from typing import Any
 import orjson
 import pytest
 
-from p0.cli.build_spreads import DEFAULT_CUTOFF, USAGE_URL
 from p0.format_config import FORMAT
+from p0.teams.build_spreads import DEFAULT_CUTOFF, USAGE_URL
 from p0.teams.spread_usage import (
     DEFAULT_SPREAD_TABLE_PATH,
     IMPUTED_FROM_FALLBACK,

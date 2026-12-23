@@ -139,5 +139,9 @@ class PPOTrainer:
             optimizer=self.optimizer,
             scaler=self.scaler,
             magnet=self.magnet,
-            metadata={"gamma": self.training_config.gamma},
+            metadata={
+                "gamma": self.training_config.gamma,
+                "backend": self.training_config.backend,
+                "reduced_teams": self.training_config.reduced_teams,
+            },
         )

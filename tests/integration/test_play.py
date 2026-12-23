@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -34,15 +35,14 @@ class TestPlayCommand:
                 BotConfig(),
                 "LocalBot",
                 "test",
-                challenge_limit=1,
                 opponent=None,
             )
 
     @pytest.mark.asyncio
-    async def test_challenge_limit_waits_for_parent_series(
+    async def test_accepts_successive_series_until_interrupted(
         self, showdown_server, model_policy, tmp_path: Path
     ) -> None:
-        """The command exits only after all children of its accepted Bo3 finish."""
+        """The command finishes each accepted Bo3, takes the next one and exits on Ctrl-C."""
         checkpoint = tmp_path / "policy.pt"
         team_file = tmp_path / "team.txt"
         config_file = tmp_path / "play-config.yaml"
@@ -71,15 +71,13 @@ class TestPlayCommand:
                     [
                         sys.executable,
                         "-m",
-                        "p0.cli.play",
+                        "p0.cli.main",
+                        "play",
+                        str(checkpoint),
                         "--config",
                         str(config_file),
-                        "--checkpoint",
-                        str(checkpoint),
-                        "--team-file",
+                        "--team",
                         str(team_file),
-                        "--challenge-limit",
-                        "1",
                         "--opponent",
                         "PlayOpponent",
                     ],
@@ -101,19 +99,32 @@ class TestPlayCommand:
                         pytest.fail(f"Play command did not log in: {log_file.read_text()}")
                     await asyncio.sleep(0.1)
 
-                (series,) = await asyncio.wait_for(
-                    opponent.challenge(
-                        "PlayLifecycleBot", FORMAT.bo3_format, pack_showdown_team(DEFAULT_TEST_TEAM)
-                    ),
-                    timeout=120,
-                )
-                exit_code = await asyncio.wait_for(asyncio.to_thread(process.wait), timeout=120)
+                played = []
+                for count in (1, 2):
+                    (series,) = await asyncio.wait_for(
+                        opponent.challenge(
+                            "PlayLifecycleBot",
+                            FORMAT.bo3_format,
+                            pack_showdown_team(DEFAULT_TEST_TEAM),
+                        ),
+                        timeout=120,
+                    )
+                    played.append(series)
+                    async with asyncio.timeout(30):
+                        while log_file.read_text().count("series end") < count:
+                            await asyncio.sleep(0.1)
+                    assert process.poll() is None, log_file.read_text()
+
+                process.send_signal(signal.SIGINT)
+                exit_code = await asyncio.wait_for(asyncio.to_thread(process.wait), timeout=30)
 
             assert exit_code == 0, log_file.read_text()
             assert "poke-env blocked" in log_file.read_text()
-            assert series.finished and series.room in log_file.read_text()
-            assert "series end" in log_file.read_text()
-            assert 2 <= len(opponent.results) == len(series.games) <= 3
+            assert played[0].room != played[1].room
+            for series in played:
+                assert series.finished and series.room in log_file.read_text()
+                assert 2 <= len(series.games) <= 3
+            assert len(opponent.results) == sum(len(series.games) for series in played)
             assert all(battle.finished for battle in opponent.results)
         finally:
             if process is not None and process.poll() is None:

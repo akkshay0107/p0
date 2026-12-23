@@ -3,7 +3,7 @@
 `p0` trains Pokémon VGC agents through self-play on Pokémon Showdown. It supports
 Champions best-of-three (Bo3) battles with open team sheets (OTS), optional
 behaviour cloning (BC) from public replays, and PPO training from scratch or a BC policy.
-You can evaluate checkpoints against baseline bots or run them as Showdown players.
+You can run checkpoints as Showdown players.
 
 This is a research project. GPU validation is deferred, and the current model's
 playing strength and training throughput have not been measured.
@@ -33,10 +33,11 @@ The two extras are mutually exclusive. Run the commands below from the repositor
 After pulling changes, run `git submodule update --init --recursive`, `uv sync --extra cpu`
 and `bash scripts/init-data.sh` with training stopped. The script installs and builds
 Showdown, generates the local JSON resources for `FORMAT`, and validates coverage
-and protocol support. It initializes an empty Stat Point spread table so p0 uses
-its move-category estimates. Once both M-D usage exports are available, run
-`uv run p0-build-spreads --month 2026-12 --fetch` after initialization to use
-empirical priors. Exports are cached under `data/raw/usage/<month>/`.
+and protocol support. Once both M-D usage exports are published for a month, run
+`bash scripts/init-data.sh --usage-month 2026-12` to build empirical Stat Point
+spread priors from them. Exports are cached under `data/raw/usage/<month>/`, and
+later runs reuse the newest cached month for the format. With none, the spread table
+is empty and p0 uses its move-category estimates.
 If generation fails, rerun the script before training. Generated JSON is ignored
 by Git. Team exports and corpus builds remain separate inputs.
 
@@ -48,23 +49,24 @@ Teams must be legal for Champions VGC Regulation M-D. Team files and generated
 corpus manifests are local inputs and are not included in the repository.
 
 Review [config.example.yaml](config.example.yaml) and adjust your `config.yaml`,
-particularly `ppo.n_envs` and the training budget. Then build the pool and train:
+particularly `ppo.n_envs` and the training budget. `config.yaml` describes the
+experiment and `p0` flags say what to do now. Build the pool and train:
 
 ```bash
-uv run p0-corpus build --input teams/all
-uv run p0-train
+uv run p0 teams build
+uv run p0 train ppo
 ```
 
 By default, training starts from random weights and manages its own Showdown servers.
 It writes everything to `artifacts/runs/ppo/`: the checkpoint `ppo_checkpoint.pt`,
 metrics, and TensorBoard logs. Set `ppo.output_dir` to an empty folder for a new run.
 
-Both self-play seats sample teams from the built corpus in `teams/all/`. Training,
-evaluation, and pool-based live play read only the built corpus, so rebuild it after
+Both self-play seats sample teams from the built corpus in `teams/all/`. Training
+and pool-based live play read only the built corpus, so rebuild it after
 adding or changing team exports. A corpus built by an older version must be rebuilt.
 
 To fine-tune on a smaller set, supply exports in `teams/reduced/`, build it with
-`p0-corpus build --input teams/reduced`, and run `p0-train --reduced`. One seat then
+`p0 teams build reduced`, and set `ppo.reduced_teams: true`. One seat then
 samples from `teams/reduced/` and the other still samples from `teams/all/`; both
 seats contribute gradients. The reduced pool is optional.
 
@@ -88,15 +90,16 @@ further passes after a successful step. `post_step_peak_kl` reports the
 largest accepted running KL and `step_halvings` the final accepted reduction
 from the scheduled step. Training fails if no step succeeds.
 
-Set `ppo.resume_checkpoint` in `config.yaml` to resume a training checkpoint,
-or `ppo.initial_policy_checkpoint` to start a new run from policy weights.
-These settings are mutually exclusive. Resume restores the weights, optimizer state,
-progress and (for PPO) the magnet; the current `config.yaml` supplies every setting, so
-a resumed run can change them. Resume is not bit-for-bit: random state is not saved,
-PPO starts new series, and BC repeats the interrupted epoch. Ctrl-C saves a checkpoint
-after the PPO update in progress finishes. A run that resumes its own checkpoint keeps
-writing to the same output; any other run needs an output directory without a
-checkpoint or `metrics.jsonl`. Metrics are appended to `metrics.jsonl` and TensorBoard.
+Run `p0 train ppo --resume` to continue the checkpoint in `ppo.output_dir`. Set
+`ppo.initial_policy_checkpoint` to start a new run from policy weights; a resume
+ignores it. Resume restores the weights, optimizer state, progress and (for PPO) the
+magnet. The current `config.yaml` supplies every setting, so a resumed run can change
+them, except `ppo.backend` and `ppo.reduced_teams`: the checkpoint records both, and
+a resume with different values is rejected. Resume is not bit-for-bit: random state is
+not saved, PPO starts new series, and BC repeats the interrupted epoch. Ctrl-C saves a
+checkpoint after the PPO update in progress finishes. A new run needs an output
+directory without a checkpoint or `metrics.jsonl`. Metrics are appended to
+`metrics.jsonl` and TensorBoard.
 
 ## Other workflows
 
@@ -106,8 +109,8 @@ BC is optional. Collect complete linked Bo3 OTS series, compile them, and split
 by series so games from one series do not cross train/validation/test boundaries:
 
 ```bash
-uv run p0-replays scrape --limit-games 50
-uv run p0-replays build-shards
+uv run p0 replays fetch --limit 50
+uv run p0 replays build
 ```
 
 Reconstruction takes the public log and open sheets. For Illusion, it uses
@@ -115,16 +118,15 @@ Pikapro's channel tracker to keep each opponent display separate until the
 reveal. p0 infers decision boundaries and preserves exact, partial and unknown
 choices. If more than 64 joint actions fit the evidence, the label is unknown
 and contributes no policy loss. A game with no decisions disqualifies its
-linked series. Rebuilding shards and training BC run offline.
+linked series. Rebuilding datasets and training BC run offline.
 
-`build-shards` publishes a dataset folder holding `manifest.json` and `splits.json`,
-and prints the `manifest_path`. Use `create-splits` only when you intentionally want to
-change assignments. BC trains on the newest dataset in `bc.dataset_dir`, which defaults
-to the `build-shards` output folder, so no path needs to be copied into `config.yaml`.
+`p0 replays build` publishes a dataset folder holding `manifest.json` and
+`splits.json` in `artifacts/datasets/`, and prints the `manifest_path`. BC trains on
+the newest dataset there, so no path needs to be copied into `config.yaml`.
 To train on an older dataset, set `bc.dataset_dir` to its `<dataset-uuid>` folder.
 
 ```bash
-uv run p0-bc train
+uv run p0 train bc
 ```
 
 BC shuffles whole series by seed and epoch. Workers load series in parallel.
@@ -133,21 +135,21 @@ or beyond `bc.batch_decisions` and keeps the final partial group. Changing the
 worker count preserves update order. A resumed run uses the current learning
 rate and restores Adam's moments.
 
-Validation runs after each epoch. Use `uv run p0-bc train --evaluate-initial`
-to also measure the whole training split before the first update. Otherwise
-`initial_training` in the result is null. If export is interrupted, resume
-`bc_latest_training.pt` in the same output directory to recover the committed
-epoch's best policy and metrics.
+Validation runs after each epoch. `p0 train bc --resume` continues
+`bc_latest_training.pt` in `bc.output_dir`, up to `bc.epochs` in total. It also
+recovers the committed epoch's best policy and metrics after an interrupted export.
+From Python, `train_bc(..., evaluate_initial=True)` also measures the training split
+before the first update, and `evaluate_bc` scores a checkpoint on any split.
 
 The best BC policy is saved to `artifacts/checkpoints/bc/bc_best_policy.pt` by default.
 Set `ppo.initial_policy_checkpoint` to that file before starting PPO.
 
-Replays are recorded once by Showdown ID in a JSONL catalog. Each scrape's
-`--limit-games` is a soft cap for new games; fetching linked siblings can take the
-count over the cap so a discovered series stays together. Later queries can extend
+Replays are recorded once by Showdown ID in a JSONL catalog. Each fetch's
+`--limit` is a soft cap for new games; fetching linked siblings can take the
+count over the cap so a discovered series stays together. Later fetches extend
 the same cache.
-Use `p0-replays list --min-elo 1500 --after 2026-01-01 --player Alice` to inspect
-matches. The same filters work on `build-shards`; selecting a game includes its
+Use `p0 replays build --dry-run --min-elo 1500 --after 2026-01-01 --player Alice` to
+inspect matches, then drop `--dry-run` to build from them. Selecting a game includes its
 known series siblings so games from one series stay together.
 
 Compiled series get UUID filenames. Repeating a build reuses existing tensors;
@@ -155,7 +157,7 @@ adding a game to a series rebuilds that series. The cache does not fingerprint
 reconstruction code, replay bodies kept under the same ID, spread estimates, or
 dex/resource data used to build observations. If your dex predates Slow Start
 support, regenerate it with the initialization steps above. After any of these
-changes, run `uv run p0-replays build-shards --force-reconstruct` to retry
+changes, run `uv run p0 replays build --rebuild` to retry
 cached rejections and rebuild observations. Previous snapshots are preserved.
 A new publication can reshuffle split assignments even with the same seed.
 Pin `bc.dataset_dir` to the original dataset folder to continue the same experiment.
@@ -172,28 +174,23 @@ loading. Bump `MODEL_ENCODING_VERSION` when observation/action meanings change
 without changing their tensor shapes. PyTorch validates weight names and shapes.
 
 Old shard, corpus, and checkpoint schemas are deliberately unsupported. Rebuild
-corpora with `p0-corpus build`, rebuild shards from cached replay bodies, and start
+corpora with `p0 teams build`, rebuild shards from cached replay bodies, and start
 new checkpoints. The raw replay bodies can be kept; rebuild the JSONL catalog from
-those bodies by removing the old index and running `p0-replays scrape`.
+those bodies by removing the old index and running `p0 replays fetch`.
 
 ### Train with Pikapro (experimental)
 
-Use a separate `ppo.output_dir` for the native run. To start with existing weights,
-set `ppo.initial_policy_checkpoint`. For a short CPU check, start with
-`ppo.n_envs: 1` and `ppo.rollout_steps: 24`. Use Ctrl-C after the first metrics
-entry to save, then switch to `ppo.resume_checkpoint` to continue.
+Set `ppo.backend: pikapro` and a separate `ppo.output_dir` for the native run, then
+use `p0 train ppo` as usual. It works with `ppo.reduced_teams`. For a short CPU check,
+start with `ppo.n_envs: 1` and `ppo.rollout_steps: 24`. Use Ctrl-C after the first
+metrics entry to save, then add `--resume` to continue.
 
-```bash
-uv run p0-train --pikapro
-```
-
-Pass `--pikapro` on each invocation, including resume. It works with `--reduced`.
 With built resources and a packed team corpus, native training runs in process
 without starting Showdown servers. Each seat gets its own Pikapro player view,
 private request, visible events and the opponent's open sheet.
 
-Showdown remains the default for training and hosts live play and evaluation.
-These paths use Pikapro's WebSocket client with a separate connection per player.
+Showdown remains the default for training and hosts live play.
+Live play uses Pikapro's WebSocket client with a separate connection per player.
 Both training backends use the same p0 encoder, collector and PPO update.
 Training, resource generation and tests run without poke-env.
 
@@ -202,21 +199,9 @@ The release wheel reports the same version but lacks that fix.
 A [Commander targeting discrepancy](tests/migration/fixtures/commander.md)
 affects visible events and can change HP on this revision.
 
-### Evaluate or play a checkpoint
+### Play a checkpoint
 
-Evaluate against a baseline on a server managed by p0:
-
-```bash
-uv run p0-eval --checkpoint artifacts/runs/ppo/ppo_checkpoint.pt --opponent random
-```
-
-The default report is `artifacts/eval/evaluation_report.json`. Use `--help` for other
-baselines, checkpoint opponents, and evaluation settings. Each episode is a
-Bo3 series scored by the parent room. Reports identify the baseline provider.
-Pikapro's max-power and heuristic bots can Mega Evolve. Compare scores using
-the same provider and revision.
-
-`p0-play` connects to an existing server. For local play, start Showdown in a separate
+`p0 play` connects to an existing server. For local play, start Showdown in a separate
 terminal from `pokemon-showdown/`:
 
 ```bash
@@ -226,24 +211,22 @@ node pokemon-showdown start --skip-build --no-security 8000
 Then, from the p0 repository root:
 
 ```bash
-SHOWDOWN_USERNAME=MyBot uv run p0-play \
-  --checkpoint artifacts/runs/ppo/ppo_checkpoint.pt \
-  --team-pool all
+SHOWDOWN_USERNAME=MyBot uv run p0 play artifacts/runs/ppo/ppo_checkpoint.pt
 ```
 
 Challenge `MyBot` in the Champions Bo3 format selected by `scripts/init-data.sh`.
+The bot plays one series at a time until Ctrl-C. It draws teams from `teams/all/`;
+use `--pool reduced` or `--team FILE` for others.
 The `--no-security` setup is for local use. Leave `SHOWDOWN_PASSWORD` unset.
 Password login requires both `bot.websocket_url` and `bot.authentication_url`
 in `config.yaml` and `SHOWDOWN_PASSWORD` in the environment. Use WSS and
 HTTPS outside loopback. The pinned Pikapro client refuses connections to
-`psim.us` and `pokemonshowdown.com`, including their subdomains. Sampling
-(`--top-p`), random initialization (`--allow-random-init`), and logging (`--log-level`)
-are `p0-play` flags; `p0-play --help` lists every per-run choice.
+`psim.us` and `pokemonshowdown.com`, including their subdomains.
 
 An older local `config.yaml` no longer loads: any setting that is not in
 [config.example.yaml](config.example.yaml) is rejected by name. Copy the example file
 again and reapply your values. Values that are no longer settings are fixed in
-`src/p0/training/config.py`, and `p0-eval` takes its options as flags only.
+`src/p0/training/config.py`.
 
 ## Code and development
 
@@ -257,7 +240,7 @@ refreshed periodically.
   [tensor layout constants](src/p0/model/architecture_contract.py).
 - [Model compatibility](src/p0/contracts.py): the vocabulary/encoding major identity
   and dex minor identity.
-- [Command-line entry points](src/p0/cli/): run each command with `--help` for options.
+- [Command line](src/p0/cli/main.py): run `p0 --help`, or any command with `--help`.
 
 From the repository root:
 
@@ -296,7 +279,7 @@ the Showdown submodule and dependencies, and loopback sockets. The default run e
 heavy, stress, migration, network, and GPU tests. Keep the heavy replay workload at 50 games or
 fewer per run. GPU checks are deferred; CPU passes do not validate CUDA execution.
 The heavy suite exercises default Showdown PPO and checkpoint resume with
-`--reduced`. It also tests live play on loopback, including a three-game series
+reduced teams. It also tests live play on loopback, including a three-game series
 with signed login, throttling, a rejected order and both players' histories.
 The migration suite compares both private Showdown streams with frozen decisions
 and checks the terminal boards used for series memory.

@@ -5,6 +5,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from p0.paths import DEFAULT_PATHS
 
 
@@ -16,6 +18,19 @@ class TestInitData:
         assert "slowstart" in effects
         assert "flashfire" in effects
         assert "intimidate" not in effects
+
+    @pytest.mark.parametrize(
+        "arguments",
+        (["--usage-month"], ["--usage-month", "2026-13"], ["--month", "2026-12"], ["2026-12"]),
+    )
+    def test_bad_arguments_stop_before_any_work(self, tmp_path: Path, arguments) -> None:
+        # Outside a checkout, reaching the first step would fail with a different error.
+        script = tmp_path / "scripts/init-data.sh"
+        script.parent.mkdir()
+        shutil.copyfile(DEFAULT_PATHS.repository_root / "scripts/init-data.sh", script)
+        result = subprocess.run(["bash", str(script), *arguments], capture_output=True, text=True)
+        assert result.returncode == 2
+        assert result.stderr.startswith("Usage:")
 
     def test_wrong_checkout_leaves_completed_data_untouched(self, tmp_path: Path) -> None:
         scripts = tmp_path / "scripts"

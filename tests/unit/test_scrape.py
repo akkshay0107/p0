@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -130,3 +131,34 @@ class TestReplayCatalog:
         )
         assert [row.replay_id for row in selected] == ["r1"]
         assert len(select_replays(catalog)) == 3
+
+    def test_naive_dates_are_treated_as_utc(self, monkeypatch) -> None:
+        rows = [
+            FetchIndexEntry(
+                name,
+                "f",
+                f"https://example.com/{name}",
+                "1970-01-01T00:00:00Z",
+                200,
+                f"raw/{name}.json.gz",
+                f"1970-01-01T00:{clock}+00:00",
+            )
+            for name, clock in (("before", "01:59"), ("at", "02:00"), ("after", "02:01"))
+        ]
+        try:
+            with monkeypatch.context() as environment:
+                environment.setenv("TZ", "Etc/GMT+5")
+                time.tzset()
+                assert time.timezone == 5 * 3600
+                for moment in (
+                    "1970-01-01T00:02:00",
+                    "1970-01-01T00:02:00Z",
+                    "1970-01-01T01:02:00+01:00",
+                    "1969-12-31T19:02:00-05:00",
+                ):
+                    later = select_replays(rows, after=moment)
+                    earlier = select_replays(rows, before=moment)
+                    assert [row.replay_id for row in later] == ["after", "at"]
+                    assert [row.replay_id for row in earlier] == ["at", "before"]
+        finally:
+            time.tzset()

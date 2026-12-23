@@ -224,7 +224,7 @@ class LazyReplayDataset(IterableDataset):
         except ValueError as exc:
             raise ValueError(
                 f"Cannot use dataset manifest {self.manifest_path}: {exc}. "
-                "Run 'p0-replays build-shards' to publish the dataset again"
+                "Run 'p0 replays build' to publish the dataset again"
             ) from exc
         if split is not None and split not in SPLITS:
             raise ValueError(f"Unsupported dataset split {split!r}")
@@ -340,7 +340,7 @@ class LazyReplayDataset(IterableDataset):
         except ValueError as exc:
             raise ValueError(
                 f"Shard {path} does not match the current tensor layout; "
-                "rebuild it with --force-reconstruct"
+                "rebuild it with 'p0 replays build --rebuild'"
             ) from exc
 
         try:

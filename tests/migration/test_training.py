@@ -5,7 +5,6 @@ import math
 import os
 import subprocess
 import sys
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -35,8 +34,9 @@ def initial(tmp_path: Path):
     return initial
 
 
+@pytest.mark.parametrize("reduced_teams", [False, True])
 def test_native_training_resumes_without_showdown(
-    tmp_path: Path, monkeypatch, battle_type, initial
+    tmp_path: Path, monkeypatch, battle_type, initial, reduced_teams
 ):
     def unexpected_server(*args, **kwargs):
         pytest.fail("native training tried to start Showdown")
@@ -59,6 +59,8 @@ def test_native_training_resumes_without_showdown(
     store = CheckpointStore()
     config = PPOConfig(
         output_dir=tmp_path / "run",
+        backend="pikapro",
+        reduced_teams=reduced_teams,
         initial_policy_checkpoint=initial,
         n_envs=2,
         rollout_steps=24,
@@ -68,16 +70,14 @@ def test_native_training_resumes_without_showdown(
         enable_optim=False,
     )
     metrics = config.output_dir / "metrics.jsonl"
-    run_training(config, pikapro=True, teams_root=tmp_path, cancel_requested=metrics.exists)
-    assert set(sampled) == {(opponent, opponent)}
+    expected_teams = {(reduced if reduced_teams else opponent, opponent)}
+    run_training(config, teams_root=tmp_path, cancel_requested=metrics.exists)
+    assert set(sampled) == expected_teams
     sampled.clear()
     first = store.read(config.checkpoint_path)
     assert store.load_episode(first) == 1
-    resumed = replace(
-        config, initial_policy_checkpoint=None, resume_checkpoint=config.checkpoint_path
-    )
-    run_training(resumed, pikapro=True, reduced=True, teams_root=tmp_path)
-    assert set(sampled) == {(reduced, opponent)}
+    run_training(config, resume=True, teams_root=tmp_path)
+    assert set(sampled) == expected_teams
     final = store.read(config.checkpoint_path)
     assert store.load_episode(final) == 3
     rows = [json.loads(line) for line in metrics.read_text().splitlines()]
@@ -106,6 +106,7 @@ def test_pikapro_cli_trains_with_poke_env_blocked(tmp_path: Path, initial: Path)
 ppo:
   initial_policy_checkpoint: {initial}
   output_dir: {output}
+  backend: pikapro
   num_episodes: 10
   n_envs: 1
   rollout_steps: 24
@@ -119,8 +120,8 @@ from pathlib import Path
 sys.modules["poke_env"] = None
 from p0 import paths
 paths.DEFAULT_PATHS = replace(paths.DEFAULT_PATHS, teams_root=Path.cwd())
-from p0.cli.train import main
-result = main(["--pikapro", "--config", sys.argv[1]])
+from p0.cli.main import main
+result = main(["train", "ppo", "--config", sys.argv[1]])
 assert result == 0
 assert "p0.pikapro.native" in sys.modules
 assert "p0.pikapro.battle" not in sys.modules

@@ -50,7 +50,6 @@ class ScrapeConfig:
     page_size: int = 50
     max_pages: int = 100
     limit_games: int = 50
-    cutoff: str | None = None
     concurrency: int = 4
     retries: int = 3
     backoff_seconds: float = 1.0
@@ -73,8 +72,6 @@ class ScrapeConfig:
             raise ValueError("ScrapeConfig backoff and rate limit must be nonnegative")
         if self.timeout_seconds <= 0:
             raise ValueError("ScrapeConfig.timeout_seconds must be positive")
-        if self.cutoff is not None:
-            datetime.fromisoformat(self.cutoff.replace("Z", "+00:00"))
 
 
 class _RateLimiter:
@@ -191,7 +188,6 @@ class ReplayFetcher:
         return f"{self.config.search_url}?{query}"
 
     def _discover_page(self, page: int) -> tuple[tuple[str, ...], bool]:
-        cutoff = None if self.config.cutoff is None else _parse_utc(self.config.cutoff)
         response = _request_with_retry(
             self._page_url(page),
             config=self.config,
@@ -209,10 +205,6 @@ class ReplayFetcher:
                 raise ReplayFetchError("Search endpoint returned a replay without an id")
             if not replay_matches_format(item, self.config.format_id):
                 continue
-            if cutoff is not None:
-                timestamp = _upload_time(item)
-                if timestamp is not None and timestamp < cutoff:
-                    continue
             ids.add(replay_id)
 
         terminal = len(items) < self.config.page_size

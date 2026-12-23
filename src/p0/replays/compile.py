@@ -803,7 +803,7 @@ def compile_to_shards(
         if row is not None and not force_reconstruct:
             if row["runtime_major"] != runtime_major:
                 raise ValueError(
-                    "Cached vocabulary or encoding is incompatible; use --force-reconstruct"
+                    "Cached vocabulary or encoding is incompatible; run 'p0 replays build --rebuild'"
                 )
             entry = row["entry"]
             exists = entry is None or (root / "tensors" / entry["filename"]).is_file()
@@ -823,7 +823,7 @@ def compile_to_shards(
                         validate_shard_layout(cached["tensors"])
                     except ValueError as exc:
                         raise ValueError(
-                            "Cached observation layout is incompatible; use --force-reconstruct"
+                            "Cached observation layout is incompatible; run 'p0 replays build --rebuild'"
                         ) from exc
                 continue
         pending.append(group)

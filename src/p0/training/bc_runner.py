@@ -103,8 +103,8 @@ def _record_epoch(files: TrainingRun, record: Mapping[str, Any]) -> None:
     )
 
 
-def _reported_path(path: Path | None) -> str | None:
-    if path is None or not path.is_file():
+def _reported_path(path: Path) -> str | None:
+    if not path.is_file():
         return None
     return str(path.resolve())
 
@@ -113,14 +113,14 @@ def open_bc_dataset(dataset_dir: Path) -> LazyReplayDataset:
     """
     Open one published dataset together with the splits stored beside it.
 
-    dataset_dir is either one dataset folder, or the build-shards output folder, in
+    dataset_dir is either one dataset folder, or the `p0 replays build` output folder, in
     which case latest.json names the most recently published dataset.
     """
     if not (dataset_dir / "manifest.json").is_file():
         latest = dataset_dir / "latest.json"
         if not latest.is_file():
             raise ValueError(
-                f"No dataset found in {dataset_dir}; build one with 'p0-replays build-shards'"
+                f"No dataset found in {dataset_dir}; build one with 'p0 replays build'"
             )
         dataset_dir = dataset_dir / orjson.loads(latest.read_bytes())["dataset_id"]
 
@@ -132,6 +132,7 @@ def open_bc_dataset(dataset_dir: Path) -> LazyReplayDataset:
 def train_bc(
     config: BCConfig,
     *,
+    resume: bool = False,
     device: torch.device | str | None = None,
     cancel_requested: Callable[[], bool] = lambda: False,
     evaluate_initial: bool = False,
@@ -141,6 +142,7 @@ def train_bc(
 
     Arguments:
         config: Behavior-cloning dataset, optimizer, and output configuration.
+        resume: Continue the training checkpoint in config.output_dir.
         device: Device override; the runtime default is used when omitted.
         cancel_requested: Callback polled between training units.
         evaluate_initial: Run the optional pre-training diagnostic.
@@ -170,12 +172,10 @@ def train_bc(
         latest_path,
         dataset_output,
         trainer_kind="bc",
-        source_path=config.resume_checkpoint,
-        resume=config.resume_checkpoint is not None,
+        resume=resume,
     ) as files:
         source_metadata = store.load_metadata(files.source) if files.source else {}
         metadata["split_history"] = _split_history(dataset, source_metadata)
-        in_place = files.source is not None and files.source.path == latest_path.resolve()
         selected_device = default_device() if device is None else torch.device(device)
         seed_everything(config.seed)
         policy = (
@@ -192,7 +192,6 @@ def train_bc(
         )
         completed_epoch = 0
         selection: dict[str, Any] = {}
-        latest_artifact = files.source.path if files.source else None
         if files.source is not None:
             completed_epoch = store.load_training(
                 files.source,
@@ -208,13 +207,13 @@ def train_bc(
 
             if any(source_metadata.get(key) != metadata[key] for key in ("dataset_id", "split_id")):
                 LOGGER.warning("BC dataset or split changed. Starting a new best-policy selection.")
-            elif in_place:
+            else:
                 selection = _recover_best(
                     store, best_path, trainer, completed_epoch, source_metadata
                 )
 
         last_recorded = files.start(completed_epoch)
-        if in_place and last_recorded < completed_epoch and "last_epoch" in source_metadata:
+        if last_recorded < completed_epoch and "last_epoch" in source_metadata:
             _record_epoch(files, source_metadata["last_epoch"])
 
         compile_policy(policy, enable=config.enable_optim and selected_device.type == "cuda")
@@ -266,7 +265,6 @@ def train_bc(
                     metadata={**metadata, "trainer_kind": "bc", **selection},
                 )
             _record_epoch(files, record)
-            latest_artifact = latest_path.resolve()
             completed_epoch = epoch
             last_training_update = training
             final_validation = validation
@@ -277,7 +275,7 @@ def train_bc(
             "initial_training": initial_training.to_dict() if initial_training else None,
             "final_training": last_training_update,
             "final_validation": (None if final_validation is None else final_validation.to_dict()),
-            "latest_training_checkpoint": _reported_path(latest_artifact),
+            "latest_training_checkpoint": _reported_path(latest_path),
             "best_policy_checkpoint": _reported_path(best_path) if selection else None,
             "metrics_path": _reported_path(files.metrics_path),
         }

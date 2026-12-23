@@ -433,9 +433,7 @@ def load_spread_table_file(path: Path = DEFAULT_SPREAD_TABLE_PATH) -> SpreadTabl
     multi-megabyte artifact per battle would dominate the build cost.
     """
     if not path.exists():
-        raise FileNotFoundError(
-            f"Spread table not found: {path}. Run 'p0-build-spreads --empty' to initialize it."
-        )
+        raise FileNotFoundError(f"Spread table not found: {path}. Run 'bash scripts/init-data.sh'.")
     try:
         payload = orjson.loads(path.read_bytes())
     except (OSError, orjson.JSONDecodeError) as exc:

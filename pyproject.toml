@@ -17,14 +17,7 @@ cpu = ["torch>=2.11"]
 cuda = ["torch>=2.11"]
 
 [project.scripts]
-p0-train = "p0.cli.train:main"
-p0-play = "p0.cli.play:main"
-p0-build-vocab = "p0.cli.build_vocab:main"
-p0-build-spreads = "p0.cli.build_spreads:main"
-p0-replays = "p0.cli.replays:main"
-p0-corpus = "p0.cli.corpus:main"
-p0-eval = "p0.cli.eval:main"
-p0-bc = "p0.cli.bc:main"
+p0 = "p0.cli.main:main"
 
 [build-system]
 requires = ["setuptools>=61.0"]

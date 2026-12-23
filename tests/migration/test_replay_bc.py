@@ -13,7 +13,8 @@ import numpy as np
 import pytest
 import torch
 
-from p0.cli import bc, replays
+from p0.cli import replays
+from p0.cli.main import main
 from p0.format_config import FORMAT
 from p0.model.observation_builder import ObservationBuilder
 from p0.model.resources import default_runtime_resources
@@ -23,7 +24,9 @@ from p0.replays.schema import LabelKind
 from p0.replays.scrape import ReplayFetcher, ScrapeConfig
 from p0.teams.corpus_build import write_corpus_manifest
 from p0.teams.spread_usage import SpreadTable
+from p0.training.bc_runner import evaluate_bc, train_bc
 from p0.training.checkpoint import CheckpointStore
+from p0.training.config import BCConfig
 from tests.migration.conftest import ROOT
 from tests.migration.helpers import correct_indeedee_history
 from tests.team_fixtures import default_test_corpus
@@ -70,7 +73,7 @@ def test_unsupported_event_rejects_the_whole_linked_series():
 
 @pytest.fixture
 def catalog(tmp_path: Path):
-    cache = tmp_path / "cache"
+    cache = tmp_path / "artifacts/replays"
     raw = cache / FORMAT.bo3_format / "raw"
     raw.mkdir(parents=True)
     for path in SERIES.glob("*.json"):
@@ -78,6 +81,18 @@ def catalog(tmp_path: Path):
     fetcher = ReplayFetcher(ScrapeConfig(format_id=FORMAT.bo3_format, cache_dir=cache))
     assert len(fetcher.acquire([])) == 8
     return cache
+
+
+@pytest.fixture
+def local_artifacts(tmp_path, catalog, monkeypatch):
+    # Point the CLI's fixed folders at this test's catalog.
+    find, build = replays.find_replays, replays.build_dataset
+    monkeypatch.setattr(replays, "find_replays", partial(find, cache_dir=catalog))
+    root = tmp_path / "artifacts/datasets"
+    monkeypatch.setattr(
+        replays, "build_dataset", partial(build, cache_dir=catalog, output_dir=root)
+    )
+    return root
 
 
 @pytest.fixture(params=[64, 256])
@@ -90,22 +105,13 @@ def candidate_limit(request, monkeypatch):
     return request.param
 
 
-def test_shards_match_frozen_p0(tmp_path, catalog, capsys, monkeypatch, candidate_limit):
+def test_shards_match_frozen_p0(local_artifacts, capsys, monkeypatch, candidate_limit):
     # Keep the same fallback spread input even on machines with usage exports.
     monkeypatch.setattr(
         "p0.replays.reconstruction.projection.load_spread_table_file",
         lambda: SpreadTable({}, FORMAT.battle_format),
     )
-    replays.main(
-        [
-            "build-shards",
-            "--cache-dir",
-            str(catalog),
-            "--output-dir",
-            str(tmp_path / "datasets"),
-            "--force-reconstruct",
-        ]
-    )
+    assert main(["replays", "build", "--rebuild"]) == 0
     report = json.loads(capsys.readouterr().out)
     assert report["source_games"] == report["accepted_games"] == 8
     assert report["rejected_games"] == 0
@@ -160,29 +166,27 @@ def test_shards_match_frozen_p0(tmp_path, catalog, capsys, monkeypatch, candidat
         }
 
 
-def test_bc_cli_trains_and_loads_on_separate_series(
-    tmp_path, catalog, capsys, monkeypatch, candidate_limit
+def test_bc_trains_and_loads_on_separate_series(
+    tmp_path, local_artifacts, capsys, monkeypatch, candidate_limit
 ):
     from p0.model.config import ModelConfig
 
     monkeypatch.setattr(ModelConfig, "baseline", staticmethod(lambda: ModelConfig(32, 4, 1, 64)))
-    root = tmp_path / "datasets"
-    replays.main(["build-shards", "--cache-dir", str(catalog), "--output-dir", str(root)])
+    assert main(["replays", "build"]) == 0
     report = json.loads(capsys.readouterr().out)
-    config = tmp_path / "bc.yaml"
-    config.write_text(
-        f"enable_optim: false\nbc:\n  dataset_dir: {root}\n  output_dir: {tmp_path / 'bc'}\n  batch_decisions: 32\n"
+    config = BCConfig(
+        dataset_dir=local_artifacts,
+        output_dir=tmp_path / "bc",
+        batch_decisions=32,
+        enable_optim=False,
     )
-    args = ["--config", str(config), "--device", "cpu"]
-    bc.main(["train", "--evaluate-initial", *args])
-    trained = json.loads(capsys.readouterr().out)
+    trained = train_bc(config, device="cpu", evaluate_initial=True)
     assert trained["completed_epoch"] == 1 and trained["final_training"]["updates"] > 0
     best = trained["best_policy_checkpoint"]
     store = CheckpointStore()
     assert store.load_episode(Path(trained["latest_training_checkpoint"])) == 1
     assert store.load_metadata(Path(best))["dataset_id"] == report["dataset_id"]
-    bc.main(["evaluate", *args, "--checkpoint", best, "--split", "test"])
-    evaluated = json.loads(capsys.readouterr().out)
+    evaluated = evaluate_bc(config, Path(best), split="test", device="cpu")
     assert evaluated["dataset_id"] == trained["dataset_id"] == report["dataset_id"]
     for metrics, counts in [
         (trained["initial_training"], (59, 16, 43 if candidate_limit == 256 else 42)),
@@ -201,12 +205,13 @@ def test_replay_to_native_ppo_without_poke_env(tmp_path, catalog):
     config.write_text(
         f"""enable_optim: false
 bc:
-  dataset_dir: {tmp_path / "datasets"}
+  dataset_dir: {tmp_path / "artifacts/datasets"}
   output_dir: {tmp_path / "bc"}
   batch_decisions: 32
 ppo:
   initial_policy_checkpoint: {tmp_path / "bc/bc_best_policy.pt"}
   output_dir: {tmp_path / "ppo"}
+  backend: pikapro
   num_episodes: 10
   n_envs: 1
   rollout_steps: 24
@@ -216,11 +221,10 @@ ppo:
     resume.write_text(
         f"""enable_optim: false
 bc:
-  dataset_dir: {tmp_path / "datasets"}
+  dataset_dir: {tmp_path / "artifacts/datasets"}
   output_dir: {tmp_path / "bc"}
   batch_decisions: 32
   epochs: 2
-  resume_checkpoint: {tmp_path / "bc/bc_latest_training.pt"}
 """
     )
     script = """
@@ -230,23 +234,25 @@ from pathlib import Path
 
 sys.modules["poke_env"] = None
 from p0 import paths
-paths.DEFAULT_PATHS = replace(paths.DEFAULT_PATHS, teams_root=Path.cwd())
-from p0.cli import bc, replays, train
+paths.DEFAULT_PATHS = replace(
+    paths.DEFAULT_PATHS, teams_root=Path.cwd(), artifacts_root=Path.cwd() / "artifacts"
+)
+from p0.cli.main import main
 from p0.model.config import ModelConfig
 ModelConfig.baseline = staticmethod(lambda: ModelConfig(32, 4, 1, 64))
 
-replays.main(["build-shards", "--force-reconstruct", "--cache-dir", sys.argv[1],
-              "--output-dir", str(Path.cwd() / "datasets")])
+config, resume = sys.argv[1:]
+assert main(["replays", "build", "--rebuild"]) == 0
 assert "p0.pikapro.seat" in sys.modules
-for config in sys.argv[2:]:
-    bc.main(["train", "--config", config, "--device", "cpu"])
-assert train.main(["--pikapro", "--config", sys.argv[2]]) == 0
+assert main(["train", "bc", "--config", config]) == 0
+assert main(["train", "bc", "--resume", "--config", resume]) == 0
+assert main(["train", "ppo", "--config", config]) == 0
 assert "p0.pikapro.native" in sys.modules
 assert "p0.runtime.showdown" not in sys.modules
 assert "p0.runtime.poke_env_patches" not in sys.modules
 """
     subprocess.run(
-        [sys.executable, "-c", script, str(catalog), str(config), str(resume)],
+        [sys.executable, "-c", script, str(config), str(resume)],
         cwd=tmp_path,
         env={**os.environ, "CUDA_VISIBLE_DEVICES": ""},
         check=True,

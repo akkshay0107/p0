@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import ExitStack
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import torch.optim as optim
 from torch.amp import GradScaler
@@ -54,13 +54,24 @@ def _close_environments(envs: list[SimEnv | PikaproEnv]) -> None:
             LOGGER.exception("Failed to close a simulation environment cleanly")
 
 
+def _require_same_experiment(config: PPOConfig, path: Path, saved: Mapping[str, Any]) -> None:
+    """Reject a resume that would change the simulator or team pools midway through a run."""
+    for name in ("backend", "reduced_teams"):
+        current = getattr(config, name)
+        if saved.get(name) != current:
+            raise ValueError(
+                f"Checkpoint {path} was trained with ppo.{name}={saved.get(name)!r}, but the "
+                f"config sets {current!r}. Restore the setting, or start a new run with "
+                "ppo.initial_policy_checkpoint"
+            )
+
+
 def run_training(
     config: PPOConfig,
     *,
+    resume: bool = False,
     policy_store: CheckpointStore = DEFAULT_CHECKPOINT_STORE,
     cancel_requested: Callable[[], bool] = lambda: False,
-    reduced: bool = False,
-    pikapro: bool = False,
     teams_root: Path = DEFAULT_PATHS.teams_root,
 ) -> None:
     """
@@ -68,10 +79,9 @@ def run_training(
 
     Arguments:
         config: Validated PPO training configuration.
+        resume: Continue the checkpoint in config.output_dir. The initial policy is then unused.
         policy_store: Checkpoint persistence implementation.
         cancel_requested: Callback polled for cooperative cancellation.
-        pikapro: Use experimental native games without starting Showdown servers.
-        reduced: Sample one seat's teams from the reduced corpus instead of all.
         teams_root: Directory holding the built "all" and "reduced" team pools.
 
     Returns:
@@ -79,16 +89,22 @@ def run_training(
     """
     opponent_source = load_team_corpus(teams_root / "all", FORMAT.bo3_format)
     agent_source = (
-        load_team_corpus(teams_root / "reduced", FORMAT.bo3_format) if reduced else opponent_source
+        load_team_corpus(teams_root / "reduced", FORMAT.bo3_format)
+        if config.reduced_teams
+        else opponent_source
     )
     with training_run(
         policy_store,
         config.checkpoint_path,
         config.output_dir,
         trainer_kind="ppo",
-        source_path=config.resume_checkpoint or config.initial_policy_checkpoint,
-        resume=config.resume_checkpoint is not None,
+        initial_policy=config.initial_policy_checkpoint,
+        resume=resume,
     ) as files:
+        if resume and files.source is not None:
+            _require_same_experiment(
+                config, files.source.path, policy_store.load_metadata(files.source)
+            )
         seed_everything(config.seed)
         resources = default_runtime_resources()
         device = default_device()
@@ -107,7 +123,7 @@ def run_training(
         magnet = Magnet(policy)
         scheduler = PPOScheduler(config)
         start = 0
-        if config.resume_checkpoint is not None and files.source is not None:
+        if resume and files.source is not None:
             start = policy_store.load_training(
                 files.source,
                 policy,
@@ -125,7 +141,7 @@ def run_training(
             envs: list[SimEnv | PikaproEnv] = []
             vector_env = None
             try:
-                if pikapro:
+                if config.backend == "pikapro":
                     for index in range(config.n_envs):
                         envs.append(
                             PikaproEnv(

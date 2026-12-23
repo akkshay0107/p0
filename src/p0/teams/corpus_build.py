@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -19,8 +19,8 @@ from p0.teams.validation import AdmissionResult, validate_many
 def audit_corpus(
     corpus: TeamCorpus,
     *,
-    total_candidates: int | None = None,
-    rejections_by_reason: dict[str, int] | None = None,
+    total_candidates: int,
+    rejections_by_reason: Mapping[str, int],
 ) -> dict[str, Any]:
     """Compute exact content-coverage metrics across all teams in a corpus."""
     species_set: set[str] = set()
@@ -45,12 +45,11 @@ def audit_corpus(
                         move_set.add(PokemonTokenizer.normalize_id(move))
 
     admitted = len(packed_teams)
-    total = admitted if total_candidates is None else total_candidates
     return {
-        "total_candidates": total,
+        "total_candidates": total_candidates,
         "admitted_count": admitted,
-        "rejected_count": total - admitted,
-        "rejections_by_reason": dict(rejections_by_reason or {}),
+        "rejected_count": total_candidates - admitted,
+        "rejections_by_reason": dict(rejections_by_reason),
         "species_coverage": tuple(sorted(species_set)),
         "move_coverage": tuple(sorted(move_set)),
         "item_coverage": tuple(sorted(item_set)),

@@ -422,10 +422,7 @@ class TestCudaTrainingLoops:
             if isinstance(value, (int, float))
         )
 
-        resumed = replace(
-            config, initial_policy_checkpoint=None, resume_checkpoint=config.checkpoint_path
-        )
-        run_training(resumed, teams_root=teams_root)
+        run_training(config, resume=True, teams_root=teams_root)
         final = store.read(config.checkpoint_path)
         assert store.load_episode(final) == 4
         resumed_metrics = [json.loads(line) for line in metrics_path.read_text().splitlines()]

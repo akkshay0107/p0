@@ -49,12 +49,16 @@ def _unit_interval(obj: object, *names: str) -> None:
 # The value head is trained by BC and then by PPO, so both read one gamma.
 DEFAULT_GAMMA = 0.99
 
+# Simulators that can host PPO self-play. Pikapro is experimental.
+PPO_BACKENDS = ("showdown", "pikapro")
+
 # Settings config.yaml may contain. Every other field below keeps its default in code.
 SHARED_YAML_FIELDS = frozenset({"gamma", "seed", "enable_optim"})
 PPO_YAML_FIELDS = frozenset(
     {
         "output_dir",
-        "resume_checkpoint",
+        "backend",
+        "reduced_teams",
         "initial_policy_checkpoint",
         "num_episodes",
         "n_envs",
@@ -69,7 +73,6 @@ BC_YAML_FIELDS = frozenset(
     {
         "dataset_dir",
         "output_dir",
-        "resume_checkpoint",
         "epochs",
         "batch_decisions",
         "learning_rate",
@@ -84,7 +87,8 @@ class PPOConfig:
     """Every value PPO training reads; config.yaml sets the PPO_YAML_FIELDS subset."""
 
     output_dir: Path = Path("artifacts/runs/ppo")
-    resume_checkpoint: Path | None = None
+    backend: str = "showdown"
+    reduced_teams: bool = False
     initial_policy_checkpoint: Path | None = None
     num_episodes: int = 2000
     n_envs: int = 8
@@ -112,10 +116,10 @@ class PPOConfig:
         return self.output_dir / "ppo_checkpoint.pt"
 
     def __post_init__(self) -> None:
-        if self.resume_checkpoint is not None and self.initial_policy_checkpoint is not None:
-            raise ValueError(
-                "ppo.resume_checkpoint and ppo.initial_policy_checkpoint are mutually exclusive"
-            )
+        if self.backend not in PPO_BACKENDS:
+            raise ValueError(f"ppo.backend must be one of {', '.join(PPO_BACKENDS)}")
+        if not isinstance(self.reduced_teams, bool):
+            raise ValueError("ppo.reduced_teams must be true or false")
 
         _positive_ints(
             self,
@@ -179,7 +183,6 @@ class BCConfig:
 
     dataset_dir: Path = Path("artifacts/datasets")
     output_dir: Path = Path("artifacts/checkpoints/bc")
-    resume_checkpoint: Path | None = None
     epochs: int = 1
     batch_decisions: int = 256
     max_chunk_size: int = 1024
@@ -267,10 +270,8 @@ def load_config(config_path: str | Path | None = None) -> GlobalConfig:
         bc = BCConfig(**_section(values, "bc", BC_YAML_FIELDS), **shared)
         bot = BotConfig(**_section(values, "bot", BOT_YAML_FIELDS))
         return GlobalConfig(
-            ppo=_resolve_fields(
-                ppo, {"output_dir", "resume_checkpoint", "initial_policy_checkpoint"}
-            ),
-            bc=_resolve_fields(bc, {"dataset_dir", "output_dir", "resume_checkpoint"}),
+            ppo=_resolve_fields(ppo, {"output_dir", "initial_policy_checkpoint"}),
+            bc=_resolve_fields(bc, {"dataset_dir", "output_dir"}),
             bot=bot,
         )
     except (OSError, OmegaConfBaseException, TypeError, ValueError) as exc:

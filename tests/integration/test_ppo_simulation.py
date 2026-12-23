@@ -220,20 +220,19 @@ from pathlib import Path
 sys.modules["poke_env"] = None
 from p0 import paths
 paths.DEFAULT_PATHS = replace(paths.DEFAULT_PATHS, teams_root=Path.cwd())
-from p0.cli.train import main
+from p0.cli.main import main
 
-assert main(sys.argv[1:]) == 0
+assert main(["train", "ppo", *sys.argv[1:]]) == 0
 assert "p0.runtime.env" in sys.modules
 """
     checkpoint = output / "ppo_checkpoint.pt"
-    for count, source, options in (
-        (10, f"initial_policy_checkpoint: {initial}", []),
-        (11, f"resume_checkpoint: {checkpoint}", ["--reduced"]),
-    ):
+    # The initial policy may stay in the file. A resume continues the run's checkpoint.
+    for count, options in ((10, []), (11, ["--resume"])):
         config.write_text(f"""enable_optim: false
 ppo:
-  {source}
+  initial_policy_checkpoint: {initial}
   output_dir: {output}
+  reduced_teams: true
   num_episodes: {count}
   n_envs: 1
   rollout_steps: 64
