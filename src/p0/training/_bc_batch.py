@@ -1,4 +1,4 @@
-"""Compact behavior-cloning batches and worker-side collation."""
+"""Compact behavior-cloning batches and complete-game updates."""
 
 from __future__ import annotations
 
@@ -8,7 +8,6 @@ from typing import NamedTuple
 
 import torch
 from torch import Tensor
-from torch.utils.data import IterableDataset
 
 from p0.battle.legality import GAME_END_DECISION, action_mask
 from p0.battle.series import SeriesPerspectiveKey
@@ -190,7 +189,7 @@ def collate_bc_batches(
     games: Iterable[ReplayGameChunk],
     batch_decisions: int,
 ) -> Iterator[BCDecisionBatch]:
-    """Batch decisions up to batch_decisions without crossing game boundaries."""
+    """Pack target rows across games, keeping history local to each game."""
     if type(batch_decisions) is not int or batch_decisions <= 0:
         raise ValueError("batch_decisions must be a positive integer")
     windows: list[tuple[ReplayGameChunk, int, int]] = []
@@ -211,30 +210,19 @@ def collate_bc_batches(
         yield _collate_bc_window(windows)
 
 
-class _BCUpdateDataset(IterableDataset):
-    """Group complete games into updates, then split them into model-sized batches."""
+def bc_updates(
+    source: Iterable[ReplayGameChunk], update_decisions: int, chunk_size: int
+) -> Iterator[tuple[BCDecisionBatch, ...]]:
+    """Close updates at game boundaries, retaining one partial tail per epoch."""
+    games: list[ReplayGameChunk] = []
+    decisions = 0
+    for game in source:
+        games.append(game)
+        decisions += game.length
+        if decisions >= update_decisions:
+            yield tuple(collate_bc_batches(games, chunk_size))
+            games = []
+            decisions = 0
 
-    def __init__(
-        self,
-        dataset: Iterable[ReplayGameChunk],
-        update_decisions: int,
-        chunk_size: int,
-    ) -> None:
-        self.dataset = dataset
-        self.update_decisions = update_decisions
-        self.chunk_size = chunk_size
-
-    def __iter__(self) -> Iterator[tuple[BCDecisionBatch, ...]]:
-        games: list[ReplayGameChunk] = []
-        decisions = 0
-
-        for game in self.dataset:
-            games.append(game)
-            decisions += game.length
-            if decisions >= self.update_decisions:
-                yield tuple(collate_bc_batches(games, self.chunk_size))
-                games = []
-                decisions = 0
-
-        if games:
-            yield tuple(collate_bc_batches(games, self.chunk_size))
+    if games:
+        yield tuple(collate_bc_batches(games, chunk_size))

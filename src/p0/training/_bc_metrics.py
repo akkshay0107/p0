@@ -66,21 +66,6 @@ def _ragged_logsumexp(candidate_log_probs: Tensor, offsets: Tensor) -> Tensor:
     )
 
 
-def _policy_loss_sum(
-    marginal_log_probs: Tensor,
-    loss_mask: Tensor,
-) -> tuple[Tensor, Tensor]:
-    """Return the weighted policy numerator and its positive-weight denominator."""
-    loss_weight = loss_mask.sum()
-    # Selection avoids the undefined zero-times-negative-infinity result for UNKNOWN rows.
-    policy_sum = torch.where(
-        loss_mask > 0,
-        -marginal_log_probs * loss_mask,
-        torch.zeros_like(marginal_log_probs),
-    ).sum()
-    return policy_sum, loss_weight
-
-
 def slot_legality_unknown(numerical: Tensor) -> Tensor:
     """Per-decision flag for whether either active slot's legality is unproven."""
     gates = numerical[

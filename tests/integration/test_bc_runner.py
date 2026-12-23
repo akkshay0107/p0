@@ -212,12 +212,26 @@ class TestBCRunner:
         assert first_best.read_bytes() == first_best_bytes
 
         continued = train_bc(
-            replace(first_config, epochs=2, resume_checkpoint=first_latest),
+            replace(
+                first_config,
+                epochs=2,
+                resume_checkpoint=first_latest,
+                learning_rate=1e-5,
+                weight_decay=0.01,
+            ),
             device="cpu",
         )
         assert continued["completed_epoch"] == 2
+        assert continued["final_training"]["learning_rate"] == 1e-5
         continued_artifact = torch.load(first_latest, weights_only=True)
         assert continued_artifact["training_state"]["episode"] == 2
+        old_state = first_artifact["training_state"]["optimizer_state_dict"]["state"]
+        restored = continued_artifact["training_state"]["optimizer_state_dict"]
+        assert restored["param_groups"][0]["lr"] == 1e-5
+        assert restored["param_groups"][0]["weight_decay"] == 0.01
+        assert old_state
+        for key, state in old_state.items():
+            assert restored["state"][key]["step"] == state["step"] + 1
         assert any(
             not torch.equal(before, after)
             for before, after in zip(

@@ -207,12 +207,6 @@ class ReplayGameChunk:
         return SeriesPerspectiveKey(self.series_id, self.canonical_player)
 
 
-def _series_in_split(manifest: SeriesSplitManifest, split: str) -> frozenset[str]:
-    return frozenset(
-        series for series, assigned in manifest.assignments.items() if assigned == split
-    )
-
-
 class LazyReplayDataset(IterableDataset):
     """Stream complete game perspectives while keeping one shard resident."""
 
@@ -252,10 +246,6 @@ class LazyReplayDataset(IterableDataset):
         self.split_manifest = loaded_split
         self._root = self.manifest_path.parent.resolve()
 
-        # Resolving the selection here keeps the streaming loop free of split branching.
-        self._selected_series: frozenset[str] | None = (
-            None if split is None or loaded_split is None else _series_in_split(loaded_split, split)
-        )
         self._accepted_series_ids = tuple(entry.series_id for entry in self.manifest.shards)
         if loaded_split is not None and set(loaded_split.assignments) != set(
             self._accepted_series_ids
@@ -268,36 +258,47 @@ class LazyReplayDataset(IterableDataset):
             raise ValueError("A valid split and split manifest are required")
         dataset = copy(self)
         dataset.split = split
-        dataset._selected_series = _series_in_split(self.split_manifest, split)
         return dataset
 
+    @property
+    def shards(self) -> tuple[ShardIndexEntry, ...]:
+        """Selected whole series in publication order."""
+        if self.split is None:
+            return self.manifest.shards
+        assert self.split_manifest is not None
+        assignments = self.split_manifest.assignments
+        return tuple(
+            entry for entry in self.manifest.shards if assignments[entry.series_id] == self.split
+        )
+
     def __iter__(self) -> Iterator[ReplayGameChunk]:
-        selected = self._selected_series
-        shards = self.manifest.shards
-
-        worker_info = get_worker_info()
-        if worker_info is not None:
-            shards = shards[worker_info.id :: worker_info.num_workers]
-
+        shards = self.shards
+        worker = get_worker_info()
+        if worker is not None:
+            shards = shards[worker.id :: worker.num_workers]
         for entry in shards:
-            if selected is not None and entry.series_id not in selected:
-                continue
-            tensors, summaries = self._load_shard(entry)
-            game_offsets = tensors["game_offsets"].tolist()
-            final_game_numbers: dict[SeriesPerspectiveKey, int] = {}
-            for item in summaries:
-                key = SeriesPerspectiveKey(
-                    str(item["series_id"]),
-                    int(item["canonical_player"]),
-                )
-                final_game_numbers[key] = max(
-                    int(item["game_number"]),
-                    final_game_numbers.get(key, 0),
-                )
-            for game_index, item in enumerate(summaries):
-                series_id = str(item["series_id"])
-                series_key = SeriesPerspectiveKey(series_id, int(item["canonical_player"]))
-                yield self._chunk(
+            yield from self.load_series(entry)
+
+    def load_series(self, entry: ShardIndexEntry) -> tuple[ReplayGameChunk, ...]:
+        """Load one ordered series as a single prefetch unit."""
+        tensors, summaries = self._load_shard(entry)
+        game_offsets = tensors["game_offsets"].tolist()
+        final_game_numbers: dict[SeriesPerspectiveKey, int] = {}
+        for item in summaries:
+            key = SeriesPerspectiveKey(
+                str(item["series_id"]),
+                int(item["canonical_player"]),
+            )
+            final_game_numbers[key] = max(
+                int(item["game_number"]),
+                final_game_numbers.get(key, 0),
+            )
+        games = []
+        for game_index, item in enumerate(summaries):
+            series_id = str(item["series_id"])
+            series_key = SeriesPerspectiveKey(series_id, int(item["canonical_player"]))
+            games.append(
+                self._chunk(
                     tensors,
                     item,
                     game_index,
@@ -305,6 +306,8 @@ class LazyReplayDataset(IterableDataset):
                     game_offsets[game_index + 1],
                     is_series_end=int(item["game_number"]) == final_game_numbers[series_key],
                 )
+            )
+        return tuple(games)
 
     def accepted_series_ids(self) -> tuple[str, ...]:
         """Return series that have games in the shard payloads."""

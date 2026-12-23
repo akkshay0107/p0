@@ -370,6 +370,66 @@ class TestBCTrainer:
         )
         assert trainer.optimizer.state_dict() == before_optimizer
 
+    def test_disabled_value_loss_does_not_step_adam_on_unknown_actions(self) -> None:
+        exact = _chunk([int(LabelKind.EXACT)], [(7, 8)], [0, 1], is_series_end=True)
+        unknown = replace(
+            _chunk([int(LabelKind.UNKNOWN)], [], [0, 0], is_series_end=True),
+            outcome_valid=True,
+        )
+        trainer = BCTrainer(
+            _trainer(exact).policy, (exact,), BCConfig(value_coef=0, enable_optim=False)
+        )
+        assert trainer.train_epoch()["updates"] == 1
+        assert trainer.optimizer.state
+        before = copy.deepcopy(trainer.policy.state_dict())
+        optimizer = copy.deepcopy(trainer.optimizer.state_dict())
+
+        trainer.dataset = (unknown,)
+        metrics = trainer.train_epoch()
+
+        assert metrics["updates"] == 0
+        assert metrics["decisions"] == metrics["games"] == 1
+        torch.testing.assert_close(trainer.policy.state_dict(), before, rtol=0, atol=0)
+        torch.testing.assert_close(trainer.optimizer.state_dict(), optimizer, rtol=0, atol=0)
+
+    def test_chunking_preserves_complete_update_gradients(self) -> None:
+        first, second = _two_game_series(final_board=5.0)
+        # Uneven policy and value counts require independent whole-update denominators.
+        first = replace(first, outcome_valid=True)
+        second = replace(
+            second,
+            loss_mask=torch.tensor([1.0, 0.0]),
+            label_kind=torch.tensor([int(LabelKind.EXACT), int(LabelKind.UNKNOWN)]),
+            candidate_offsets=torch.tensor([0, 1, 1]),
+            candidate_values=second.candidate_values[:1],
+        )
+        policy = build_policy(ModelConfig(64, 4, 1, 128), default_runtime_resources())
+
+        def gradients(size: int) -> dict[str, torch.Tensor]:
+            trainer = BCTrainer(
+                copy.deepcopy(policy),
+                (first, second),
+                BCConfig(batch_decisions=8, max_chunk_size=size, enable_optim=False),
+            )
+            result = {}
+
+            def capture(optimizer, args, kwargs):
+                result.update(
+                    {
+                        name: p.grad.clone()
+                        for name, p in trainer.policy.named_parameters()
+                        if p.grad is not None
+                    }
+                )
+
+            trainer.optimizer.register_step_pre_hook(capture)
+            metrics = trainer.train_epoch()
+            assert metrics["updates"] == 1 and metrics["decisions"] == 5
+            assert result
+            return result
+
+        torch.testing.assert_close(gradients(2), gradients(8))
+
     def test_unknown_policy_labels_with_known_outcome_train_the_value_head(self) -> None:
         game = replace(
             _chunk(

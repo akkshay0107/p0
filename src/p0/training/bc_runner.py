@@ -150,6 +150,10 @@ def train_bc(
                 scaler=trainer.scaler,
             )
 
+            # AdamW restores the old group settings along with its moments.
+            for group in trainer.optimizer.param_groups:
+                group.update(lr=config.learning_rate, weight_decay=config.weight_decay)
+
             if not best_path.is_file():
                 LOGGER.warning(
                     "No best policy exists at %s; the next epoch starts a new selection",
@@ -180,7 +184,7 @@ def train_bc(
                 cancelled = True
                 break
             try:
-                training = trainer.train_epoch()
+                training = trainer.train_epoch(epoch)
             except BCCancelled:
                 cancelled = True
                 break

@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import logging
 import random
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from typing import Any
 
-import numpy as np
 import torch
 from torch import Tensor
 from torch.amp import GradScaler
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, Dataset
 
 from p0.model.policy import MemoryInputs, PolicyNet, PreparedDecision
 from p0.replays.dataset import LazyReplayDataset, ReplayGameChunk
@@ -19,7 +18,7 @@ from p0.runtime.process_context import PROCESS_CONTEXT
 from p0.training._bc_batch import (
     BCDecisionBatch,
     BCGameWindow,
-    _BCUpdateDataset,
+    bc_updates,
     collate_bc_batches,
 )
 from p0.training._bc_history import (
@@ -31,7 +30,6 @@ from p0.training._bc_history import (
 from p0.training._bc_metrics import (
     BCEvaluationMetrics,
     _BCEvaluationAccumulator,
-    _policy_loss_sum,
     _ragged_logsumexp,
     _swap_preview_pair,
     label_masks,
@@ -96,14 +94,6 @@ def _empty_training_totals() -> dict[str, Any]:
     }
 
 
-def _seed_bc_worker(worker_id: int) -> None:
-    """Derive independent Python and NumPy worker streams from Torch's seed."""
-    del worker_id
-    seed = torch.initial_seed() % (2**32)
-    np.random.seed(seed)
-    random.seed(seed)
-
-
 def _discounted_outcome_targets(
     outcome: Tensor,
     decision_index: Tensor,
@@ -128,6 +118,21 @@ def _prepare_value_targets(
         gamma,
     )
     return value_targets, batch.outcome_valid.to(device)
+
+
+class _EpochSeries(Dataset[tuple[ReplayGameChunk, ...]]):
+    """Index whole series so ordered prefetch cannot interleave games."""
+
+    def __init__(self, dataset: LazyReplayDataset, seed: int) -> None:
+        self.dataset = dataset
+        self.entries = list(dataset.shards)
+        random.Random(seed).shuffle(self.entries)
+
+    def __len__(self) -> int:
+        return len(self.entries)
+
+    def __getitem__(self, index: int) -> tuple[ReplayGameChunk, ...]:
+        return self.dataset.load_series(self.entries[index])
 
 
 class BCTrainer:
@@ -165,43 +170,48 @@ class BCTrainer:
             raise ValueError("BC datasets must be re-iterable when epochs is greater than one")
 
         totals = _empty_training_totals()
-        for _ in range(self.config.epochs):
-            epoch_totals = self._train_epoch_totals()
+        for epoch in range(1, self.config.epochs + 1):
+            epoch_totals = self._train_epoch_totals(epoch)
             for key in totals:
                 totals[key] += epoch_totals[key]
         return self._metrics(totals)
 
-    def train_epoch(self) -> dict[str, float | int]:
-        """Train exactly one epoch and return its decision-weighted metrics."""
-        return self._metrics(self._train_epoch_totals())
+    def train_epoch(self, epoch: int = 1) -> dict[str, float | int]:
+        """Use the absolute epoch number so resume preserves the series order."""
+        return self._metrics(self._train_epoch_totals(epoch))
 
-    def _train_epoch_totals(self) -> dict[str, Any]:
+    def _epoch_games(self, epoch: int) -> Iterator[ReplayGameChunk]:
+        dataset = self.dataset
+        if not isinstance(dataset, LazyReplayDataset):
+            if self.config.num_workers:
+                raise ValueError(
+                    "BC num_workers greater than zero requires a worker-sharded LazyReplayDataset"
+                )
+            yield from dataset
+            return
+
+        workers = self.config.num_workers
+        series = DataLoader(
+            _EpochSeries(dataset, self.config.seed + epoch),
+            batch_size=None,
+            num_workers=workers,
+            prefetch_factor=self.config.prefetch_factor if workers else None,
+            multiprocessing_context=PROCESS_CONTEXT if workers else None,
+            generator=torch.Generator().manual_seed(self.config.seed),
+        )
+        for games in series:
+            yield from games
+
+    def _train_epoch_totals(self, epoch: int) -> dict[str, Any]:
         self.policy.train()
         self._series_history.clear()
-
         totals = _empty_training_totals()
         chunk_size = min(self.batch_decisions, self.config.max_chunk_size)
         self.optimizer.zero_grad(set_to_none=True)
-        num_workers = self.config.num_workers
-        if num_workers > 0 and not isinstance(self.dataset, LazyReplayDataset):
-            raise ValueError(
-                "BC num_workers greater than zero requires a worker-sharded LazyReplayDataset"
-            )
-        update_groups = _BCUpdateDataset(self.dataset, self.batch_decisions, chunk_size)
-        source: Iterable[tuple[BCDecisionBatch, ...]] = update_groups
-        if num_workers > 0:
-            source = DataLoader(
-                update_groups,
-                num_workers=num_workers,
-                batch_size=None,
-                prefetch_factor=self.config.prefetch_factor,
-                multiprocessing_context=PROCESS_CONTEXT,
-                worker_init_fn=_seed_bc_worker,
-                generator=torch.Generator().manual_seed(self.config.seed),
-            )
-
         try:
-            for update_batches in source:
+            for update_batches in bc_updates(
+                self._epoch_games(epoch), self.batch_decisions, chunk_size
+            ):
                 if self.cancel_requested():
                     raise BCCancelled("Behavior-cloning training was cancelled")
                 self._train_update(update_batches, totals)
@@ -216,28 +226,27 @@ class BCTrainer:
     ) -> None:
         """Backpropagate and step once for one complete-game update group."""
         active: ActiveGames = {}
-        policy_weight = sum(float(batch.loss_mask.sum()) for batch in batches)
-        value_count = sum(int(batch.outcome_valid.sum()) for batch in batches)
+        weights = [float(batch.loss_mask.sum()) for batch in batches]
+        counts = [
+            int(batch.outcome_valid.sum()) if self.config.value_coef else 0 for batch in batches
+        ]
+        policy_weight, value_count = sum(weights), sum(counts)
+        update_loss = torch.zeros((), device=self.device)
         try:
-            update_loss = sum(
-                self._backward_chunk(batch, active, policy_weight, value_count) for batch in batches
-            )
-
-            grad_norm = 0.0
+            for batch, weight, count in zip(batches, weights, counts, strict=True):
+                update_loss += self._backward_chunk(
+                    batch, active, policy_weight if weight else 0.0, value_count if count else 0
+                )
             if policy_weight or value_count:
-                grad_norm = self._step_optimizer()
-        except Exception:
-            # Drop partial gradients; the caller ends the epoch and clears the history.
+                totals["grad_norm_sum"] += self._step_optimizer()
+                totals["updates"] += 1
+        finally:
             self.optimizer.zero_grad(set_to_none=True)
-            raise
 
         totals["loss"] += update_loss
         totals["loss_weight"] += policy_weight
         totals["decisions"] += sum(batch.decisions for batch in batches)
         totals["games"] += sum(batch.completed_game_count for batch in batches)
-        if policy_weight or value_count:
-            totals["updates"] += 1
-            totals["grad_norm_sum"] += grad_norm
 
     def _metrics(self, totals: dict[str, Any]) -> dict[str, float | int]:
         updates = int(totals["updates"])
@@ -315,7 +324,6 @@ class BCTrainer:
         self.scaler.update()
         if self.scaler.get_scale() < previous_scale:
             raise FloatingPointError("BC update has non-finite gradients and was discarded")
-        self.optimizer.zero_grad(set_to_none=True)
         return float(grad_norm.item())
 
     def _backward_chunk(
@@ -323,54 +331,34 @@ class BCTrainer:
         batch: BCDecisionBatch,
         active: ActiveGames,
         policy_weight: float,
-        effective_value_count: int,
+        value_count: int,
     ) -> Tensor:
-        """
-        Backpropagate one decision chunk and update running totals.
-
-        Label and candidate rules are checked once, when the compiler saves a shard.
-
-        Arguments:
-          batch: Collated CPU batch containing one contiguous set of decisions.
-          active: Unfinished games of the current update.
-          policy_weight: Total policy label weight for the update.
-          effective_value_count: Total valid outcome count for the update.
-
-        Returns:
-          Detached policy-loss numerator. Gradients are accumulated for the update.
-        """
-        loss_mask = batch.loss_mask.to(self.device)
+        """Use whole-update denominators, zero for heads with no targets in this chunk."""
+        policy_sum = torch.zeros((), device=self.device)
         with self.precision.autocast_context(self.device):
-            prepared, action_mask, candidate_values, candidate_offsets, window_tokens = (
-                self._prepare_model_inputs(batch, active)
+            prepared, action_mask, candidates, offsets, window_tokens = self._prepare_model_inputs(
+                batch, active
             )
-            log_probs = self.policy.score_candidates(
-                prepared,
-                action_mask,
-                candidate_values,
-                candidate_offsets,
-                validated=True,
-            )
-            value_predictions = self.policy.critic(prepared.reduced.cls)
-        log_probs = log_probs.float()
-        value_predictions = value_predictions.float()
-        marginal_log_probs = _ragged_logsumexp(log_probs, candidate_offsets)
-        policy_sum, batch_policy_weight = _policy_loss_sum(marginal_log_probs, loss_mask)
-        value_targets, value_mask = _prepare_value_targets(batch, self.device, self._gamma)
-        value_error = value_predictions - value_targets
-        batch_value_count = int(batch.outcome_valid.sum())
-        value_sum = (
-            value_error.square()[value_mask].sum()
-            if batch_value_count
-            else value_predictions.sum() * 0.0
-        )
-        policy_term = policy_sum / policy_weight if policy_weight else policy_sum * 0.0
-        value_term = value_sum / effective_value_count if effective_value_count else value_sum * 0.0
-        total_loss = policy_term + self.config.value_coef * value_term
-        if batch_policy_weight or batch_value_count:
-            if not bool(torch.isfinite(total_loss).item()):
+            loss = policy_sum
+            if policy_weight:
+                log_probs = self.policy.score_candidates(
+                    prepared, action_mask, candidates, offsets, validated=True
+                )
+                mask = batch.loss_mask.to(self.device)
+                marginal = _ragged_logsumexp(log_probs.float(), offsets)
+                # Unknown labels have no candidates and a log probability of -inf.
+                policy_sum = -(marginal.masked_fill(mask == 0, 0.0) * mask).sum()
+                loss = policy_sum / policy_weight
+            if value_count:
+                predictions = self.policy.critic(prepared.reduced.cls).float()
+                targets, valid = _prepare_value_targets(batch, self.device, self._gamma)
+                value_sum = (predictions[valid] - targets[valid]).square().sum()
+                loss = loss + self.config.value_coef * value_sum / value_count
+
+        if policy_weight or value_count:
+            if not bool(torch.isfinite(loss).item()):
                 raise FloatingPointError("BC update has a non-finite loss and was discarded")
-            self.scaler.scale(total_loss).backward()
+            self.scaler.scale(loss).backward()
 
         commit_history_updates(self._series_history, active, batch.windows, window_tokens)
         return policy_sum.detach()

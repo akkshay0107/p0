@@ -12,6 +12,7 @@ from p0.model.factory import build_policy
 from p0.model.resources import default_runtime_resources
 from p0.replays.compile import compile_payloads, write_tensor_shards
 from p0.replays.dataset import LazyReplayDataset
+from p0.training._bc_batch import bc_updates
 from p0.training.bc import BCTrainer
 from p0.training.checkpoint import CheckpointStore
 from p0.training.config import BCConfig
@@ -55,6 +56,51 @@ class TestBCTrainingIntegration:
 
         assert metrics["decisions"] == 8
         assert metrics["games"] == 4
+
+    def test_workers_preserve_series_order_and_single_tail(self, tmp_path: Path) -> None:
+        compiled = compile_payloads(
+            tuple(
+                sample_replay_payload(
+                    f"g-{i}-{j}",
+                    parent=f"s-{i}",
+                    game_number=j,
+                    winner="Bob" if count == 3 and j == 2 else "Alice",
+                )
+                for i, count in enumerate((1, 2, 3, 1))
+                for j in range(1, count + 1)
+            )
+        )
+        built = write_tensor_shards(
+            compiled, tmp_path / "series", created_at="2026-01-01T00:00:00Z"
+        )
+        dataset = LazyReplayDataset(built.manifest_path)
+        policy = build_policy(ModelConfig(32, 4, 1, 64), default_runtime_resources())
+
+        def order(workers: int, epoch: int):
+            trainer = BCTrainer(policy, dataset, BCConfig(num_workers=workers, batch_decisions=10))
+            updates = bc_updates(trainer._epoch_games(epoch), 10, 10)
+            return [
+                [
+                    (w.series_key.series_id, w.game_number, w.series_key.canonical_player)
+                    for batch in update
+                    for w in batch.windows
+                ]
+                for update in updates
+            ]
+
+        serial = order(0, 1)
+        assert order(2, 1) == serial
+        assert [len(group) for group in serial] == [5, 5, 4]
+        assert order(0, 2) != serial
+        rows = [row for group in serial for row in group]
+        series = list(dict.fromkeys(row[0] for row in rows))
+        assert set(series) == set(built.manifest.source_series)
+        assert rows == [
+            (key, game, player)
+            for key in series
+            for game in range(1, len(built.manifest.source_series[key]) + 1)
+            for player in (0, 1)
+        ]
 
     def test_replay_to_series_bc_checkpoint_smoke(self, tmp_path: Path) -> None:
         result = compile_payloads(
