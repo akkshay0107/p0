@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from functools import lru_cache
@@ -13,6 +13,8 @@ from urllib.parse import urlparse
 import orjson
 
 _HREF_PATTERN = re.compile(r"""href=["']([^"']+)["']""", flags=re.IGNORECASE)
+_BESTOF_GAME_PATTERN = re.compile(r"Game\s+(\d+)", flags=re.IGNORECASE)
+_BESTOF_HREF_PATTERN = re.compile(r"""href=["']?/([^"'>]+)""")
 
 
 class ReplaySide(StrEnum):
@@ -93,6 +95,52 @@ def replay_matches_format(item: object, expected: str) -> bool:
     return canonical_format_id(item, expected=expected) == normalize_showdown_id(expected)
 
 
+def _log_lines(value: Mapping[str, Any]) -> list[str] | None:
+    log = value.get("log")
+    if isinstance(log, str):
+        return log.splitlines()
+    if isinstance(log, list) and all(isinstance(line, str) for line in log):
+        return log
+    return None
+
+
+def bestof_metadata_from_lines(lines: Iterable[str]) -> tuple[str | None, int | None]:
+    """Extract parent room and game number from Showdown bestof uhtml lines."""
+    parent: str | None = None
+    game_number: int | None = None
+    for line in lines:
+        parts = line.split("|")
+        if len(parts) < 4 or parts[1] not in {"uhtml", "uhtmlchange"} or parts[2] != "bestof":
+            continue
+        html = "|".join(parts[3:])
+        game_match = _BESTOF_GAME_PATTERN.search(html)
+        if game_match:
+            game_number = int(game_match.group(1))
+        href_match = _BESTOF_HREF_PATTERN.search(html)
+        if href_match:
+            parent = href_match.group(1).removeprefix("battle-")
+    return parent, game_number
+
+
+def extract_parent_room(payload: bytes | Mapping[str, Any]) -> str:
+    """Recover a replay's series parent from JSON fields or bestof log lines."""
+    value: object = payload
+    if isinstance(payload, bytes):
+        try:
+            value = orjson.loads(payload)
+        except (UnicodeDecodeError, orjson.JSONDecodeError):
+            return ""
+    if not isinstance(value, Mapping):
+        return ""
+    raw_parent = value.get("parent", value.get("parentid", value.get("parent_room")))
+    parent = raw_parent if isinstance(raw_parent, str) else ""
+    lines = _log_lines(value)
+    if lines is None:
+        return parent
+    bestof_parent, _ = bestof_metadata_from_lines(lines)
+    return parent if bestof_parent is None else bestof_parent
+
+
 def linked_replay_ids(payload: bytes, *, format_id: str) -> tuple[str, ...]:
     """Extract same-format sibling battle links without interpreting battle state."""
     try:
@@ -101,12 +149,8 @@ def linked_replay_ids(payload: bytes, *, format_id: str) -> tuple[str, ...]:
         return ()
     if not isinstance(value, Mapping):
         return ()
-    log = value.get("log")
-    if isinstance(log, str):
-        lines = log.splitlines()
-    elif isinstance(log, list) and all(isinstance(line, str) for line in log):
-        lines = log
-    else:
+    lines = _log_lines(value)
+    if lines is None:
         return ()
     expected = normalize_showdown_id(format_id)
     links: set[str] = set()
@@ -129,7 +173,9 @@ def _replay_id_matches(replay_id: str, expected: str) -> bool:
 __all__ = [
     "ReplayMemberId",
     "ReplaySide",
+    "bestof_metadata_from_lines",
     "canonical_format_id",
+    "extract_parent_room",
     "linked_replay_ids",
     "normalize_showdown_id",
     "replay_matches_format",

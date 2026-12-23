@@ -20,7 +20,7 @@ from urllib.request import Request, urlopen
 import orjson
 
 from p0.persistence import atomic_output
-from p0.replays.identity import linked_replay_ids, replay_matches_format
+from p0.replays.identity import extract_parent_room, linked_replay_ids, replay_matches_format
 from p0.replays.schema import FetchIndexEntry
 
 LOGGER = logging.getLogger(__name__)
@@ -363,7 +363,7 @@ def _catalog_entry(
         upload_time="" if timestamp is None else timestamp.isoformat(),
         rating=None if rating in (None, "") else int(rating),
         players=tuple(players),
-        parent_room=value.get("parent", value.get("parentid", value.get("parent_room", ""))) or "",
+        parent_room=extract_parent_room(value),
     )
 
 

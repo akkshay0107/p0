@@ -24,10 +24,25 @@ def _write_cached_entry(
     number: int | None = 1,
     rating: int = 1500,
     failure: str | None = None,
+    bestof_only: bool = False,
 ) -> FetchIndexEntry:
     path = f"raw/{replay_id}.json.gz"
+    index_parent = "" if bestof_only else parent
     if failure != "missing_file":
-        body = sample_replay_payload(replay_id, parent=parent, game_number=number)
+        body = sample_replay_payload(
+            replay_id,
+            parent="" if bestof_only else parent,
+            game_number=None if bestof_only else number,
+        )
+        if bestof_only:
+            body.pop("parent", None)
+            if parent:
+                game_number = 1 if number is None else number
+                bestof_line = (
+                    f"|uhtml|bestof|<h2><strong>Game {game_number}</strong> of "
+                    f'<a href="/game-bestof3-{parent}">a best-of-3</a></h2>'
+                )
+                body["log"] = f"{bestof_line}\n{body['log']}"
         if failure == "incomplete_ots":
             lines = str(body["log"]).splitlines()
             for index, line in enumerate(lines):
@@ -38,6 +53,8 @@ def _write_cached_entry(
         elif failure == "missing_terminal":
             lines = str(body["log"]).splitlines()
             body["log"] = "\n".join(line for line in lines if not line.startswith("|win|"))
+        elif failure == "malformed_log":
+            body["log"] = f"{body['log']}\nnot-a-protocol-line"
         elif failure is not None:
             raise AssertionError(f"Unknown failure mode: {failure}")
         (root / path).write_bytes(gzip.compress(json.dumps(body).encode()))
@@ -51,7 +68,7 @@ def _write_cached_entry(
         "2026-01-01T00:00:00Z",
         rating,
         ("Alice", "Bob"),
-        parent,
+        index_parent,
     )
 
 
@@ -130,6 +147,74 @@ class TestReplaySelection:
 
         assert [doc.metadata.replay_id for doc in selected] == ["s2"]
         assert rejected == ["s1"]
+
+    @pytest.mark.parametrize("failing_id", ["a1", "a2"])
+    @pytest.mark.parametrize("failure", ["incomplete_ots", "missing_terminal", "malformed_log"])
+    @pytest.mark.parametrize("reverse_order", [False, True])
+    def test_bestof_log_parent_rejects_whole_series_without_index_parent(
+        self,
+        tmp_path: Path,
+        failing_id: str,
+        failure: str,
+        reverse_order: bool,
+    ) -> None:
+        """Real Showdown replays omit top-level parent and store the series link in |uhtml|bestof|."""
+        root = tmp_path / "replays" / FORMAT.bo3_format
+        (root / "raw").mkdir(parents=True)
+        a1 = _write_cached_entry(
+            root,
+            "a1",
+            parent="a",
+            number=1,
+            failure=failure if failing_id == "a1" else None,
+            bestof_only=True,
+        )
+        a2 = _write_cached_entry(
+            root,
+            "a2",
+            parent="a",
+            number=2,
+            failure=failure if failing_id == "a2" else None,
+            bestof_only=True,
+        )
+        b1 = _write_cached_entry(root, "b1", parent="b", number=1, bestof_only=True)
+        c1 = _write_cached_entry(
+            root, "c1", parent="c", number=1, failure="malformed_log", bestof_only=True
+        )
+        entries = (a2, a1, b1, c1) if reverse_order else (a1, a2, b1, c1)
+        assert all(entry.parent_room == "" for entry in entries)
+
+        selected, rejected = select_series_documents(
+            entries,
+            root,
+            {"a1", "b1"},
+            format_id=FORMAT.bo3_format,
+        )
+
+        assert [doc.metadata.replay_id for doc in selected] == ["b1"]
+        assert rejected == ["a1", "a2"]
+
+    def test_bestof_log_parent_rejects_when_both_games_fail_in_reverse_order(
+        self, tmp_path: Path
+    ) -> None:
+        root = tmp_path / "replays" / FORMAT.bo3_format
+        (root / "raw").mkdir(parents=True)
+        a2 = _write_cached_entry(
+            root, "a2", parent="a", number=2, failure="malformed_log", bestof_only=True
+        )
+        a1 = _write_cached_entry(
+            root, "a1", parent="a", number=1, failure="incomplete_ots", bestof_only=True
+        )
+
+        selected, rejected = select_series_documents(
+            (a2, a1),
+            root,
+            {"a1"},
+            format_id=FORMAT.bo3_format,
+        )
+
+        assert selected == []
+        assert rejected == ["a1", "a2"]
 
 
 class TestReplayCLI:

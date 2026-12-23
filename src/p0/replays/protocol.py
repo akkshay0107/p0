@@ -10,7 +10,6 @@ explicit error instead of silently dropping lines.
 from __future__ import annotations
 
 import logging
-import re
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any, Mapping
@@ -20,6 +19,7 @@ import orjson
 from p0.replays.identity import (
     ReplayMemberId,
     ReplaySide,
+    bestof_metadata_from_lines,
     canonical_format_id,
     normalize_showdown_id,
 )
@@ -476,27 +476,12 @@ def _outcome(metadata: ReplayMetadata, lines: tuple[ProtocolLine, ...]) -> Repla
 
 
 def _bestof_metadata(metadata: ReplayMetadata, lines: tuple[ProtocolLine, ...]) -> ReplayMetadata:
-    parent = metadata.parent_room
-    game_number = metadata.game_number
-    for line in lines:
-        if len(line.parts) < 4 or line.parts[1] not in {"uhtml", "uhtmlchange"}:
-            continue
-        if line.parts[2] != "bestof":
-            continue
-        html = "|".join(line.parts[3:])
-        game_match = re.search(r"Game\s+(\d+)", html, flags=re.IGNORECASE)
-        if game_match:
-            game_number = int(game_match.group(1))
-
-        href_match = re.search(r'href=["\']?/([^"\'>]+)', html)
-        if href_match:
-            candidate = href_match.group(1)
-            parent = candidate.removeprefix("battle-")
-
-    if parent == metadata.parent_room and game_number == metadata.game_number:
+    parent, game_number = bestof_metadata_from_lines(line.raw for line in lines)
+    resolved_parent = metadata.parent_room if parent is None else parent
+    resolved_game = metadata.game_number if game_number is None else game_number
+    if resolved_parent == metadata.parent_room and resolved_game == metadata.game_number:
         return metadata
-
-    return replace(metadata, parent_room=parent, game_number=game_number)
+    return replace(metadata, parent_room=resolved_parent, game_number=resolved_game)
 
 
 def parse_replay_payload(

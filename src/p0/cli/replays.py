@@ -13,6 +13,7 @@ from p0.format_config import FORMAT
 from p0.replays.compile import compile_to_shards
 from p0.replays.dataset import LazyReplayDataset, assign_series_splits, write_split_manifest
 from p0.replays.group import group_replays
+from p0.replays.identity import extract_parent_room
 from p0.replays.protocol import ReplayDocument, ReplayInputContractError, parse_replay_payload
 from p0.replays.schema import FetchIndexEntry
 from p0.replays.scrape import (
@@ -93,12 +94,14 @@ def select_series_documents(
         if entry.replay_id in selected_ids and entry.parent_room
     }
     documents: list[ReplayDocument] = []
-    rejected_ids: set[str] = set()
-    rejected_parents: set[str] = set()
+    failed: list[tuple[str, str]] = []
     for entry in entries:
+        raw: bytes | None = None
+        document: ReplayDocument | None = None
         try:
+            raw = load_raw_replay(raw_root / entry.raw_path)
             document = parse_replay_payload(
-                load_raw_replay(raw_root / entry.raw_path),
+                raw,
                 replay_id=entry.replay_id,
                 format_id=format_id,
             )
@@ -107,12 +110,26 @@ def select_series_documents(
             if document.outcome.terminal_line_index is None:
                 raise ReplayInputContractError("Replay has no terminal protocol line")
             documents.append(document)
+            if entry.replay_id in selected_ids and document.metadata.parent_room:
+                selected_parents.add(document.metadata.parent_room)
         except (OSError, TypeError, ValueError) as exc:
             LOGGER.warning("Skipping unusable replay %s: %s", entry.replay_id, exc)
-            if entry.replay_id in selected_ids or entry.parent_room in selected_parents:
-                rejected_ids.add(entry.replay_id)
-                if entry.parent_room:
-                    rejected_parents.add(entry.parent_room)
+            if document is not None:
+                parent = document.metadata.parent_room or entry.parent_room
+            elif raw is not None:
+                parent = extract_parent_room(raw) or entry.parent_room
+            else:
+                parent = entry.parent_room
+            if entry.replay_id in selected_ids and parent:
+                selected_parents.add(parent)
+            failed.append((entry.replay_id, parent))
+    rejected_ids: set[str] = set()
+    rejected_parents: set[str] = set()
+    for failed_id, failed_parent in failed:
+        if failed_id in selected_ids or (failed_parent and failed_parent in selected_parents):
+            rejected_ids.add(failed_id)
+            if failed_parent:
+                rejected_parents.add(failed_parent)
     # Selecting one game selects its complete cached series, preserving BC history.
     groups = group_replays(documents, format_id=format_id).series
     selected: list[ReplayDocument] = []

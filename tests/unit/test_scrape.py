@@ -51,6 +51,33 @@ class TestReplayScraping:
         assert entries[0].raw_path == f"raw/{replay_id}.json.gz"
         assert read_fetch_index(fetcher.index_path) == tuple(entries)
 
+    def test_fetcher_indexes_parent_room_from_bestof_log_line(self, tmp_path: Path) -> None:
+        """Real Showdown replays omit top-level parent fields and link via |uhtml|bestof|."""
+        replay_id = "gen9stress-1002"
+        parent_id = "game-bestof3-gen9stress-1001"
+        config = ScrapeConfig(
+            format_id="gen9stress", cache_dir=tmp_path, retries=1, rate_limit_per_second=0
+        )
+        raw_path = tmp_path / config.format_id / "raw" / f"{replay_id}.json.gz"
+        raw_path.parent.mkdir(parents=True, exist_ok=True)
+        raw_payload = json.dumps(
+            {
+                "id": replay_id,
+                "format": "gen9stress",
+                "log": (
+                    f'|uhtml|bestof|<h2><strong>Game 1</strong> of <a href="/{parent_id}">'
+                    "a best-of-3</a></h2>\n|turn|1"
+                ),
+            }
+        ).encode()
+        raw_path.write_bytes(gzip.compress(raw_payload, mtime=0))
+
+        fetcher = ReplayFetcher(config)
+        entries = fetcher.acquire((replay_id,))
+
+        assert len(entries) == 1
+        assert entries[0].parent_room == parent_id
+
     def test_fetch_index_rejects_invalid_json(self, tmp_path: Path) -> None:
         index = tmp_path / "index.jsonl"
         index.write_bytes(b"not-json\n")
