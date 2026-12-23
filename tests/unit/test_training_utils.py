@@ -48,7 +48,7 @@ class TestPPOScheduler:
     def test_warmup_and_cosine_decay(self) -> None:
         """Verify linear warmup ramp followed by cosine decay to minimum LR."""
         config = PPOConfig(
-            num_episodes=100,
+            num_updates=100,
             lr=1e-3,
             ramp_up_phase=0.2,
             magnet_alpha=0.05,

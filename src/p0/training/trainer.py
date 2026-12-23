@@ -79,7 +79,7 @@ class PPOTrainer:
         self.collector.vector_env.reset()
         refresh_interval = self.training_config.magnet_refresh_interval
         completed_episode = start_episode
-        for episode in range(start_episode, self.training_config.num_episodes):
+        for episode in range(start_episode, self.training_config.num_updates):
             if self.cancel_requested():
                 self._save(episode)
                 return
@@ -91,7 +91,7 @@ class PPOTrainer:
                 self.collector.refresh_memory()
             trajectories = self.collector.collect_window(
                 self.cancel_requested,
-                finish_series=episode + 1 == self.training_config.num_episodes,
+                finish_series=episode + 1 == self.training_config.num_updates,
             )
             if not trajectories:
                 self._save(episode)

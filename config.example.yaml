@@ -1,9 +1,8 @@
-# Copy this file to config.yaml for a machine-local configuration.
-# Every setting is optional; the values below are the defaults.
+# Copy this file to config.yaml to change any setting on this machine.
+# The file and every setting in it are optional; these are the defaults.
 # Relative paths start at the repository root.
 
 # Shared by BC and PPO.
-gamma: 0.99
 seed: 0
 # Mixed precision and torch.compile on CUDA; no effect on CPU.
 enable_optim: true
@@ -17,12 +16,11 @@ ppo:
   reduced_teams: false
   # Start a new run from these policy weights. `--resume` ignores it.
   initial_policy_checkpoint: null
-  num_episodes: 2000
+  # Total training updates. The learning-rate warmup and decay span all of them.
+  num_updates: 2000
   n_envs: 8
   # Joint requests per worker. Resolve retries and one-sided switches before cutting.
   rollout_steps: 320
-  # Number of player fragments per running KL check group. One step uses the whole window.
-  batch_size: 128
   lr: 0.0003
   entropy_coef: 0.01
   magnet_alpha: 0.03
@@ -34,10 +32,11 @@ bc:
   output_dir: artifacts/checkpoints/bc
   epochs: 1
   batch_decisions: 256
-  learning_rate: 0.0003
+  lr: 0.0003
   num_workers: 0
 
 bot:
+  # Showdown account name. Set SHOWDOWN_PASSWORD in the environment for password login.
   username: Bot
   # Set both URLs to use a remote Showdown server; leave both null for localhost.
   websocket_url: null

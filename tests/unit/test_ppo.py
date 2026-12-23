@@ -125,7 +125,7 @@ class TestPPO:
         reference = deepcopy(policy)
         original_order = tuple(id(trajectory) for trajectory in prepared)
         config = PPOConfig(
-            num_episodes=20,
+            num_updates=20,
             n_envs=1,
             rollout_steps=1,
             batch_size=3,
@@ -192,7 +192,7 @@ class TestPPO:
         optimizer = torch.optim.SGD(policy.parameters(), lr=1e-3)
         magnet = Magnet(policy)
         config = PPOConfig(
-            num_episodes=20,
+            num_updates=20,
             n_envs=1,
             rollout_steps=1,
             batch_size=1,

@@ -26,7 +26,6 @@ async def run_bot(
     checkpoint: Path,
     team_source: TeamCorpus,
     bot: BotConfig,
-    username: str,
     password: str | None,
     *,
     opponent: str | None,
@@ -37,9 +36,9 @@ async def run_bot(
     if password:
         if not bot.authentication_url:
             raise ValueError("Set bot.websocket_url and bot.authentication_url for password login.")
-        client = PasswordClient(username, password, url, bot.authentication_url, player)
+        client = PasswordClient(bot.username, password, url, bot.authentication_url, player)
     else:
-        client = ShowdownClient(username, server=ServerConfig(url), handler=player)
+        client = ShowdownClient(bot.username, server=ServerConfig(url), handler=player)
 
     rng = random.Random()
     async with client:
@@ -58,9 +57,6 @@ def play(
     """Prepare the teams and account, then run the bot. Returns the exit code."""
     try:
         bot = load_config(config_path).bot
-        username = os.getenv("SHOWDOWN_USERNAME", bot.username)
-        if not username.strip():
-            raise ValueError("SHOWDOWN_USERNAME must not be empty.")
         team_source = (
             corpus_from_team_files(team_files, FORMAT.bo3_format)
             if team_files
@@ -76,7 +72,6 @@ def play(
                 checkpoint,
                 team_source,
                 bot,
-                username,
                 os.getenv("SHOWDOWN_PASSWORD") or None,
                 opponent=opponent,
             )

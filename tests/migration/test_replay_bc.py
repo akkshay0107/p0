@@ -212,7 +212,7 @@ ppo:
   initial_policy_checkpoint: {tmp_path / "bc/bc_best_policy.pt"}
   output_dir: {tmp_path / "ppo"}
   backend: pikapro
-  num_episodes: 10
+  num_updates: 10
   n_envs: 1
   rollout_steps: 24
 """

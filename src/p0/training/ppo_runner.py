@@ -135,7 +135,7 @@ def run_training(
         policy = compile_policy(policy, enable=config.enable_optim and device.type == "cuda")
 
         files.start(start)
-        if start >= config.num_episodes:
+        if start >= config.num_updates:
             return
         with ExitStack() as stack:
             envs: list[SimEnv | PikaproEnv] = []

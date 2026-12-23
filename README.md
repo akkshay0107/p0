@@ -24,7 +24,6 @@ git submodule update --init --recursive
 uv python install 3.13
 uv sync --extra cpu
 bash scripts/init-data.sh
-cp config.example.yaml config.yaml
 ```
 
 For a CUDA machine, replace `uv sync --extra cpu` with `uv sync --extra cuda`.
@@ -48,9 +47,10 @@ The pinned Showdown parser reads these files during corpus construction.
 Teams must be legal for Champions VGC Regulation M-D. Team files and generated
 corpus manifests are local inputs and are not included in the repository.
 
-Review [config.example.yaml](config.example.yaml) and adjust your `config.yaml`,
-particularly `ppo.n_envs` and the training budget. `config.yaml` describes the
-experiment and `p0` flags say what to do now. Build the pool and train:
+Training works without a config file. To change a setting, copy
+[config.example.yaml](config.example.yaml) to `config.yaml` and edit it, particularly
+`ppo.n_envs` and the training budget. The file describes the experiment and `p0`
+flags say what to do now. Build the pool and train:
 
 ```bash
 uv run p0 teams build
@@ -83,8 +83,7 @@ A checkpoint restores training state. Restarting creates fresh battles and
 does not replay the uncommitted part of an interrupted rollout.
 
 One optimizer step averages the loss over all new decisions in a window.
-`ppo.batch_size` groups player fragments for running KL checks. Before the
-first step, replay must reproduce the saved probabilities and values. A
+Before the first step, replay must reproduce the saved probabilities and values. A
 proposal over the KL limit gets a smaller step on the first pass or ends
 further passes after a successful step. `post_step_peak_kl` reports the
 largest accepted running KL and `step_halvings` the final accepted reduction
@@ -211,10 +210,11 @@ node pokemon-showdown start --skip-build --no-security 8000
 Then, from the p0 repository root:
 
 ```bash
-SHOWDOWN_USERNAME=MyBot uv run p0 play artifacts/runs/ppo/ppo_checkpoint.pt
+uv run p0 play artifacts/runs/ppo/ppo_checkpoint.pt
 ```
 
-Challenge `MyBot` in the Champions Bo3 format selected by `scripts/init-data.sh`.
+Challenge the account in `bot.username`, by default `Bot`, in the Champions Bo3
+format selected by `scripts/init-data.sh`.
 The bot plays one series at a time until Ctrl-C. It draws teams from `teams/all/`;
 use `--pool reduced` or `--team FILE` for others.
 The `--no-security` setup is for local use. Leave `SHOWDOWN_PASSWORD` unset.
@@ -225,8 +225,8 @@ HTTPS outside loopback. The pinned Pikapro client refuses connections to
 
 An older local `config.yaml` no longer loads: any setting that is not in
 [config.example.yaml](config.example.yaml) is rejected by name. Copy the example file
-again and reapply your values. Values that are no longer settings are fixed in
-`src/p0/training/config.py`.
+again and reapply your values, or delete `config.yaml` to use the defaults. Values that
+are no longer settings are fixed in `src/p0/training/config.py`.
 
 ## Code and development
 

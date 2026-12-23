@@ -29,7 +29,7 @@ from tests.team_fixtures import default_test_corpus
 def test_resume_rejects_a_changed_or_unrecorded_experiment(tmp_path: Path, saved, setting):
     for pool in ("all", "reduced"):
         write_corpus_manifest(default_test_corpus(), tmp_path / pool)
-    config = PPOConfig(output_dir=tmp_path / "run", num_episodes=20, enable_optim=False)
+    config = PPOConfig(output_dir=tmp_path / "run", num_updates=20, enable_optim=False)
     policy = build_policy(ModelConfig(32, 4, 1, 64), default_runtime_resources())
     CheckpointStore().save_training(
         config.checkpoint_path,

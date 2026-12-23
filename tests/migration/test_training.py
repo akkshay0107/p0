@@ -64,7 +64,7 @@ def test_native_training_resumes_without_showdown(
         initial_policy_checkpoint=initial,
         n_envs=2,
         rollout_steps=24,
-        num_episodes=3,
+        num_updates=3,
         ramp_up_phase=0.34,
         ppo_epochs=1,
         enable_optim=False,
@@ -107,7 +107,7 @@ ppo:
   initial_policy_checkpoint: {initial}
   output_dir: {output}
   backend: pikapro
-  num_episodes: 10
+  num_updates: 10
   n_envs: 1
   rollout_steps: 24
 """

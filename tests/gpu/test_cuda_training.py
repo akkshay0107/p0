@@ -141,7 +141,7 @@ class TestCudaTraining:
         ]
         batches = prepare_trajectory_batches(collected, cuda_device, gamma=0.99, gae_lambda=0.95)
         config = PPOConfig(
-            num_episodes=20,
+            num_updates=20,
             n_envs=1,
             rollout_steps=1,
             batch_size=1,
@@ -205,7 +205,7 @@ class TestCudaTraining:
             BCConfig(
                 batch_decisions=2,
                 max_chunk_size=1,
-                learning_rate=1e-3,
+                lr=1e-3,
                 enable_optim=dtype is not torch.float32,
             ),
             device=cuda_device,
@@ -317,7 +317,7 @@ class TestCudaTrainingLoops:
         trainer = BCTrainer(
             policy,
             games,
-            BCConfig(batch_decisions=2, learning_rate=1e-3, epochs=2, enable_optim=True),
+            BCConfig(batch_decisions=2, lr=1e-3, epochs=2, enable_optim=True),
             device=cuda_device,
         )
 
@@ -389,7 +389,7 @@ class TestCudaTrainingLoops:
         config = PPOConfig(
             output_dir=tmp_path / "run",
             initial_policy_checkpoint=initial,
-            num_episodes=4,
+            num_updates=4,
             n_envs=2,
             rollout_steps=8,
             batch_size=256,

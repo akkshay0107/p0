@@ -46,7 +46,7 @@ class TestBCTrainingIntegration:
                 batch_decisions=3,
                 max_chunk_size=3,
                 num_workers=2,
-                learning_rate=1e-3,
+                lr=1e-3,
                 enable_optim=False,
             ),
             device="cpu",
@@ -126,7 +126,7 @@ class TestBCTrainingIntegration:
             dataset,
             BCConfig(
                 batch_decisions=2,
-                learning_rate=1e-3,
+                lr=1e-3,
                 epochs=1,
                 enable_optim=False,
             ),

@@ -63,8 +63,8 @@ class PPOScheduler:
         self.alpha_value = config.magnet_alpha
         self.lr_max = config.lr
         self.lr_min = 0.1 * config.lr
-        self.ramp_up_end = int(config.ramp_up_phase * config.num_episodes)
-        self.decay_len = config.num_episodes - 1 - self.ramp_up_end
+        self.ramp_up_end = int(config.ramp_up_phase * config.num_updates)
+        self.decay_len = config.num_updates - 1 - self.ramp_up_end
 
     def alpha(self, t: int) -> float:
         """Return the magnet loss coefficient at episode t."""

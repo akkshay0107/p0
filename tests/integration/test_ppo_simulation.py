@@ -233,7 +233,7 @@ ppo:
   initial_policy_checkpoint: {initial}
   output_dir: {output}
   reduced_teams: true
-  num_episodes: {count}
+  num_updates: {count}
   n_envs: 1
   rollout_steps: 64
 """)

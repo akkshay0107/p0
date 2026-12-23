@@ -88,7 +88,12 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(title="commands", metavar="COMMAND", required=True)
 
     config = argparse.ArgumentParser(add_help=False)
-    config.add_argument("--config", type=Path, metavar="FILE", help="default: config.yaml")
+    config.add_argument(
+        "--config",
+        type=Path,
+        metavar="FILE",
+        help="default: config.yaml, or the built-in defaults without one",
+    )
 
     teams = commands.add_parser("teams", help="prepare team pools")
     teams_commands = teams.add_subparsers(title="commands", metavar="COMMAND", required=True)

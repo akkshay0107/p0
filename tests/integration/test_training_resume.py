@@ -45,7 +45,7 @@ class TestTrainingResume:
         config = PPOConfig(
             output_dir=tmp_path / "run",
             initial_policy_checkpoint=initial,
-            num_episodes=3,
+            num_updates=3,
             n_envs=1,
             rollout_steps=1,
             batch_size=256,
@@ -100,7 +100,7 @@ class TestTrainingResume:
         config = PPOConfig(
             output_dir=tmp_path / "run",
             initial_policy_checkpoint=initial,
-            num_episodes=3,
+            num_updates=3,
             n_envs=1,
             rollout_steps=220,
             batch_size=256,

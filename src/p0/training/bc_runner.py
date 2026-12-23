@@ -203,7 +203,7 @@ def train_bc(
 
             # AdamW restores the old group settings along with its moments.
             for group in trainer.optimizer.param_groups:
-                group.update(lr=config.learning_rate, weight_decay=config.weight_decay)
+                group.update(lr=config.lr, weight_decay=config.weight_decay)
 
             if any(source_metadata.get(key) != metadata[key] for key in ("dataset_id", "split_id")):
                 LOGGER.warning("BC dataset or split changed. Starting a new best-policy selection.")

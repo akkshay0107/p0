@@ -2,12 +2,20 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
+from omegaconf import OmegaConf
 
+from p0.paths import DEFAULT_PATHS
+from p0.training import config as config_module
 from p0.training.config import (
+    BC_YAML_FIELDS,
+    BOT_YAML_FIELDS,
+    PPO_YAML_FIELDS,
+    SHARED_YAML_FIELDS,
     BCConfig,
     GlobalConfig,
     PPOConfig,
@@ -24,16 +32,35 @@ def write_config(tmp_path: Path, contents: str) -> Path:
 
 
 class TestConfig:
-    def test_load_config_requires_file(self, tmp_path: Path) -> None:
-        """Verify load_config raises FileNotFoundError when the file does not exist."""
+    def test_only_the_default_file_may_be_missing(self, tmp_path: Path, monkeypatch) -> None:
+        monkeypatch.setattr(
+            config_module, "DEFAULT_PATHS", replace(DEFAULT_PATHS, repository_root=tmp_path)
+        )
         with pytest.raises(FileNotFoundError, match="Configuration file not found"):
-            load_config(tmp_path / "missing.yaml")
+            load_config("config.yaml")
+        defaults = load_config()
+        path = write_config(tmp_path, "{}\n")
+        assert defaults == load_config() == load_config(path)
+        # Once the default file exists it is read.
+        write_config(tmp_path, "seed: 7\n")
+        assert load_config().ppo.seed == 7
+
+    def test_example_lists_every_setting_at_its_default(self, tmp_path: Path) -> None:
+        example = ROOT / "config.example.yaml"
+        values = OmegaConf.to_container(OmegaConf.load(example))
+        assert isinstance(values, dict)
+
+        assert load_config(example) == load_config(write_config(tmp_path, "{}\n"))
+        assert set(values) == SHARED_YAML_FIELDS | {"ppo", "bc", "bot"}
+        assert set(values["ppo"]) == PPO_YAML_FIELDS
+        assert set(values["bc"]) == BC_YAML_FIELDS
+        assert set(values["bot"]) == BOT_YAML_FIELDS
 
     def test_empty_file_keeps_every_default(self, tmp_path: Path) -> None:
         config = load_config(write_config(tmp_path, "{}\n"))
 
         assert isinstance(config, GlobalConfig)
-        assert config.ppo.num_episodes == 2000
+        assert config.ppo.num_updates == 2000
         assert config.ppo.gamma == 0.99
         assert config.ppo.backend == "showdown"
         assert config.ppo.reduced_teams is False
@@ -63,14 +90,15 @@ class TestConfig:
         assert config.ppo.magnet_alpha == 0.05
         assert config.ppo.rollout_steps == 320
         assert config.bc.epochs == 3
-        assert config.bc.learning_rate == 3e-4
+        assert config.bc.lr == 3e-4
         assert config.bot.username == "Tester"
 
     def test_shared_settings_reach_both_trainers(self, tmp_path: Path) -> None:
-        """gamma, seed, and enable_optim are written once and read by PPO and BC."""
-        config = load_config(write_config(tmp_path, "gamma: 0.95\nseed: 7\nenable_optim: false\n"))
+        """seed and enable_optim are written once and read by PPO and BC."""
+        config = load_config(write_config(tmp_path, "seed: 7\nenable_optim: false\n"))
 
-        assert (config.ppo.gamma, config.bc.gamma) == (0.95, 0.95)
+        # PPO continues training the value head that BC fitted to discounted returns.
+        assert config.ppo.gamma == config.bc.gamma
         assert (config.ppo.seed, config.bc.seed) == (7, 7)
         assert (config.ppo.enable_optim, config.bc.enable_optim) == (False, False)
 
@@ -86,12 +114,18 @@ class TestConfig:
             ("old evaluation section", "evaluation:\n  seed: 1\n", "unknown root setting"),
             ("ppo value fixed in code", "ppo:\n  clip_range: 0.3\n", "unknown ppo setting"),
             ("bc value fixed in code", "bc:\n  weight_decay: 0.1\n", "unknown bc setting"),
-            ("gamma is a root setting", "bc:\n  gamma: 0.9\n", "unknown bc setting"),
+            ("gamma fixed in code", "gamma: 0.9\n", "unknown root setting"),
+            ("gamma fixed in code for bc", "bc:\n  gamma: 0.9\n", "unknown bc setting"),
+            ("KL check grouping fixed in code", "ppo:\n  batch_size: 64\n", "unknown ppo setting"),
+            ("old update count name", "ppo:\n  num_episodes: 50\n", "unknown ppo setting"),
+            ("old bc rate name", "bc:\n  learning_rate: 0.1\n", "unknown bc setting"),
+            ("blank username", "bot:\n  username: ' '\n", "bot.username must be"),
+            ("missing username", "bot:\n  username: null\n", "bot.username must be"),
             ("seed is a root setting", "ppo:\n  seed: 3\n", "unknown ppo setting"),
             ("bot value fixed in code", "bot:\n  top_p: 0.5\n", "unknown bot setting"),
             ("section is not a mapping", "ppo: 3\n", "ppo must be a mapping"),
             ("false section is not a mapping", "ppo: false\n", "ppo must be a mapping"),
-            ("run too short for warmup", "ppo:\n  num_episodes: 5\n", "too short"),
+            ("run too short for warmup", "ppo:\n  num_updates: 5\n", "too short"),
             (
                 "resume is a command flag",
                 "ppo:\n  resume_checkpoint: a.pt\n",
@@ -148,8 +182,8 @@ class TestConfig:
     @pytest.mark.parametrize(
         ("field", "value"),
         [
-            ("learning_rate", float("nan")),
-            ("learning_rate", float("inf")),
+            ("lr", float("nan")),
+            ("lr", float("inf")),
             ("max_grad_norm", float("nan")),
             ("max_grad_norm", float("inf")),
             ("value_coef", float("nan")),

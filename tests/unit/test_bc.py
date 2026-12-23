@@ -81,7 +81,7 @@ def _trainer(chunk: ReplayGameChunk, *, minibatch_size: int = 2) -> BCTrainer:
         (chunk,),
         BCConfig(
             batch_decisions=minibatch_size,
-            learning_rate=1e-3,
+            lr=1e-3,
             epochs=1,
             num_workers=0,
             enable_optim=False,
@@ -155,7 +155,7 @@ class TestBCTrainer:
             BCConfig(
                 batch_decisions=4,
                 max_chunk_size=4,
-                learning_rate=1e-3,
+                lr=1e-3,
                 enable_optim=False,
             ),
             device="cpu",
@@ -276,7 +276,7 @@ class TestBCTrainer:
         trainer = BCTrainer(
             policy,
             (first, second),
-            BCConfig(batch_decisions=2, learning_rate=1e-3, enable_optim=False),
+            BCConfig(batch_decisions=2, lr=1e-3, enable_optim=False),
             device="cpu",
         )
         before = {
@@ -311,7 +311,7 @@ class TestBCTrainer:
                 BCConfig(
                     batch_decisions=8,
                     max_chunk_size=max_chunk_size,
-                    learning_rate=1e-3,
+                    lr=1e-3,
                     enable_optim=False,
                 ),
                 device="cpu",
@@ -445,7 +445,7 @@ class TestBCTrainer:
         trainer = BCTrainer(
             policy,
             (game,),
-            BCConfig(batch_decisions=2, learning_rate=1e-3, enable_optim=False),
+            BCConfig(batch_decisions=2, lr=1e-3, enable_optim=False),
             device="cpu",
         )
         before = {
@@ -515,7 +515,7 @@ class TestBCTrainer:
         trainer = BCTrainer(
             policy,
             (invalid,),
-            BCConfig(batch_decisions=1, learning_rate=1e-3, enable_optim=False),
+            BCConfig(batch_decisions=1, lr=1e-3, enable_optim=False),
             device="cpu",
         )
         before = {name: value.detach().clone() for name, value in policy.named_parameters()}
@@ -546,7 +546,7 @@ class TestBCTrainer:
         trainer = BCTrainer(
             policy,
             (game,),
-            BCConfig(batch_decisions=1, learning_rate=1e-3, enable_optim=False),
+            BCConfig(batch_decisions=1, lr=1e-3, enable_optim=False),
             device="cpu",
         )
         before = {name: value.detach().clone() for name, value in policy.named_parameters()}

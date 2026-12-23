@@ -129,7 +129,7 @@ class TestBCRunner:
         config = BCConfig(
             batch_decisions=4,
             max_chunk_size=4,
-            learning_rate=1e-3,
+            lr=1e-3,
             epochs=20,
             num_workers=0,
             enable_optim=False,
@@ -200,7 +200,7 @@ class TestBCRunner:
             replace(
                 first_config,
                 epochs=2,
-                learning_rate=1e-5,
+                lr=1e-5,
                 weight_decay=0.01,
             ),
             resume=True,
@@ -380,7 +380,6 @@ class TestBCRunner:
         config_file.write_text(
             json.dumps(
                 {
-                    "gamma": 0.95,
                     # The build output folder; latest.json names the dataset to read.
                     "bc": {"dataset_dir": str(built.manifest_path.parent.parent)},
                 }
@@ -388,11 +387,14 @@ class TestBCRunner:
             encoding="utf-8",
         )
         loaded = evaluate_bc(
-            load_config(config_file).bc, policy_checkpoint, split="validation", device="cpu"
+            replace(load_config(config_file).bc, gamma=0.95),
+            policy_checkpoint,
+            split="validation",
+            device="cpu",
         )
         assert loaded["split"] == "validation"
-        # The top-level gamma reaches BC, and the newest dataset in the folder is used.
-        assert loaded["gamma"] == 0.95
+        # The newest dataset in the folder is used.
+        assert loaded["dataset_id"] == evaluation["dataset_id"]
         assert loaded["checkpoint"] == str(policy_checkpoint)
         assert loaded["metrics"] == evaluation["metrics"]
         with pytest.raises(ValueError, match="test split has no accepted series"):

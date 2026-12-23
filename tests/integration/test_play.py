@@ -32,8 +32,7 @@ class TestPlayCommand:
             await run_bot(
                 checkpoint,
                 default_test_corpus(),
-                BotConfig(),
-                "LocalBot",
+                BotConfig(username="LocalBot"),
                 "test",
                 opponent=None,
             )
@@ -50,7 +49,7 @@ class TestPlayCommand:
         CheckpointStore().save_policy(checkpoint, model_policy)
         team_file.write_text(DEFAULT_TEST_TEAM)
         config_file.write_text(
-            "bot:\n"
+            "bot:\n  username: PlayLifecycleBot\n"
             f"  websocket_url: {json.dumps(showdown_server.websocket_url)}\n"
             f"  authentication_url: {json.dumps(showdown_server.authentication_url)}\n",
             encoding="utf-8",
@@ -87,7 +86,7 @@ class TestPlayCommand:
                     env=os.environ
                     | {
                         "PYTHONPATH": str(tmp_path),
-                        "SHOWDOWN_USERNAME": "PlayLifecycleBot",
+                        "SHOWDOWN_USERNAME": "IgnoredName",
                         "SHOWDOWN_PASSWORD": "",
                     },
                 )

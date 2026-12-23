@@ -155,7 +155,7 @@ class BCTrainer:
         self._gamma = torch.tensor(config.gamma, device=self.device, dtype=torch.float32)
         self.optimizer = optimizer or torch.optim.AdamW(
             self.policy.parameters(),
-            lr=config.learning_rate,
+            lr=config.lr,
             weight_decay=config.weight_decay,
         )
         self.precision = select_optimization_precision(config.enable_optim, self.device)
