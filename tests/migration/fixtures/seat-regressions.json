@@ -1,0 +1,164 @@
+{
+  "teams": [
+    "Beartic||WiseGlasses|SlushRush|earthquake,icebeam|Docile|21,4,12,11,7,10||||50|]Greninja||PoisonBarb|Protean|gunkshot,hyperbeam|Rash|14,19,1,1,6,15||||50|]Metagross||SpellTag|ClearBody|facade,gyroball,sandstorm,shadowclaw|Impish|26,5,1,4,,20|N|||50|]Mr. Mime||Altarianite|Technician|hypnosis,irondefense,lightscreen,quickguard|Bashful|10,8,13,14,2,3||||50|]Simisage||Tatsugirinite|Overgrow|endure,gigadrain,solarblade|Impish|1,11,6,1,4,26||||50|]Slowking||FlameOrb|Oblivious|foulplay,muddywater,waterfall|Modest|23,8,10,19,4,||||50|",
+    "Arcanine||WacanBerry|Justified|burnup,morningsun,scorchingsands,snarl|Serious|5,20,6,1,8,16||||50|]Chimecho||EjectButton|Levitate|healbell,round,thunderwave,wrap|Docile|3,5,25,9,6,15||||50|]Inteleon||SpellTag|Torrent|iceshard,round,swordsdance|Sassy|1,5,6,19,19,||||50|]Milotic||Scraftinite|Competitive|icywind,safeguard,substitute|Impish|24,3,3,8,19,5||||50|]Seviper||Latiasite|Infiltrator|hyperbeam,ironhead,psychicfangs,zenheadbutt|Quirky|4,24,9,7,14,6||||50|]Terrakion||RindoBerry|Justified|protect,quickguard,rest|Docile|5,16,8,14,6,2|N|||50|",
+    "Cobalion||LeppaBerry|Justified|doubleedge,heavyslam,steelbeam|Careful|1,13,,13,9,26|N|||50|]Falinks||Ampharosite|Defiant|facade,payback,throatchop|Naive|4,2,16,5,1,10|N|||50|]Mudsdale||Chimechite|Stamina|earthquake,highhorsepower,superpower|Adamant|9,,14,29,4,4||||50|]Simisage||WiseGlasses|Overgrow|grassknot,hyperbeam,throatchop|Jolly|4,12,3,8,12,8||||50|]Swalot||Garchompite|StickyHold|acidarmor,hyperbeam,thief|Adamant|8,13,3,1,4,1||||50|]Typhlosion|TyphlosionHisui|Pidgeotite|Blaze|bulldoze,firefang,gyroball|Relaxed|,1,8,27,16,10||||50|",
+    "Blastoise||Medichamite|Torrent|earthquake,helpinghand,yawn|Hardy|8,11,22,,4,3||||50|]Cofagrigus||TwistedSpoon|Mummy|destinybond,scaryface|Quiet|1,3,2,26,9,4||||50|]Pelipper||ExpertBelt|KeenEye|liquidation,muddywater,substitute,waterfall|Careful|9,13,26,5,12,||||50|]Persian|PersianAlola|Mawilite|FurCoat|darkpulse,knockoff,payback,switcheroo|Calm|1,16,3,2,5,9||||50|]Rillaboom||RaichuniteX|Overgrow|fakeout,gigaimpact,grassknot|Sassy|10,5,1,23,7,6||||50|]Snorlax||Leek|ThickFat|focuspunch,uproar|Jolly|3,9,5,3,6,3||||50|",
+    "Arcanine|ArcanineHisui|Abomasite|Intimidate|dragonpulse,rockslide|Jolly|8,9,6,3,2,30||||50|]Greninja|GreninjaBond|Salamencite|BattleBond|hydropump,raindance,substitute|Bold|13,5,6,2,7,4|M|||50|]Leafeon||Scizorite|LeafGuard|flail,mudslap|Hardy|13,15,2,11,2,||||50|]Pelipper||GarchompiteZ|KeenEye|uproar,uturn|Mild|2,16,6,3,3,32||||50|]Primarina||ChoiceBand|Torrent|drainingkiss,storedpower,wonderroom|Modest|25,3,,11,19,||||50|]Slowking||ShellBell|Oblivious|dig,endure|Lax|,2,25,15,15,6||||50|",
+    "Altaria||Crabominite|CloudNine|alluringvoice,fireblast|Naive|14,,2,,2,26||||50|]Froslass||Kangaskhanite|CursedBody|disable,nightshade,shadowball,willowisp|Careful|11,5,8,6,16,12|F|||50|]Gengar||Metronome|CursedBody|acidspray,sleeptalk,thunder|Quirky|6,18,4,29,7,1||||50|]Latios||IcyRock|Levitate|chillingwater,liquidation|Adamant|,20,10,,17,11|M|||50|]Meganium||ChilanBerry|Overgrow|hyperbeam,solarblade|Docile|5,8,5,1,4,3||||50|]Sneasler||PoisonBarb|Unburden|acrobatics,sludgewave|Hardy|10,15,1,11,18,7||||50|",
+    "Blastoise||RindoBerry|Torrent|wavecrash,zenheadbutt|Lax|4,13,2,19,26,1||||50|]Ditto||Kangaskhanite|Limber|transform|Calm|14,,17,1,27,6|N|||50|]Kleavor||Emboarite|Swarm|brutalswing,doubleteam,endure,quickattack|Naive|31,6,7,3,7,6||||50|]Palafin||Gengarite|ZerotoHero|hydropump,raindance|Lonely|10,12,8,18,9,8||||50|]Salamence||CharizarditeX|Intimidate|dragoncheer,firespin|Lax|8,7,6,7,6,5||||50|]Stunfisk|StunfiskGalar|ZoomLens|Mimicry|round,suckerpunch|Brave|8,11,6,25,,9||||50|",
+    "Castform||AspearBerry|Forecast|round,snore,substitute,thunder|Lonely|14,3,27,2,10,10||||50|]Cryogonal||Heracronite|Levitate|bind,poisonjab,waterpulse|Naive|9,19,8,,1,10|N|||50|]Ditto||SharpBeak|Imposter|transform|Timid|3,4,17,8,24,8|N|||50|]Furfrou||FocusBand|FurCoat|attract,thunderwave|Lax|10,1,5,5,1,30||||50|]Glaceon||WacanBerry|SnowCloak|gigaimpact,tickle|Adamant|4,3,1,16,32,||||50|]Sableye||Scolipite|Stall|nightshade,shadowpunch|Bold|13,5,8,2,20,4||||50|",
+    "Ditto||MistySeed|Limber|transform|Calm|7,6,18,13,11,8|N|||50|]Palafin||OranBerry|ZerotoHero|focuspunch,grassknot,protect|Rash|4,6,3,6,,12||||50|]Simisage||AirBalloon|Gluttony|crunch,round,trailblaze|Adamant|31,3,9,7,8,5||||50|]Torkoal||Latiasite|WhiteSmoke|irondefense,overheat,round,temperflare|Impish|10,10,9,3,9,13||||50|]Toxapex||BindingBand|Limber|icywind,mudshot,raindance,toxic|Impish|8,14,9,14,3,5||||50|]Typhlosion||GrassySeed|FlashFire|covet,facade,focuspunch|Lax|19,3,1,5,20,3||||50|",
+    "Cinderace||KebiaBerry|Libero|bounce,swordsdance,temperflare|Naughty|7,26,10,10,5,3||||50|]Dedenne||ChopleBerry|CheekPouch|chargebeam,irontail,thunderbolt|Rash|12,3,28,,3,4||||50|]Porygon-Z||KingsRock|Adaptability|round,speedswap,trick|Naughty|8,14,12,12,2,1|N|||50|]Sableye||PechaBerry|Stall|fakeout,lowkick|Naughty|2,2,11,1,15,19||||50|]Sylveon||LeppaBerry|CuteCharm|charm,dazzlinggleam,detect,protect|Impish|4,3,6,,22,10||||50|]Vaporeon||HabanBerry|WaterAbsorb|batonpass,hypervoice,muddywater|Bashful|26,12,5,3,7,6||||50|",
+    "Aegislash||CobaBerry|StanceChange|aerialace,metalsound,slash|Bashful|,,23,,20,13||||50|]Arcanine||SilkScarf|Justified|doubleedge,extremespeed|Naughty|3,2,4,1,10,5||||50|]Archaludon||Scizorite|Stamina|scaryface,steelbeam|Naughty|,3,2,7,29,19||||50|]Eelektross||SilverPowder|Levitate|endure,gastroacid,heavyslam,outrage|Hardy|3,6,14,13,14,1||||50|]Luxray||QuickClaw|Intimidate|chargebeam,sunnyday,thunderfang|Bold|5,14,13,11,10,1||||50|]Roserade||Dragoninite|Technician|energyball,grassyglide,sleeptalk,weatherball|Lax|,10,30,7,8,5||||50|",
+    "Beedrill||Pidgeotite|Sniper|aircutter,drillrun,payback|Naive|9,,16,11,5,10||||50|]Mabosstiff||ChartiBerry|Intimidate|destinybond,facade|Jolly|2,13,2,10,3,3||||50|]Manectric||Eelektrossite|Static|psychicfangs,thunderfang|Careful|2,11,13,9,5,14||||50|]Tsareena||Staraptite|LeafGuard|flail,fling,round|Mild|12,16,2,9,4,19|F|||50|]Tyrantrum||ScopeLens|RockHead|darkpulse,outrage,poisonfang|Mild|6,8,5,3,29,14||||50|]Venusaur||PayapaBerry|Overgrow|curse,ingrain,scaryface,sleeppowder|Hardy|1,11,19,21,5,3||||50|",
+    "Ceruledge||Scolipite|WeakArmor|sleeptalk,swordsdance|Mild|3,7,9,11,29,||||50|]Corviknight||Sceptilite|Pressure|pluck,scaryface|Modest|6,1,15,16,9,15||||50|]Sharpedo||Aggronite|SpeedBoost|assurance,crunch,darkpulse,rocktomb|Calm|9,15,10,25,,1||||50|]Tyrantrum||TangaBerry|RockHead|curse,earthpower,lashout,stealthrock|Gentle|27,25,6,,7,||||50|]Vanilluxe||WiseGlasses|WeakArmor|blizzard,chillingwater,lightscreen,selfdestruct|Sassy|10,1,10,20,6,12||||50|]Wyrdeer||Lopunnite|Intimidate|curse,hyperbeam,thunderwave,trickroom|Careful|23,7,9,8,5,7||||50|",
+    "Ampharos||ZoomLens|Plus|endeavor,focuspunch,magneticflux|Adamant|1,16,1,16,,||||50|]Decidueye||Scolipite|Overgrow|curse,leafblade,spiritshackle|Naive|20,10,6,2,14,9||||50|]Luxray||RaichuniteX|Guts|rest,substitute,throatchop|Docile|5,3,8,11,3,12||||50|]Metagross||WideLens|LightMetal|brutalswing,rocktomb,steelroller,thunderpunch|Naughty|12,3,1,24,11,10|N|||50|]Simipour||Salamencite|Torrent|belch,fakeout|Impish|16,20,7,,2,17||||50|]Zoroark||MirrorHerb|Illusion|dig,lowsweep,nightshade|Quirky|10,8,16,8,14,4||||50|",
+    "Blaziken||Falinksite|SpeedBoost|blastburn,bravebird|Naughty|25,14,2,2,17,3||||50|]Kleavor||SoftSand|Swarm|aerialace,defog|Modest|6,4,5,8,14,17||||50|]Lucario||Drampanite|InnerFocus|bulletpunch,feint,fling|Serious|12,6,2,11,13,3||||50|]Polteageist||Absolite|WeakArmor|gigaimpact,skillswap|Rash|6,8,16,6,1,5|N|||50|]Quaquaval||Blastoisinite|Torrent|coaching,endure|Rash|4,13,5,9,13,17||||50|]Typhlosion|TyphlosionHisui|Blazikenite|Frisk|shadowball,snore|Naive|,24,13,8,13,7||||50|",
+    "Aurorus||AssaultVest|SnowWarning|ironhead,reflect,substitute|Bold|4,14,22,1,17,6||||50|]Clawitzer||RindoBerry|MegaLauncher|aquatail,liquidation,snore|Naughty|7,6,17,14,8,1||||50|]Inteleon||Baxcalibrite|Torrent|icywind,weatherball|Relaxed|,2,25,8,15,8||||50|]Regice||GrassySeed|ClearBody|amnesia,blizzard,endure,flashcannon|Naive|5,17,7,,5,20|N|||50|]Reuniclus||AdrenalineOrb|MagicGuard|focuspunch,grassknot,sleeptalk|Gentle|,19,7,20,5,10||||50|]Sharpedo||ChoiceScarf|SpeedBoost|liquidation,payback,raindance|Rash|7,13,3,2,6,27||||50|",
+    "Kecleon||Floettite|Protean|ancientpower,rockslide,substitute,suckerpunch|Quiet|6,8,23,10,4,5||||50|]Kleavor||Starminite|Sharpness|doublehit,doubleteam,rocktomb|Jolly|6,10,,16,21,5||||50|]Meowscarada||HabanBerry|Protean|foulplay,petalblizzard,thief|Rash|7,29,2,2,1,23||||50|]Pangoro||Glalitite|MoldBreaker|dig,protect|Timid|15,2,6,11,13,19||||50|]Stunfisk||Alakazite|Static|round,spite,uproar|Sassy|10,16,13,19,2,2||||50|]Victreebel||ScopeLens|Gluttony|spitup,weatherball|Brave|1,9,29,,2,2||||50|",
+    "Altaria||Venusaurite|CloudNine|dracometeor,heatwave,roost|Mild|1,9,5,22,12,13||||50|]Dragapult||LucarioniteZ|ClearBody|beatup,dragonclaw,protect|Timid|4,13,28,21,,||||50|]Heliolisk||ScopeLens|SolarPower|agility,morningsun|Sassy|2,,1,27,5,2||||50|]Luxray||BlackBelt|Intimidate|discharge,rest,sunnyday,wildcharge|Naive|,10,19,,11,23||||50|]Mudsdale||Starminite|InnerFocus|lowsweep,megakick,sandtomb|Quirky|7,,13,11,10,21||||50|]Vaporeon||ShucaBerry|Hydration|calmmind,flipturn,waterfall|Mild|10,6,,21,10,7||||50|",
+    "Aurorus||Scraftinite|Refrigerate|discharge,mudshot,thunderbolt|Relaxed|25,2,15,5,12,3||||50|]Decidueye|DecidueyeHisui|Chandelurite|Overgrow|bravebird,round,scaryface|Lonely|7,7,15,16,3,6||||50|]Meganium||BindingBand|Overgrow|curse,hyperbeam,rest|Brave|15,6,8,17,,13||||50|]Scizor||GrassySeed|Swarm|bugbite,doubleedge,pounce,snore|Relaxed|15,3,7,3,,5||||50|]Slowbro||SilkScarf|Regenerator|bodypress,flamethrower,hydropump,psychicnoise|Lax|8,5,3,7,3,19||||50|]Whimsicott||Banettite|Infiltrator|hurricane,psychic,uturn|Gentle|,11,11,28,9,6||||50|",
+    "Forretress||Pyroarite|Overcoat|lunge,toxicspikes|Modest|6,19,7,7,7,1||||50|]Furfrou||Excadrite|FurCoat|dig,psychicfangs|Bashful|3,22,16,8,2,4||||50|]Garchomp||FairyFeather|RoughSkin|brickbreak,rest,sandtomb,stompingtantrum|Impish|14,27,10,2,2,10||||50|]Hatterene||Meowsticite|Healer|lightscreen,powerwhip|Quirky|13,12,9,4,8,7|F|||50|]Tyrantrum||ExpertBelt|StrongJaw|roar,superpower|Jolly|17,10,24,2,12,||||50|]Vaporeon||DragonFang|Hydration|alluringvoice,hypervoice,sleeptalk,weatherball|Mild|15,5,2,10,21,4||||50|",
+    "Cofagrigus||Pinsirite|Mummy|facade,nastyplot,sleeptalk,wonderroom|Calm|4,5,22,17,3,2||||50|]Gholdengo||Steelixite|GoodasGold|electroball,hyperbeam,nastyplot,trick|Brave|6,8,3,30,1,18|N|||50|]Pelipper||QuickClaw|KeenEye|liquidation,surf|Docile|12,21,4,9,5,1||||50|]Runerigus||ChartiBerry|WanderingSpirit|grassknot,powerswap,rest,substitute|Rash|,12,10,23,12,6||||50|]Stunfisk|StunfiskGalar|Excadrite|Mimicry|counter,protect,rocktomb,sludgewave|Naughty|25,2,15,16,1,7||||50|]Thievul||ShucaBerry|Unburden|firstimpression,howl|Bashful|25,10,,23,2,||||50|",
+    "Annihilape||Latiosite|VitalSpirit|acrobatics,curse,doubleedge,torment|Relaxed|,10,15,8,11,15||||50|]Armarouge||Charcoal|WeakArmor|focusblast,wideguard|Quiet|4,3,10,1,3,15||||50|]Gengar||Clefablite|CursedBody|confuseray,foulplay,gigadrain,reflecttype|Brave|30,7,2,1,,17||||50|]Politoed||Heracronite|Damp|amnesia,round|Naughty|11,4,,4,3,10||||50|]Rhyperior||RaichuniteX|Reckless|hammerarm,irontail,shadowclaw|Docile|2,13,4,12,23,2||||50|]Torterra||OccaBerry|ShellArmor|endure,hyperbeam,snore,zenheadbutt|Bashful|8,3,9,24,1,13||||50|",
+    "Ampharos||SharpBeak|Static|paraboliccharge,risingvoltage,sunnyday|Serious|3,11,11,6,,30||||50|]Araquanid||Aggronite|WaterAbsorb|crunch,rest|Rash|8,11,2,9,11,25||||50|]Dragalge||Kangaskhanite|PoisonTouch|focusblast,sludgebomb,thunder|Hasty|3,13,3,9,16,8||||50|]Glimmora||Leftovers|ToxicDebris|explosion,hyperbeam,memento,venoshock|Gentle|14,3,5,1,2,12||||50|]Mamoswine||Excadrite|Oblivious|earthpower,protect,raindance,rockslide|Brave|1,12,14,23,2,14||||50|]Tyranitar||Victreebelite|Unnerve|bodyslam,doubleedge,sandstorm,stoneedge|Modest|16,5,3,4,16,21||||50|",
+    "Audino||IronBall|Regenerator|bodyslam,wish|Gentle|2,2,9,31,11,7||||50|]Gyarados||Beedrillite|Moxie|dive,endeavor,swagger|Timid|3,3,8,11,2,30||||50|]Leafeon||Cameruptite|LeafGuard|alluringvoice,weatherball|Gentle|2,24,7,6,21,4||||50|]Meowscarada||Scizorite|Overgrow|brickbreak,copycat,gigadrain,suckerpunch|Calm|4,7,1,6,8,30||||50|]Pelipper||DampRock|Drizzle|facade,helpinghand,round,swallow|Docile|8,3,30,13,5,7||||50|]Scovillain||RaichuniteY|Moody|bite,leafstorm|Calm|1,15,10,13,15,7||||50|",
+    "Alcremie|AlcremieRubySwirl|AbsoliteZ|SweetVeil|acidarmor,alluringvoice,imprison,psyshock|Rash|1,17,9,27,3,5|F|||50|]Emboar||FairyFeather|Reckless|solarblade,wildcharge|Docile|11,4,28,2,8,10||||50|]Politoed||Heatranite|Drizzle|attract,hypnosis,lowsweep|Quirky|14,5,13,3,17,3||||50|]Polteageist|PolteageistAntique|Delphoxite|CursedBody|batonpass,curse,reflect|Lonely|1,6,18,4,25,6|N|||50|]Roserade||Abomasite|NaturalCure|grassknot,poisonjab,synthesis,uproar|Naughty|9,16,10,2,25,3||||50|]Sandaconda||GrassySeed|ShedSkin|glare,minimize|Naive|4,4,17,19,6,1||||50|",
+    "Flygon||BindingBand|Levitate|bugbuzz,dualwingbeat,earthquake,substitute|Gentle|3,11,21,,5,7||||50|]Gallade||Altarianite|Sharpness|encore,lightscreen,stoneedge|Brave|9,8,3,2,3,15|M|||50|]Grapploct||Meganiumite|Technician|brickbreak,scaryface,seismictoss,suckerpunch|Quirky|3,3,19,26,1,14||||50|]Latias||ColburBerry|Levitate|snore,zenheadbutt|Hasty|4,15,12,5,5,2|F|||50|]Meowscarada||Magnet|Overgrow|brickbreak,sleeptalk,spikes|Bold|12,9,4,16,13,8||||50|]Snorlax||LifeOrb|Immunity|icywind,smackdown|Hardy|9,1,1,7,16,2||||50|",
+    "Corviknight||LeppaBerry|Pressure|aircutter,roost|Mild|15,20,12,4,,7||||50|]Flygon||Altarianite|Levitate|aerialace,uproar|Jolly|23,6,,2,10,19||||50|]Hatterene||Tyranitarite|Healer|psychicterrain,sleeptalk|Naughty|15,16,,3,2,29|F|||50|]Leafeon||ChestoBerry|LeafGuard|round,seedbomb,solarblade|Modest|3,5,22,3,8,12||||50|]Polteageist|PolteageistAntique|LightClay|CursedBody|endure,hyperbeam,reflect,sleeptalk|Quirky|5,1,15,3,1,9|N|||50|]Rillaboom||Malamarite|Overgrow|grassknot,leechseed,round|Gentle|,9,10,6,,30||||50|",
+    "Baxcalibur||OccaBerry|ThermalExchange|dig,snowscape|Adamant|25,20,6,,4,11||||50|]Hippowdon||Falinksite|SandForce|bulldoze,sandtomb,stoneedge|Serious|19,18,4,,7,16||||50|]Incineroar||Sablenite|Intimidate|focusblast,superpower|Quirky|26,10,5,4,12,1||||50|]Scrafty||Banettite|ShedSkin|drainpunch,protect|Brave|13,12,17,,7,17||||50|]Skeledirge||Floettite|Unaware|flamecharge,scorchingsands|Calm|4,12,32,3,4,6||||50|]Slurpuff||HeatRock|Unburden|drainingkiss,mistyexplosion|Serious|2,4,9,2,11,24||||50|",
+    "Basculegion||LifeOrb|SwiftSwim|aquajet,lastrespects,protect,wavecrash|Adamant|32,32,,,,2|M|||50|]Gengar||Gengarite|CursedBody|perishsong,protect,shadowball,sludgebomb|Timid|32,,,32,,2||||50|]Manectric||FocusSash|LightningRod|protect,snarl,thunder,voltswitch|Timid|32,,,32,,2||||50|]Politoed||DampRock|Drizzle|encore,perishsong,protect,weatherball|Calm|32,,17,,17,||||50|]Tsareena||AssaultVest|QueenlyMajesty|highjumpkick,powerwhip,tripleaxel,uturn|Adamant|32,32,,,,2|F|||50|]Vaporeon||SitrusBerry|WaterAbsorb|haze,helpinghand,icebeam,muddywater|Calm|32,,,32,,2||||50|",
+    "Excadrill||FocusSash|SandRush|highhorsepower,ironhead,protect,rockslide|Adamant|32,32,,,,2||||50|]Heatran||LifeOrb|FlashFire|earthpower,flashcannon,heatwave,protect|Modest|32,,,32,,2||||50|]Milotic||SitrusBerry|Competitive|haze,icebeam,protect,scald|Calm|32,,,32,,2||||50|]Pawmot||AssaultVest|IronFist|closecombat,doubleshock,fakeout,icepunch|Jolly|32,32,,,,2||||50|]Salamence||Salamencite|Intimidate|dracometeor,hypervoice,protect,tailwind|Timid|32,,,32,,2||||50|]Tyranitar||Tyranitarite|SandStream|dragondance,knockoff,protect,rockslide|Jolly|32,32,,,,2||||50|",
+    "Delphox||Delphoxite|Blaze|heatwave,nastyplot,protect,psyshock|Timid|32,,,32,,2||||50|]Farigiraf||SitrusBerry|ArmorTail|helpinghand,psychic,thunderbolt,trickroom|Bold|32,,,32,,2||||50|]Gholdengo||LifeOrb|GoodasGold|makeitrain,nastyplot,protect,shadowball|Timid|32,,,32,,2|N|||50|]Regidrago||DragonFang|DragonsMaw|dracometeor,dragonenergy,earthpower,protect|Timid|32,,,32,,2|N|||50|]Staraptor||Staraptite|Intimidate|bravebird,closecombat,protect,roost|Jolly|32,32,,,,2||||50|]Whimsicott||OccaBerry|Prankster|faketears,lightscreen,moonblast,tailwind|Timid|32,,17,,17,||||50|",
+    "Alcremie||SitrusBerry|AromaVeil|dazzlinggleam,decorate,mistyterrain,protect|Bold|32,,17,,17,|F|||50|]Banette||Banettite|CursedBody|disable,shadowsneak,trickroom,willowisp|Brave|32,,17,,17,||||50|]Gyarados||WacanBerry|Intimidate|protect,taunt,thunderwave,waterfall|Jolly|32,,17,,17,||||50|]Pawmot||AirBalloon|IronFist|closecombat,doubleshock,fakeout,revivalblessing|Jolly|32,32,,,,2||||50|]Primarina||MysticWater|LiquidVoice|aquajet,hypervoice,moonblast,protect|Modest|32,,,32,,2||||50|]Salazzle||FocusSash|Oblivious|disable,encore,fakeout,flamethrower|Timid|32,,17,,17,|F|||50|"
+  ],
+  "games": {
+    "typeless": {
+      "matchup": [
+        0,
+        1
+      ],
+      "seed": 16095729874105091355
+    },
+    "trick": {
+      "matchup": [
+        2,
+        3
+      ],
+      "seed": 15280454551382078924
+    },
+    "battle-bond-uproar": {
+      "matchup": [
+        4,
+        5
+      ],
+      "seed": 17647210019852658462
+    },
+    "ally-transform": {
+      "matchup": [
+        5,
+        6
+      ],
+      "seed": 9354907060303828478
+    },
+    "toxic-round": {
+      "matchup": [
+        7,
+        8
+      ],
+      "seed": 7314526901352224391
+    },
+    "gastro-acid": {
+      "matchup": [
+        9,
+        10
+      ],
+      "seed": 10946743245848458089
+    },
+    "sleep": {
+      "matchup": [
+        2,
+        11
+      ],
+      "seed": 17315011758240238242
+    },
+    "illusion-shared-display": {
+      "matchup": [
+        12,
+        13
+      ],
+      "seed": 14180820957129628350
+    },
+    "illusion-mirror-herb": {
+      "matchup": [
+        13,
+        14
+      ],
+      "seed": 4017154864940996733
+    },
+    "terminal-move": {
+      "matchup": [
+        15,
+        16
+      ],
+      "seed": 12752085009569339257
+    },
+    "regenerator": {
+      "matchup": [
+        17,
+        18
+      ],
+      "seed": 17901192343372521949
+    },
+    "wandering-spirit": {
+      "matchup": [
+        19,
+        20
+      ],
+      "seed": 7468519825685781733
+    },
+    "struggle": {
+      "matchup": [
+        15,
+        21
+      ],
+      "seed": 8686747971484924813
+    },
+    "copycat": {
+      "matchup": [
+        22,
+        23
+      ],
+      "seed": 8924055578162160829
+    },
+    "minimize": {
+      "matchup": [
+        24,
+        25
+      ],
+      "seed": 2154763166251901022
+    },
+    "roost-replacement": {
+      "matchup": [
+        26,
+        27
+      ],
+      "seed": 6708102669527615485
+    },
+    "trapped-switch": {
+      "matchup": [
+        28,
+        29
+      ],
+      "seed": 339501167229827792
+    },
+    "revival-blessing": {
+      "matchup": [
+        30,
+        31
+      ],
+      "seed": 8665492666597476887
+    }
+  }
+}

@@ -5,12 +5,11 @@ from urllib.parse import urlparse
 
 import pytest
 import torch
-from poke_env import AccountConfiguration
 
 from p0.model.architecture_contract import SERIES_TOKENS_PER_GAME
 from p0.model.observation_builder import ObservationBuilder
 from p0.model.policy import MemoryInputs
-from p0.runtime.composition import build_sim_env
+from p0.runtime.env import SimEnv
 from p0.training.config import PPOConfig
 from p0.training.rollout import MAX_TRAJECTORY_STEPS, RolloutCollector
 from p0.training.vector_env import ThreadVecEnv
@@ -37,9 +36,9 @@ class TestRolloutCollector:
         torch.manual_seed(7)
         server_port = urlparse(showdown_server.websocket_url).port
         assert server_port is not None
-        env = build_sim_env(
-            account_configuration1=AccountConfiguration("RefreshAgent", None),
-            account_configuration2=AccountConfiguration("RefreshOpponent", None),
+        env = SimEnv(
+            agent_name="RefreshAgent",
+            opponent_name="RefreshOpponent",
             server_port=server_port,
             agent_team_source=default_test_corpus(),
             opponent_team_source=default_test_corpus(),

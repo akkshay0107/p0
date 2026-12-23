@@ -1,5 +1,6 @@
 """Tests for vocabulary generation from the pinned dex."""
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -41,3 +42,13 @@ class TestBuildVocab:
                 tmp_path / "vocab.json",
                 tmp_path / "coverage.json",
             )
+
+    def test_checkpoint_vocabulary_matches_pre_migration_bytes(self, tmp_path: Path) -> None:
+        output = tmp_path / "vocab.json"
+        build(ROOT / "data/champions_dex.json", output)
+        vocab = json.loads(output.read_bytes())
+        assert vocab["abilities"]["slowstart"] == 171
+        assert vocab["volatiles"]["slowstart"] == 173
+        assert hashlib.sha256(output.read_bytes()).hexdigest() == (
+            "79cbaa8f375a56548d6ec83ff9a5bbb57448dfa8382ea1ef6d8b49974ffd9356"
+        )

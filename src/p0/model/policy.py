@@ -643,15 +643,14 @@ class ActorPolicy(nn.Module):
         first_moves = self._compute_move_pointer_keys(k_entity_extended, enc.aux[:, 0])
         first = self._first_pointer(z, shared, first_moves, enc.phase)
         counts = offsets[1:] - offsets[:-1]
-        candidate_batch = torch.repeat_interleave(
-            torch.arange(batch_size, device=enc.tokens.device), counts
-        )
+        candidate_batch = torch.repeat_interleave(counts, output_size=candidate_values.size(0))
+        candidate_phase = enc.phase[candidate_batch]
         first_actions = candidate_values[:, 0]
         candidate_ctx = self._select_action_keys(
             shared,
             first_moves,
             first_actions,
-            enc.phase[candidate_batch],
+            candidate_phase,
             candidate_batch,
         )
         # Sparse labels can have fewer candidates than observations. Project the
@@ -675,19 +674,19 @@ class ActorPolicy(nn.Module):
             self._compute_second_pointer_query(
                 z[candidate_batch],
                 candidate_shared.ally_keys,
-                enc.phase[candidate_batch],
+                candidate_phase,
                 candidate_ctx,
             ),
             candidate_shared,
             second_moves,
-            enc.phase[candidate_batch],
+            candidate_phase,
         )
         candidate_logits = torch.stack((first[candidate_batch], second), dim=1)
         candidate_logits = self._apply_sequential_masks(
             candidate_logits,
             first_actions,
             action_mask[candidate_batch],
-            enc.phase[candidate_batch],
+            candidate_phase,
         )
         return (
             F.log_softmax(candidate_logits, dim=-1)

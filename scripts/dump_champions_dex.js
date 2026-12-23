@@ -136,7 +136,7 @@ const MOVE_DATA_FIELDS = [
 ];
 function normalizedMove(move) {
   const result = pick(move, MOVE_DATA_FIELDS);
-  // poke-env treats these keys' presence as a mechanics marker.
+  // Preserve the resource schema by omitting inactive mechanics flags.
   if (!move.isZ) delete result.isZ;
   if (!move.isMax) delete result.isMax;
   if (!move.noPPBoosts) delete result.noPPBoosts;
@@ -391,6 +391,8 @@ function collectEffectRefs(value, seen = new Set()) {
     const source = Function.prototype.toString.call(fn);
     const patterns = [
       ["effect", /addVolatile\(['"]([^'"]+)/g],
+      // Slow Start announces an ability counter without calling addVolatile.
+      ["effect", /add\(\s*['"]-start['"],\s*\w+,\s*['"]ability: ([^'"]+)['"]/g],
       // A move can announce a one-turn or one-move effect without adding a volatile (Instruct).
       [
         "effect",

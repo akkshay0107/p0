@@ -2,17 +2,12 @@
 
 from __future__ import annotations
 
-import random
 from pathlib import Path
 
 import pytest
-from poke_env import AccountConfiguration, LocalhostServerConfiguration
+from pikapro.showdown import SessionHandler
 
 from p0.evaluation.harness import (
-    EvalMaxBasePowerPlayer,
-    EvalPlayer,
-    EvalRandomPlayer,
-    EvalSimpleHeuristicsPlayer,
     EvaluationHarness,
     MatchupResult,
     create_eval_player,
@@ -22,9 +17,9 @@ from p0.format_config import FORMAT
 from p0.model.config import ModelConfig
 from p0.model.factory import build_policy
 from p0.model.resources import default_runtime_resources
+from p0.rl_player import RLPlayer
 from p0.teams.corpus import TeamCorpus
 from p0.teams.corpus_build import write_corpus_manifest
-from tests.team_fixtures import default_test_corpus
 
 
 class TestEvaluationHarness:
@@ -46,66 +41,21 @@ class TestEvaluationHarness:
 
     def test_create_eval_player_constructs_supported_opponents(self) -> None:
         """Verify create_eval_player instantiates the expected baseline or policy players."""
-        team_source = default_test_corpus()
-        rng = random.Random(42)
-        server_config = LocalhostServerConfiguration
-        account_config = AccountConfiguration("evaluser", None)
-
-        random_player = create_eval_player(
-            "random",
-            team_rng=rng,
-            team_source=team_source,
-            battle_format=FORMAT.bo3_format,
-            server_configuration=server_config,
-            account_configuration=account_config,
-            start_listening=False,
-        )
-        assert isinstance(random_player, EvalRandomPlayer)
-
-        max_power_player = create_eval_player(
-            "max_power",
-            team_rng=rng,
-            team_source=team_source,
-            battle_format=FORMAT.bo3_format,
-            server_configuration=server_config,
-            account_configuration=account_config,
-            start_listening=False,
-        )
-        assert isinstance(max_power_player, EvalMaxBasePowerPlayer)
-
-        heuristics_player = create_eval_player(
-            "simple_heuristics",
-            team_rng=rng,
-            team_source=team_source,
-            battle_format=FORMAT.bo3_format,
-            server_configuration=server_config,
-            account_configuration=account_config,
-            start_listening=False,
-        )
-        assert isinstance(heuristics_player, EvalSimpleHeuristicsPlayer)
-
+        for spec, expected in (
+            ("random", "random"),
+            ("max_power", "max_base_power"),
+            ("simple_heuristics", "simple_heuristics"),
+        ):
+            baseline = create_eval_player(spec, seed=42)
+            assert isinstance(baseline, SessionHandler)
+            assert baseline.policy == expected
+            assert baseline.seed == 42
         policy = build_policy(ModelConfig.baseline(), default_runtime_resources())
-        policy_player = create_eval_player(
-            policy,
-            team_rng=rng,
-            team_source=team_source,
-            battle_format=FORMAT.bo3_format,
-            server_configuration=server_config,
-            account_configuration=account_config,
-            start_listening=False,
-        )
-        assert isinstance(policy_player, EvalPlayer)
-
+        player = create_eval_player(policy, seed=42)
+        assert isinstance(player, RLPlayer)
+        assert player.policy is policy
         with pytest.raises(ValueError, match="Unknown evaluation opponent"):
-            create_eval_player(
-                "unsupported_player",
-                team_rng=rng,
-                team_source=team_source,
-                battle_format=FORMAT.bo3_format,
-                server_configuration=server_config,
-                account_configuration=account_config,
-                start_listening=False,
-            )
+            create_eval_player("unsupported_player", seed=42)
 
     def test_wilson_interval_and_matchup_tuple_serialization(self) -> None:
         """Pin the 95% Wilson interval and serialized tuple fields."""

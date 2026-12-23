@@ -9,21 +9,13 @@ from pathlib import Path
 from typing import Any
 
 import orjson
-from poke_env.teambuilder import Teambuilder
+import pikapro
 
 from p0.contracts import require_dataclass_fields
-from p0.format_config import is_corpus_format_compatible
+from p0.format_config import FORMAT, is_corpus_format_compatible
 
 CORPUS_MANIFEST_NAME = "corpus_manifest.json"
 TEAM_SIZE = 6
-
-
-class _ShowdownTeambuilder(Teambuilder):
-    def yield_team(self) -> str:
-        raise RuntimeError("The parsing helper is not a runtime team builder")
-
-
-SHOWDOWN_TEAMBUILDER = _ShowdownTeambuilder()
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,16 +51,10 @@ class TeamCorpus:
 def pack_showdown_team(text: str) -> str:
     """Convert one six-member Showdown export into the packed team format."""
     try:
-        members = SHOWDOWN_TEAMBUILDER.parse_showdown_team(text)
-        if len(members) != TEAM_SIZE:
-            raise ValueError(f"Expected exactly {TEAM_SIZE} team members")
-        packed = SHOWDOWN_TEAMBUILDER.join_team(members)
-    # The third-party teambuilder exposes several parser exception types;
-    # normalize all of them at this boundary.
-    except Exception as exc:
+        packed = pikapro.pack(text, FORMAT.battle_format)
+    except ValueError as exc:
         raise ValueError("Malformed Showdown team") from exc
-
-    if not packed:
+    if packed.count("]") + 1 != TEAM_SIZE:
         raise ValueError("Malformed Showdown team")
     return packed
 

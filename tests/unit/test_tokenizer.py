@@ -2,13 +2,9 @@
 
 from __future__ import annotations
 
-from poke_env.battle import Pokemon
-from poke_env.battle.move import Move
-from poke_env.battle.pokemon_type import PokemonType
-from poke_env.battle.status import Status
-from poke_env.teambuilder.teambuilder import TeambuilderPokemon
-
 from p0.model.tokenizer import PokemonTokenizer, Resolution
+from p0.pikapro.seat import Move, Name
+from tests.unit.test_observation_builder import ObservationPokemon
 
 
 class TestTokenizerContracts:
@@ -43,7 +39,7 @@ class TestTokenizerContracts:
         assert tokenizer_instance.weathers == {"raindance": 4}
         assert tokenizer_instance.weathers["unknown-weather"] == 0
         assert "unknownweather" not in tokenizer_instance.weathers
-        assert tokenizer_instance.status[Status.BRN] == 5
+        assert tokenizer_instance.status[Name("BRN")] == 5
         assert tokenizer_instance.status["brn"] == 5
         assert tokenizer_instance.status["unknown-status"] == 0
         assert tokenizer_instance.status["UNKNOWN_STATUS"] == 0
@@ -74,7 +70,7 @@ class TestTokenizerContracts:
         assert PokemonTokenizer.normalize_id(None) == ""
 
     def test_tokenizer_domain_objects_and_missing_values(self) -> None:
-        """Verify tokenizer extracts vocabulary IDs from poke-env domain objects (Pokemon, Move, Status, PokemonType, Nature)."""
+        """Verify tokenizer extracts vocabulary IDs from battle views."""
         tokenizer_instance = PokemonTokenizer(
             {
                 "species": {"archaludon": 2, "charizard": 3, "pikachu": 4},
@@ -86,46 +82,40 @@ class TestTokenizerContracts:
                 "status": {"brn": 16, "slp": 17},
             }
         )
-        assert tokenizer_instance.status_id(Status.BRN) == 16
-        assert tokenizer_instance.status_id(Status.SLP) == 17
+        assert tokenizer_instance.status_id(Name("BRN")) == 16
+        assert tokenizer_instance.status_id(Name("SLP")) == 17
         assert tokenizer_instance.status_id(None) == 0
 
-        p1 = Pokemon(gen=9, species="archaludon")
+        p1 = ObservationPokemon("archaludon", "archaludon", None, None, None)
         assert tokenizer_instance.species_id(p1) == 2
 
         assert tokenizer_instance.species_id(None) == 0
 
-        p3 = Pokemon(
-            gen=9,
-            teambuilder=TeambuilderPokemon(species="charizard", ability="intimidate"),
-        )
+        p3 = ObservationPokemon("charizard", "charizard", "intimidate", None, None)
         assert tokenizer_instance.ability_id(p3) == 5
         assert tokenizer_instance.ability_id(None) == 0
 
-        p4 = Pokemon(
-            gen=9,
-            teambuilder=TeambuilderPokemon(species="charizard", item="choicescarf"),
-        )
+        p4 = ObservationPokemon("charizard", "charizard", None, "choicescarf", None)
         assert tokenizer_instance.item_id(p4) == 6
         assert tokenizer_instance.item_id(None) == 0
 
-        assert tokenizer_instance.type_id(PokemonType.FIRE) == 7
-        assert tokenizer_instance.type_id(PokemonType.WATER) == 8
+        assert tokenizer_instance.type_id(Name("FIRE")) == 7
+        assert tokenizer_instance.type_id(Name("WATER")) == 8
         assert tokenizer_instance.type_id(None) == 0
 
-        m1 = Move("closecombat", 9)
+        m1 = Move.from_id("closecombat")
         assert tokenizer_instance.move_id(m1) == 10
-        m_aquajet = Move("aquajet", 9)
+        m_aquajet = Move.from_id("aquajet")
         assert tokenizer_instance.move_id(m_aquajet) == 11
         assert tokenizer_instance.move_id(None) == 0
 
         assert tokenizer_instance.move_type_id(m1) == 9
         assert tokenizer_instance.move_type_id(None) == 0
 
-        m2 = Move("thunderbolt", 9)
+        m2 = Move.from_id("thunderbolt")
         assert tokenizer_instance.move_category_id(m2) == 14
 
-        m3 = Move("protect", 9)
+        m3 = Move.from_id("protect")
         assert tokenizer_instance.move_category_id(m3) == 15
         assert tokenizer_instance.move_category_id(None) == 0
         assert tokenizer_instance.nature_id(None) == 0
@@ -137,10 +127,5 @@ class TestTokenizerContracts:
             ("Jolly", 12),
             ("unknown_nature", 0),
         ):
-            pokemon = Pokemon(
-                gen=9,
-                teambuilder=TeambuilderPokemon(
-                    species="pikachu", nature=nature, evs=[1, 0, 0, 0, 0, 0]
-                ),
-            )
+            pokemon = ObservationPokemon("pikachu", "pikachu", None, None, nature)
             assert tokenizer_instance.nature_id(pokemon) == expected_id

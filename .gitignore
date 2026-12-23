@@ -16,14 +16,8 @@ dist/
 config.yaml
 *.log
 
-# Project Runtime Artifacts & Scratch
+# Project runtime artifacts
 artifacts/
-scratch/
-scratch_docs/
-assets/
-*.tar.gz
-*.whl
-*.zip
 
 # Generated Data Caches
 data/raw/
@@ -31,7 +25,6 @@ data/cache/
 data/*.tmp
 data/*.json
 teams/**/*.txt
-teams/*.txt
 
 # temporary golden replay to use as reference while building the reconstruction pipeline
 src/p0/replays/reconstruction/golden_replays/*.json
@@ -39,6 +32,6 @@ src/p0/replays/reconstruction/golden_replays/*.json
 # Generated corpus manifests
 teams/**/corpus_manifest.json
 
-# Codex
+# Local agent state
 .codex
-.agents/skills/
+/.agents/

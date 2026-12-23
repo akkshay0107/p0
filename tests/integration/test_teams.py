@@ -1,8 +1,7 @@
 import json
 
 import pytest
-from poke_env.data import to_id_str
-from poke_env.teambuilder import Teambuilder
+from pikapro import to_id as to_id_str
 
 from p0.format_config import FORMAT
 from p0.teams.validation import (
@@ -58,21 +57,24 @@ class TestTeamScale:
         assert all(result.packed_team for result in results)
         for variant, result in zip(variants, results, strict=True):
             assert result.packed_team is not None
-            packed_members = Teambuilder.parse_packed_team(result.packed_team)
+            packed_members = result.packed_team.split("]")
             expected_members = {
                 to_id_str(member.species): (member, spread)
                 for member, spread in zip(variant.team.members, variant.spreads, strict=True)
             }
             assert len(packed_members) == 6
             for packed in packed_members:
-                species = packed.species or packed.nickname
+                name, form, item, ability, moves, nature, evs, *_ = packed.split("|")
+                species = form or name
                 assert species is not None
                 member, spread = expected_members.pop(to_id_str(species))
-                assert to_id_str(packed.item or "") == to_id_str(member.item)
-                assert to_id_str(packed.ability or "") == to_id_str(member.ability)
-                assert sorted(packed.moves) == sorted(to_id_str(move) for move in member.moves)
-                assert to_id_str(packed.nature or "") == to_id_str(member.nature)
-                assert packed.evs == list(spread.as_tuple())
+                assert to_id_str(item) == to_id_str(member.item)
+                assert to_id_str(ability) == to_id_str(member.ability)
+                assert sorted(map(to_id_str, moves.split(","))) == sorted(
+                    to_id_str(move) for move in member.moves
+                )
+                assert to_id_str(nature) == to_id_str(member.nature)
+                assert [int(v or 0) for v in evs.split(",")] == list(spread.as_tuple())
             assert not expected_members
 
         payload = json.loads(showdown_payload(variants[0], format_id=FORMAT.bo3_format))

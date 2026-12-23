@@ -9,6 +9,14 @@ from p0.paths import DEFAULT_PATHS
 
 
 class TestInitData:
+    def test_ability_start_announcements_are_legal_effects(self) -> None:
+        dex = json.loads((DEFAULT_PATHS.data_root / "champions_dex.json").read_bytes())
+        assert {"slowstart", "flashfire", "intimidate"} <= set(dex["legality"]["abilities"])
+        effects = dex["legalProtocolEffects"]["effect"]
+        assert "slowstart" in effects
+        assert "flashfire" in effects
+        assert "intimidate" not in effects
+
     def test_wrong_checkout_leaves_completed_data_untouched(self, tmp_path: Path) -> None:
         scripts = tmp_path / "scripts"
         scripts.mkdir()

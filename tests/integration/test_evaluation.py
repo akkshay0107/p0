@@ -1,101 +1,34 @@
 from __future__ import annotations
 
 import asyncio
-import json
-import os
 import random
-import signal
-import socket
-import subprocess
-import time
 
 import pytest
-from poke_env import AccountConfiguration, ServerConfiguration
-from poke_env.player import DefaultBattleOrder
+from pikapro.showdown import ServerConfig, SessionHandler, ShowdownClient
 
-from p0.evaluation.harness import EvalRandomPlayer, EvaluationHarness
+from p0.evaluation.harness import EvaluationHarness
 from p0.format_config import FORMAT
-from p0.paths import DEFAULT_PATHS
-from p0.runtime import poke_env_patches
-from p0.runtime.showdown import allocate_loopback_ports
 from tests.team_fixtures import default_test_corpus
 
 
-@pytest.fixture(scope="module")
-def forced_result_server(showdown_assets, tmp_path_factory: pytest.TempPathFactory):
-    """Run one isolated local server with result commands enabled for tie tests."""
-    del showdown_assets
-    directory = tmp_path_factory.mktemp("forced-results")
-    preload = directory / "allow-forced-results.cjs"
-    config_path = DEFAULT_PATHS.showdown_root / "config/config.js"
-    preload.write_text(
-        f"const config = require({json.dumps(str(config_path))});\n"
-        "config.bindaddress = '127.0.0.1';\n"
-        "const originalStartup = config.startuphook;\n"
-        "config.startuphook = () => {\n"
-        "  if (originalStartup) originalStartup();\n"
-        "  global.Config.groups[' '].forcewin = true;\n"
-        "};\n"
-    )
-    port = allocate_loopback_ports(1)[0]
-    server_log = directory / "showdown.log"
-    with server_log.open("w") as output:
-        process = subprocess.Popen(
-            [
-                "node",
-                "--require",
-                str(preload),
-                "pokemon-showdown",
-                "start",
-                "--no-security",
-                "--skip-build",
-                str(port),
-            ],
-            cwd=DEFAULT_PATHS.showdown_root,
-            stdout=output,
-            stderr=subprocess.STDOUT,
-            start_new_session=True,
-        )
-        try:
-            deadline = time.monotonic() + 20
-            while True:
-                try:
-                    with socket.create_connection(("127.0.0.1", port), timeout=0.2):
-                        break
-                except OSError:
-                    if process.poll() is not None or time.monotonic() >= deadline:
-                        raise RuntimeError(
-                            f"Forced-result Showdown did not start: {server_log.read_text()}"
-                        )
-                    time.sleep(0.05)
-            yield ServerConfiguration(
-                f"ws://127.0.0.1:{port}/showdown/websocket",
-                "https://play.pokemonshowdown.com/action.php?",
-            )
-        finally:
-            if process.poll() is None:
-                os.killpg(process.pid, signal.SIGTERM)
-                process.wait(timeout=5)
-
-
-class _ResultDrivingPlayer(EvalRandomPlayer):
+class _ResultDrivingPlayer(SessionHandler):
     """Send result commands through real child battles on the isolated server."""
 
-    def __init__(self, *, outcomes: tuple[str, ...], **kwargs) -> None:
+    client: ShowdownClient
+
+    def __init__(self, outcomes: tuple[str, ...]) -> None:
         self.outcomes = outcomes
         self.commanded_games: set[str] = set()
-        super().__init__(**kwargs)
+        super().__init__("random")
 
-    async def choose_move(self, battle):  # pyright: ignore[reportIncompatibleMethodOverride]
-        if battle.teampreview or not any(battle.active_pokemon):
-            return DefaultBattleOrder()
-        if battle.battle_tag not in self.commanded_games:
-            index = len(self.commanded_games)
-            self.commanded_games.add(battle.battle_tag)
-            outcome = self.outcomes[index]
-            command = "/forcetie" if outcome == "tie" else f"/forcewin {outcome}"
-            await self.ps_client.send_message(command, battle.battle_tag)
-        return super().choose_move(battle)
+    async def choose(self, rooms):
+        for room in rooms:
+            if room.turn and room.id not in self.commanded_games:
+                outcome = self.outcomes[len(self.commanded_games)]
+                self.commanded_games.add(room.id)
+                command = "/forcetie" if outcome == "tie" else f"/forcewin {outcome}"
+                await self.client.send(command, room.id)
+        return await super().choose(rooms)
 
 
 @pytest.mark.heavy
@@ -123,42 +56,25 @@ class TestEvaluation:
             for outcome in outcomes
         )
         source = default_test_corpus()
-        poke_env_patches.install()
-        first = _ResultDrivingPlayer(
-            outcomes=commands,
-            account_configuration=AccountConfiguration(name_a, None),
-            battle_format=FORMAT.bo3_format,
-            server_configuration=forced_result_server,
-            team_source=source,
-            team_rng=random.Random(0),
-            max_concurrent_battles=1,
-        )
-        second = EvalRandomPlayer(
-            account_configuration=AccountConfiguration(name_b, None),
-            battle_format=FORMAT.bo3_format,
-            server_configuration=forced_result_server,
-            team_source=source,
-            team_rng=random.Random(1),
-            max_concurrent_battles=1,
-        )
-        try:
-            await first.battle_against(second, n_battles=1)
-            parent_a, winner = await asyncio.wait_for(
-                poke_env_patches.wait_for_parent_result(first.ps_client, 1), timeout=30
+        driver = _ResultDrivingPlayer(commands)
+        first = driver.client = ShowdownClient(name_a, server=forced_result_server, handler=driver)
+        second = ShowdownClient(name_b, server=forced_result_server, handler=SessionHandler())
+        async with first, second, asyncio.timeout(30):
+            (a,), (b,) = await asyncio.gather(
+                first.challenge(name_b, FORMAT.bo3_format, source.sample(random.Random(0))),
+                second.accept_challenges(
+                    name_a, team=source.sample(random.Random(1)), format=FORMAT.bo3_format
+                ),
             )
-            parent_b, opponent_winner = await asyncio.wait_for(
-                poke_env_patches.wait_for_parent_result(second.ps_client, 1), timeout=30
-            )
-            assert parent_a == parent_b
-            assert winner == opponent_winner
+            assert a.finished and b.finished
+            assert a.room == b.room
+            assert a.winner == b.winner
             expected = (
                 name_a if expected_winner == "a" else name_b if expected_winner == "b" else None
             )
-            assert winner == expected
-            assert len(first.commanded_games) == len(outcomes)
-        finally:
-            await first.ps_client.stop_listening()
-            await second.ps_client.stop_listening()
+            assert a.winner == expected
+            assert a.tie == b.tie == (expected is None)
+            assert len(driver.commanded_games) == len(outcomes)
 
     @pytest.mark.integration
     @pytest.mark.asyncio
@@ -170,7 +86,6 @@ class TestEvaluation:
         aggregates results per team archetype, and produces a complete dictionary serialization
         containing confidence intervals and metadata suitable for logging.
         """
-        poke_env_patches.install()
 
         harness = EvaluationHarness(
             episodes_per_matchup=1,
@@ -185,7 +100,7 @@ class TestEvaluation:
             policy_b=None,
             team_category="fallback",
             team_source=fallback,
-            server_configuration=showdown_server,
+            server_configuration=ServerConfig(showdown_server.websocket_url),
         )
 
         assert result.policy_a == "RandomA"
@@ -231,13 +146,11 @@ class TestEvaluation:
         policy_side: str,
     ) -> None:
         """Verify live evaluation works symmetrically when the neural policy is player A or player B."""
-        # Assign the model policy to the parametrized player side and leave the other as None (RandomPlayer)
         policy_a = model_policy if policy_side == "a" else None
         policy_b = model_policy if policy_side == "b" else None
         name_a = "ModelA" if policy_a is not None else "RandomA"
         name_b = "ModelB" if policy_b is not None else "RandomB"
 
-        poke_env_patches.install()
         result = await EvaluationHarness(
             episodes_per_matchup=1,
             seed=23,
@@ -248,7 +161,7 @@ class TestEvaluation:
             policy_b=policy_b,
             team_category="fallback",
             team_source=default_test_corpus(),
-            server_configuration=showdown_server,
+            server_configuration=ServerConfig(showdown_server.websocket_url),
         )
 
         assert (result.policy_a, result.policy_b) == (name_a, name_b)
@@ -265,7 +178,6 @@ class TestEvaluation:
     async def test_live_evaluation_matchup_serializes_per_team_outcomes(
         self, showdown_server
     ) -> None:
-        poke_env_patches.install()
         harness = EvaluationHarness(episodes_per_matchup=2, seed=17)
         result = await harness.run_matchup(
             name_a="random-a",
@@ -274,7 +186,7 @@ class TestEvaluation:
             policy_b=None,
             team_category="fallback",
             team_source=default_test_corpus(),
-            server_configuration=showdown_server,
+            server_configuration=ServerConfig(showdown_server.websocket_url),
         )
 
         assert result.total_games == 2
@@ -310,8 +222,7 @@ class TestEvaluation:
         model_policy,
         opponent_type: str,
     ) -> None:
-        """Verify live evaluation completes matchups against MaxBasePowerPlayer and SimpleHeuristicsPlayer."""
-        poke_env_patches.install()
+        """Play the checkpoint against each Pikapro heuristic."""
         harness = EvaluationHarness(episodes_per_matchup=1, seed=42)
         result = await harness.run_matchup(
             name_a="ModelPlayer",
@@ -320,7 +231,7 @@ class TestEvaluation:
             policy_b=opponent_type,
             team_category="test_heuristics",
             team_source=default_test_corpus(),
-            server_configuration=showdown_server,
+            server_configuration=ServerConfig(showdown_server.websocket_url),
         )
 
         assert result.policy_a == "ModelPlayer"
@@ -328,3 +239,24 @@ class TestEvaluation:
         assert result.total_games >= 1
         assert result.wins_a + result.wins_b + result.ties == result.total_games
         assert 0.0 <= result.win_rate_a <= 1.0
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
+    async def test_default_choice_invalidates_evaluation(self, showdown_server, monkeypatch):
+        """Pikapro can finish a game after substituting a default for a failed policy."""
+        choose = SessionHandler.choose
+
+        async def fail_once(self, rooms):
+            monkeypatch.setattr(SessionHandler, "choose", choose)
+            return ["default"]
+
+        monkeypatch.setattr(SessionHandler, "choose", fail_once)
+        with pytest.raises(RuntimeError, match="Showdown handler failed"):
+            await EvaluationHarness(episodes_per_matchup=1).run_matchup(
+                "a",
+                "random",
+                "b",
+                "random",
+                team_source=default_test_corpus(),
+                server_configuration=ServerConfig(showdown_server.websocket_url),
+            )

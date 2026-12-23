@@ -1,16 +1,9 @@
 import asyncio
-from typing import Any, cast
 
 import pytest
-from poke_env import AccountConfiguration, ServerConfiguration
-from poke_env.battle import AbstractBattle, DoubleBattle
-from poke_env.player import RandomPlayer
-from poke_env.player.battle_order import DoubleBattleOrder, ForfeitBattleOrder
 
-from p0.battle.views import TransformedPokemonView
-from p0.format_config import FORMAT
-from p0.runtime import poke_env_patches
-from p0.runtime.poke_env_battle_adapter import battle_view
+from p0.teams.corpus import pack_showdown_team
+from tests.integration.helpers import CapturePlayer, play_games
 
 DITTO_TEAM = """
 Ditto @ Choice Scarf
@@ -122,143 +115,64 @@ Modest Nature
 """
 
 
-class DittoTrackerPlayer(RandomPlayer):
-    def __init__(self, **kwargs: Any):
-        super().__init__(**kwargs)
-        self.saw_transform = False
-        self.transform_observations: list[tuple[str | None, str, str | None, bool]] = []
-        self.transform_move_sets: list[frozenset[str]] = []
-        self.post_mega_observations: list[tuple[str | None, str, str | None, bool]] = []
-        self.error: Exception | None = None
+class ProtectPlayer(CapturePlayer):
+    def __init__(self, mega: bool):
+        self.mega = mega
+        self.observed = []
+        self.moves = []
+        self.after_mega = []
 
-    def teampreview(self, battle: AbstractBattle) -> str:
-        return "/team 1234"
+    async def choose(self, rooms) -> list[str | None]:
+        (room,) = rooms
+        if room.turn >= 2 and not self.mega:
+            self.decide(room)
+            await self.client.send("/forfeit", room.id)
+            return [None]
+        return [self.decide(room)]
 
-    def choose_move(self, battle: AbstractBattle) -> Any:
-        try:
-            view = battle_view(cast(DoubleBattle, battle))
-            for position, active in enumerate(view.active_pokemon):
-                if (
-                    active is not None
-                    and isinstance(active, TransformedPokemonView)
-                    and active.species != "ditto"
-                ):
-                    self.transform_observations.append(
-                        (
-                            active.species,
-                            active.base_species,
-                            active.item,
-                            view.decision.slots[position].can_mega,
-                        )
-                    )
-                    self.transform_move_sets.append(frozenset(active.moves))
-                    if any(
-                        opponent is not None and opponent.species == "charizardmegay"
-                        for opponent in view.opponent_active_pokemon
-                    ):
-                        self.post_mega_observations.append(self.transform_observations[-1])
-                    assert active.moves
-                    self.saw_transform = True
-                    break
-        except Exception as exc:
-            # Preserve callback failures so the async battle can finish and report them in the test.
-            if self.error is None:
-                self.error = exc
-
-        if battle.turn >= 2:
-            return ForfeitBattleOrder()
-        if isinstance(battle, DoubleBattle):
-            orders = [
-                next(
-                    candidate
-                    for candidate in slot
-                    if getattr(candidate.order, "id", "") == "protect"
+    def decide(self, room):
+        seat = room.state.seat
+        seat.consume()
+        if seat.teampreview:
+            return "team 1234"
+        assert room.request is not None
+        orders = []
+        for position, active in enumerate(seat.active_pokemon):
+            slot = seat.decision.slots[position]
+            if active.is_transformed and active.species != "ditto":
+                self.observed.append(
+                    (active.species, active.base_species, active.item, slot.can_mega)
                 )
-                for slot in battle.valid_orders
-            ]
-            return DoubleBattleOrder(orders[0], orders[1])
-        return super().choose_move(battle)
-
-
-class MegaCharizardPlayer(RandomPlayer):
-    def teampreview(self, battle: AbstractBattle) -> str:
-        return "/team 1234"
-
-    def choose_move(self, battle: AbstractBattle) -> Any:
-        if not isinstance(battle, DoubleBattle):
-            return super().choose_move(battle)
-        orders = [
-            next(
-                candidate
-                for candidate in slot
-                if getattr(candidate.order, "id", "") == "protect" and not candidate.mega
+                self.moves.append(frozenset(active.moves))
+                if any(
+                    foe and foe.species == "charizardmegay" for foe in seat.opponent_active_pokemon
+                ):
+                    self.after_mega.append(self.observed[-1])
+                assert active.moves
+            move = next(
+                i
+                for i, m in enumerate(room.request["active"][position]["moves"], 1)
+                if m["id"] == "protect"
             )
-            for slot in battle.valid_orders
-        ]
-
-        for position, active in enumerate(battle.active_pokemon):
-            if (
-                active is None
-                or active.base_species != "charizard"
-                or not battle.can_mega_evolve[position]
-            ):
-                continue
-
-            mega_order = next(
-                (
-                    candidate
-                    for candidate in battle.valid_orders[position]
-                    if candidate.mega and getattr(candidate.order, "id", "") == "protect"
-                ),
-                None,
-            )
-            if mega_order is None:
-                continue
-
-            orders[position] = mega_order
-            return DoubleBattleOrder(orders[0], orders[1])
-
-        return DoubleBattleOrder(orders[0], orders[1])
+            mega = self.mega and active.base_species == "charizard" and slot.can_mega
+            orders.append(f"move {move}" + (" mega" if mega else ""))
+        return ", ".join(orders)
 
 
 class TestDitto:
     @pytest.mark.integration
     @pytest.mark.heavy
     @pytest.mark.asyncio
-    async def test_live_ditto_transform_proxy_integration(
-        self,
-        showdown_server: ServerConfiguration,
-    ) -> None:
-        """Verify live capture correctly wraps a transformed Ditto with the TransformedPokemonView on a real server."""
-        poke_env_patches.install()
-
-        first = DittoTrackerPlayer(
-            account_configuration=AccountConfiguration("DittoTrackerA", None),
-            battle_format=FORMAT.battle_format,
-            server_configuration=showdown_server,
-            team=DITTO_TEAM,
-            max_concurrent_battles=1,
+    async def test_live_ditto_transform_proxy_integration(self, showdown_server):
+        first, second = ProtectPlayer(False), ProtectPlayer(True)
+        teams = tuple(map(pack_showdown_team, (DITTO_TEAM, OPPONENT_TEAM)))
+        await asyncio.wait_for(
+            play_games(
+                showdown_server, first, second, teams, names=("DittoTrackerA", "DittoTrackerB")
+            ),
+            timeout=60.0,
         )
-        second = MegaCharizardPlayer(
-            account_configuration=AccountConfiguration("DittoTrackerB", None),
-            battle_format=FORMAT.battle_format,
-            server_configuration=showdown_server,
-            team=OPPONENT_TEAM,
-            max_concurrent_battles=1,
-        )
-
-        try:
-            await asyncio.wait_for(first.battle_against(second, n_battles=1), timeout=60.0)
-        finally:
-            await first.ps_client.stop_listening()
-            await second.ps_client.stop_listening()
-
-        if first.error is not None:
-            raise first.error
-
-        assert first.saw_transform, "Did not observe a transform proxy during the battle"
-        assert ("charizard", "charizard", "choicescarf", False) in first.transform_observations
-        assert ("charizard", "charizard", "choicescarf", False) in first.post_mega_observations
-        assert frozenset({"heatwave", "solarbeam", "protect", "weatherball"}) in (
-            first.transform_move_sets
-        )
+        assert first.observed
+        assert ("charizard", "charizard", "choicescarf", False) in first.observed
+        assert ("charizard", "charizard", "choicescarf", False) in first.after_mega
+        assert frozenset({"heatwave", "solarbeam", "protect", "weatherball"}) in first.moves

@@ -1,0 +1,56 @@
+--- a/crates/pikapro/src/resolve/targeting.rs
++++ b/crates/pikapro/src/resolve/targeting.rs
+@@ -217,18 +217,13 @@
+ ) -> (Targets, Option<Position>) {
+     let mut targets = Targets::new();
+     let foe = user.side.foe();
+-    // The Champions mod's leaves a commanding Tatsugiri out of its side's
+-    // `alliesAndSelf()`, `adjacentAllies()` and `adjacentFoes()` (not out of
+-    // `foes(true)`).
+-    let not_commanding = |battle: &Battle, mut list: Targets| {
+-        list.retain(|&p| !commanding_skipped(battle, p));
+-        list
+-    };
++    // Champions excludes a commanding Tatsugiri from random target
++    // selection, but getMoveTargets still includes it for spread attacks.
+     match data.target {
+         MoveTarget::All | MoveTarget::FoeSide | MoveTarget::AllySide | MoveTarget::AllyTeam => {
+             // Field and side moves: `alliesAndSelf()` and/or `foes(true)`.
+             if !matches!(data.target, MoveTarget::FoeSide) {
+-                not_commanding(battle, live_on(battle, user.side)).iter().for_each(|&p| targets.push(p));
++                live_on(battle, user.side).iter().for_each(|&p| targets.push(p));
+             }
+             if !matches!(data.target, MoveTarget::AllySide | MoveTarget::AllyTeam) {
+                 (0..battle.format.active_per_side() as u8)
+@@ -241,13 +236,13 @@
+         }
+         MoveTarget::AllAdjacent | MoveTarget::AllAdjacentFoes => {
+             if data.target == MoveTarget::AllAdjacent {
+-                not_commanding(battle, adjacent_allies(battle, user)).iter().for_each(|&p| targets.push(p));
++                adjacent_allies(battle, user).iter().for_each(|&p| targets.push(p));
+             }
+-            not_commanding(battle, live_on(battle, foe)).iter().for_each(|&p| targets.push(p));
++            live_on(battle, foe).iter().for_each(|&p| targets.push(p));
+             let retarget = targets.last().copied().filter(|_| !targets.contains(&target));
+             (targets, retarget)
+         }
+-        MoveTarget::Allies => (not_commanding(battle, live_on(battle, user.side)), None),
++        MoveTarget::Allies => (live_on(battle, user.side), None),
+         _ => {
+             let selected = target;
+             let mut target = target;
+@@ -263,11 +258,9 @@
+             // doubles, then `getSmartTargets` (Dragon Darts).
+             let (target, second) = super::order::redirect_and_smart_targets(battle, user, data, target);
+             // A future attack (Future Sight) may aim at a fainted ally's slot.
+-            // The Champions mod's has no target in a commanding Tatsugiri
+-            // (Dondozo aiming at its own).
+-            if (is_fainted(battle, target) || commanding_skipped(battle, target))
+-                && !data.flags.contains(MoveFlags::FUTURE_MOVE)
+-            {
++            // A commanding ally is still present. The invulnerability
++            // check reports a miss when Dondozo targets its own Tatsugiri.
++            if is_fainted(battle, target) && !data.flags.contains(MoveFlags::FUTURE_MOVE) {
+                 return (targets, None);
+             }
+             targets.push(target);

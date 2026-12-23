@@ -12,7 +12,10 @@ playing strength and training throughput have not been measured.
 
 You need Git, [uv](https://docs.astral.sh/uv/getting-started/installation/),
 Python 3.13 or newer, and Node.js with npm. The pinned Showdown version requires
-Node.js 22.18 or newer. Training uses POSIX file locks; use Linux or macOS.
+Node.js 22.18 or newer. Training uses POSIX file locks on Linux or macOS.
+Install [rustup](https://rustup.rs/) and a native C linker before syncing.
+Pikapro builds from source with upstream's Rust 1.94.1 toolchain. The first
+sync needs network access to fetch the Git revision and build dependencies.
 
 ```bash
 git clone https://github.com/akkshay0107/p0.git
@@ -40,6 +43,7 @@ by Git. Team exports and corpus builds remain separate inputs.
 ### Train from scratch
 
 Add your own six-Pokémon Showdown team exports (`.txt`) to `teams/all/`.
+The pinned Showdown parser reads these files during corpus construction.
 Teams must be legal for Champions VGC Regulation M-D. Team files and generated
 corpus manifests are local inputs and are not included in the repository.
 
@@ -51,8 +55,8 @@ uv run p0-corpus build --input teams/all
 uv run p0-train
 ```
 
-Training starts from random weights and manages its own Showdown servers. By default,
-it writes everything to `artifacts/runs/ppo/`: the checkpoint `ppo_checkpoint.pt`,
+By default, training starts from random weights and manages its own Showdown servers.
+It writes everything to `artifacts/runs/ppo/`: the checkpoint `ppo_checkpoint.pt`,
 metrics, and TensorBoard logs. Set `ppo.output_dir` to an empty folder for a new run.
 
 Both self-play seats sample teams from the built corpus in `teams/all/`. Training,
@@ -86,6 +90,13 @@ uv run p0-replays scrape --limit-games 50
 uv run p0-replays build-shards
 ```
 
+Reconstruction takes the public log and open sheets. For Illusion, it uses
+Pikapro's channel tracker to keep each opponent display separate until the
+reveal. p0 infers decision boundaries and preserves exact, partial and unknown
+choices. If more than 64 joint actions fit the evidence, the label is unknown
+and contributes no policy loss. A game with no decisions disqualifies its
+linked series. Rebuilding shards and training BC run offline.
+
 `build-shards` publishes a dataset folder holding `manifest.json` and `splits.json`,
 and prints the `manifest_path`. Use `create-splits` only when you intentionally want to
 change assignments. BC trains on the newest dataset in `bc.dataset_dir`, which defaults
@@ -110,9 +121,10 @@ known series siblings so games from one series stay together.
 Compiled series get UUID filenames. Repeating a build reuses existing tensors;
 adding a game to a series rebuilds that series. The cache does not fingerprint
 reconstruction code, replay bodies kept under the same ID, spread estimates, or
-dex/resource data used to build observations. After any such change, run
-`p0-replays build-shards --force-reconstruct`. A forced build creates new tensors
-and a new dataset snapshot while preserving previous snapshots.
+dex/resource data used to build observations. If your dex predates Slow Start
+support, regenerate it with the initialization steps above. After any of these
+changes, run `uv run p0-replays build-shards --force-reconstruct` to retry
+cached rejections and rebuild observations. Previous snapshots are preserved.
 The next BC run uses the new dataset, because it is now the newest. Resuming BC
 on a different dataset or split logs a warning, because the saved best validation
 score is no longer comparable, and starts a new best-policy selection. No replay
@@ -129,6 +141,32 @@ corpora with `p0-corpus build`, rebuild shards from cached replay bodies, and st
 new checkpoints. The raw replay bodies can be kept; rebuild the JSONL catalog from
 those bodies by removing the old index and running `p0-replays scrape`.
 
+### Train with Pikapro (experimental)
+
+Use a separate `ppo.output_dir` for the native run. To start with existing weights,
+set `ppo.initial_policy_checkpoint`. For a short CPU check, start with
+`ppo.n_envs: 1` and `ppo.rollout_steps: 24`. Use Ctrl-C after the first metrics
+entry to save, then switch to `ppo.resume_checkpoint` to continue.
+
+```bash
+uv run p0-train --pikapro
+```
+
+Pass `--pikapro` on each invocation, including resume. It works with `--reduced`.
+With built resources and a packed team corpus, native training runs in process
+without starting Showdown servers. Each seat gets its own Pikapro player view,
+private request, visible events and the opponent's open sheet.
+
+Showdown remains the default for training and hosts live play and evaluation.
+These paths use Pikapro's WebSocket client with a separate connection per player.
+Both training backends use the same p0 encoder, collector and PPO update.
+Training, resource generation and tests run without poke-env.
+
+Use the [locked Pikapro revision](pyproject.toml) for the Flash Fire fix.
+The release wheel reports the same version but lacks that fix.
+A [Commander targeting discrepancy](tests/migration/fixtures/commander.md)
+affects visible events and can change HP on this revision.
+
 ### Evaluate or play a checkpoint
 
 Evaluate against a baseline on a server managed by p0:
@@ -138,7 +176,10 @@ uv run p0-eval --checkpoint artifacts/runs/ppo/ppo_checkpoint.pt --opponent rand
 ```
 
 The default report is `artifacts/eval/evaluation_report.json`. Use `--help` for other
-baselines, checkpoint opponents, and evaluation settings.
+baselines, checkpoint opponents, and evaluation settings. Each episode is a
+Bo3 series scored by the parent room. Reports identify the baseline provider.
+Pikapro's max-power and heuristic bots can Mega Evolve. Compare scores using
+the same provider and revision.
 
 `p0-play` connects to an existing server. For local play, start Showdown in a separate
 terminal from `pokemon-showdown/`:
@@ -156,9 +197,11 @@ SHOWDOWN_USERNAME=MyBot uv run p0-play \
 ```
 
 Challenge `MyBot` in the Champions Bo3 format selected by `scripts/init-data.sh`.
-Set `SHOWDOWN_PASSWORD` in the environment when the account needs a password. The
-`--no-security` server setup above is for local use. For a remote server, configure
-both `bot.websocket_url` and `bot.authentication_url` in `config.yaml`. Sampling
+The `--no-security` setup is for local use. Leave `SHOWDOWN_PASSWORD` unset.
+Password login requires both `bot.websocket_url` and `bot.authentication_url`
+in `config.yaml` and `SHOWDOWN_PASSWORD` in the environment. Use WSS and
+HTTPS outside loopback. The pinned Pikapro client refuses connections to
+`psim.us` and `pokemonshowdown.com`, including their subdomains. Sampling
 (`--top-p`), random initialization (`--allow-random-init`), and logging (`--log-level`)
 are `p0-play` flags; `p0-play --help` lists every per-run choice.
 
@@ -187,17 +230,41 @@ From the repository root:
 uv run ruff check src scripts tests
 uv run ruff format --check src scripts tests
 uv run pyright
-OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 uv run pytest -q --basetemp scratch/pytest
-OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 P0_STRESS_GAME_COUNT=50 P0_STRESS_CONCURRENCY=1 uv run pytest -q -m heavy --basetemp scratch/pytest
+OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 uv run pytest -q -m migration
+OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 uv run pytest -q --basetemp .agents/scratch/pytest
+OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 P0_STRESS_GAME_COUNT=50 P0_STRESS_CONCURRENCY=1 uv run pytest -q -m heavy --basetemp .agents/scratch/pytest
 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 uv run pytest -q -m stress
 git diff --check
 uv build
 ```
 
+The [migration suite](tests/migration/) needs the built Showdown simulator
+but no server. It checks Pikapro against pinned Showdown for battle mechanics
+and [frozen p0 decisions](tests/migration/fixtures/decisions.npz) from
+`5166934` for checkpoint compatibility. It also tests native PPO training
+and resume. The [replay fixtures](tests/migration/fixtures/replay.md) pair
+public logs with accepted orders and check linked series through shard building,
+CPU BC training and checkpoint evaluation. A fresh process blocks poke-env,
+resumes BC and initializes native PPO from the best BC policy. Run those
+checks separately with
+
+```bash
+OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 uv run pytest -q -m migration \
+  tests/migration/test_public_replay.py tests/migration/test_replay_mechanics.py \
+  tests/migration/test_replay_bc.py
+```
+
+Use fresh teams, seeds and series for blind comparisons.
+
 The default and heavy suites must pass before a commit. Integration tests need Node.js,
 the Showdown submodule and dependencies, and loopback sockets. The default run excludes
-heavy, stress, network, and GPU tests. Keep the heavy replay workload at 50 games or
+heavy, stress, migration, network, and GPU tests. Keep the heavy replay workload at 50 games or
 fewer per run. GPU checks are deferred; CPU passes do not validate CUDA execution.
+The heavy suite exercises default Showdown PPO and checkpoint resume with
+`--reduced`. It also tests live play on loopback, including a three-game series
+with signed login, throttling, a rejected order and both players' histories.
+The migration suite compares both private Showdown streams with frozen decisions
+and checks the terminal boards used for series memory.
 On a memory-limited machine, run heavy files separately and reduce the
 `P0_STRESS_*` workload settings.
 

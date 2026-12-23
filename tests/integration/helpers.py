@@ -1,23 +1,14 @@
-"""Shared live-battle capture helpers for integration tests."""
+"""Capture private Showdown requests and enumerate orders independently of p0 masks."""
 
-from __future__ import annotations
-
+import asyncio
+import json
 import os
-from typing import Any, NamedTuple
+import random
+from itertools import product
+from typing import NamedTuple
 
-import numpy as np
-import numpy.typing as npt
-from poke_env import AccountConfiguration
-from poke_env.battle import DoubleBattle, Pokemon
-from poke_env.player import RandomPlayer
-from poke_env.player.battle_order import (
-    BattleOrder,
-    DefaultBattleOrder,
-    DoubleBattleOrder,
-    ForfeitBattleOrder,
-    PassBattleOrder,
-    SingleBattleOrder,
-)
+from pikapro.rl import ChannelSession
+from pikapro.showdown import BattleHandler, BattleRoom, ServerConfig, SessionHandler, ShowdownClient
 
 from p0.battle.actions import (
     FORCED_ACTION,
@@ -32,11 +23,10 @@ from p0.format_config import FORMAT
 from p0.model.observation_builder import ObservationBuilder
 from p0.model.resources import default_runtime_resources
 from p0.model.structured_observation import StructuredObservation
-from p0.runtime import poke_env_patches
-from p0.runtime.poke_env_action_adapter import action_to_order
-from p0.runtime.poke_env_battle_adapter import battle_view
-from p0.runtime.poke_env_patches import locked_choice
-from tests.team_fixtures import DEFAULT_TEST_TEAM
+from p0.pikapro.actions import to_choice
+from p0.pikapro.live import LiveBattle
+from p0.pikapro.seat import Seat
+from tests.team_fixtures import default_test_corpus
 
 
 def canonical_team_actions(
@@ -59,70 +49,155 @@ def canonical_team_actions(
     )
 
 
-def order_to_action(order: BattleOrder, battle: DoubleBattle) -> npt.NDArray[np.int64]:
-    """Encode a poke-env BattleOrder back into a policy joint action vector."""
-    if battle.teampreview:
-        digits = tuple(int(char) - 1 for char in order.message[6:] if char.isdigit())
-        return np.asarray(canonical_team_actions(digits, len(battle.team)), dtype=np.int64)
-
-    if isinstance(order, DefaultBattleOrder):
-        return np.array([-2, -2], dtype=np.int64)
-
-    if isinstance(order, ForfeitBattleOrder):
-        return np.array([-1, -1], dtype=np.int64)
-
-    if not isinstance(order, DoubleBattleOrder):
-        raise TypeError(f"Expected a doubles order, got {type(order).__name__}")
-
-    if not DoubleBattleOrder.join_orders([order.first_order], [order.second_order]):
-        raise ValueError(f"Orders in {order} are incompatible")
-
-    return np.array(
-        [
-            single_order_to_action(order.first_order, battle, position=0),
-            single_order_to_action(order.second_order, battle, position=1),
-        ],
-        dtype=np.int64,
-    )
-
-
-def single_order_to_action(
-    order: SingleBattleOrder,
-    battle: DoubleBattle,
-    *,
-    position: int,
-    validate: bool = True,
-) -> np.int64:
-    """Encode a SingleBattleOrder into a single slot action integer."""
-    if isinstance(order.order, str):
-        if isinstance(order, DefaultBattleOrder):
-            return np.int64(-2)
-        if not isinstance(order, PassBattleOrder):
-            raise ValueError(f"Unsupported string order {order}")
-        return np.int64(0)
-
-    if validate and str(order) not in map(str, battle.valid_orders[position]):
-        raise ValueError(f"Order {order} is not valid for position {position}")
-
-    if isinstance(order.order, Pokemon):
-        species = tuple(pokemon.base_species for pokemon in battle.team.values())
-        return np.int64(species.index(order.order.base_species) + 1)
-
-    active = battle.active_pokemon[position]
-    if active is None:
-        raise ValueError(f"Move order targets empty position {position}")
-
-    if battle_view(battle).decision.slots[position].forced_move:
-        return np.int64(MEGA_FORCED_ACTION if order.mega else FORCED_ACTION)
-
-    move_slot = next(i for i, move in enumerate(active.moves.values()) if move.id == order.order.id)
-    return np.int64(
-        encode_action(
-            SlotAction(
-                ActionKind.MOVE, move_slot=move_slot, target=order.move_target, mega=order.mega
-            )
+def request_orders(seat: Seat) -> dict[tuple[int, int], str]:
+    """Use Showdown party and move positions for wire orders and roster rows for p0 IDs."""
+    request = seat.request
+    assert request is not None and not seat.teampreview and not seat.wait
+    party = request["side"]["pokemon"]
+    revive = any(mon.get("reviving") for mon in party)
+    roster = tuple(seat.team)
+    bench = {
+        roster.index(mon["ident"]) + 1: f"switch {i + 1}"
+        for i, mon in enumerate(party)
+        if (
+            mon["condition"].endswith(" fnt")
+            if revive
+            else not mon["active"] and not mon["condition"].endswith(" fnt")
         )
-    )
+    }
+    force = request.get("forceSwitch")
+    slots = []
+    for index in range(2):
+        orders = {}
+        if force:
+            if force[index]:
+                orders.update(bench)
+            if not force[index] or sum(force) > len(bench):
+                orders[0] = "pass"
+        elif party[index]["condition"].endswith(" fnt") or party[index].get("commanding"):
+            orders[0] = "pass"
+        else:
+            active = request["active"][index]
+            if not active.get("trapped"):
+                orders.update(bench)
+            mon = seat.active_pokemon[index]
+            assert mon is not None
+            move_ids = tuple(mon.moves)
+            gimmicks = (False, True) if active.get("canMegaEvo") else (False,)
+            for pos, move in enumerate(active["moves"]):
+                if move.get("disabled"):
+                    continue
+                forced = len(active["moves"]) == 1 and (
+                    "target" not in move or move["id"] == "struggle"
+                )
+                move_slot = 0 if forced else move_ids.index(move["id"])
+                targets = {
+                    "normal": (index - 2, 1, 2),
+                    "any": (index - 2, 1, 2),
+                    "adjacentAlly": (index - 2,),
+                    "adjacentAllyOrSelf": (-2, -1),
+                    "adjacentFoe": (1, 2),
+                }.get(move.get("target"), (0,))
+                for target in (0,) if forced else targets:
+                    for mega in gimmicks:
+                        if forced:
+                            action = MEGA_FORCED_ACTION if mega else FORCED_ACTION
+                        else:
+                            action = encode_action(
+                                SlotAction(
+                                    ActionKind.MOVE,
+                                    move_slot=move_slot,
+                                    target=target,
+                                    mega=mega,
+                                )
+                            )
+                        orders[action] = (
+                            f"move {pos + 1}"
+                            + (f" {target}" if target else "")
+                            + (" mega" if mega else "")
+                        )
+        slots.append(orders)
+    return {
+        (a, b): f"{x}, {y}"
+        for (a, x), (b, y) in product(slots[0].items(), slots[1].items())
+        if not (x == y and (x.startswith("switch") or x == "pass"))
+        and not ("mega" in x and "mega" in y)
+    }
+
+
+class CapturePlayer(BattleHandler):
+    client: ShowdownClient
+
+    def open(self, room: BattleRoom):
+        room.state = LiveBattle(room)
+
+    def feed(self, room: BattleRoom, lines: list[str]) -> bool:
+        return room.state.feed(room, lines)
+
+    async def choose(self, rooms: list[BattleRoom]) -> list[str | None]:
+        return [self.decide(room) for room in rooms]
+
+    def decide(self, room: BattleRoom) -> str:
+        seat: Seat = room.state.seat
+        if seat.teampreview:
+            indices = random.sample(range(6), 4)
+            pair = canonical_team_actions(tuple(indices))
+            text = "team " + "".join(str(i + 1) for i in indices)
+            orders = {pair: text}
+        else:
+            orders = request_orders(seat)
+            pair = random.choice(list(orders))
+            text = orders[pair]
+        self.record(room, seat, pair, orders)
+        seat.consume()
+        return text
+
+    def record(
+        self,
+        room: BattleRoom,
+        seat: Seat,
+        pair: tuple[int, int],
+        orders: dict[tuple[int, int], str],
+    ) -> None:
+        raise NotImplementedError
+
+
+async def play_games(
+    server,
+    first: BattleHandler,
+    second: BattleHandler,
+    teams,
+    count: int = 1,
+    concurrency: int = 1,
+    names=("GroundTruthA", "GroundTruthB"),
+):
+    config = ServerConfig(server.websocket_url)
+    left, right = [
+        ShowdownClient(
+            name,
+            server=config,
+            handler=handler,
+            max_concurrent=concurrency,
+            open_team_sheets=True,
+            reconnect=False,
+        )
+        for name, handler in zip(names, (first, second), strict=True)
+    ]
+    for player, client in ((first, left), (second, right)):
+        if isinstance(player, CapturePlayer):
+            player.client = client
+    async with left, right:
+        results = await asyncio.gather(
+            left.challenge(names[1], FORMAT.battle_format, teams[0], n=count),
+            right.accept_challenges(names[0], format=FORMAT.battle_format, team=teams[1], n=count),
+        )
+        for games in results:
+            assert len(games) == len({g.room for g in games}) == count
+            for game in games:
+                assert (
+                    game.finished and not game.fallbacks and not game.stale and not game.reason
+                ), game
+        assert {g.room for g in results[0]} == {g.room for g in results[1]}
 
 
 class GroundTruthDecision(NamedTuple):
@@ -144,104 +219,43 @@ class GroundTruthDecision(NamedTuple):
     battle_tag: str
 
 
-class _GroundTruthPlayer(RandomPlayer):
-    """Instrumented RandomPlayer that records observations and action mappings for every turn."""
-
-    def __init__(self, *, observation_builder: ObservationBuilder, **kwargs: Any):
-        self.observation_builder = observation_builder
+class _GroundTruthPlayer(CapturePlayer):
+    def __init__(self):
+        self.builder = ObservationBuilder(default_runtime_resources())
         self.decisions: list[GroundTruthDecision] = []
-        super().__init__(**kwargs)
 
-    def choose_move(self, battle: Any):
-        # Extract per-slot valid SingleBattleOrders from poke-env's battle state
-        legal_orders: tuple[tuple[SingleBattleOrder, ...], tuple[SingleBattleOrder, ...]] = (
-            tuple(battle.valid_orders[0]),
-            tuple(battle.valid_orders[1]),
-        )
-        # These orders came from valid_orders, so do not check membership again.
-        legal_actions = (
-            tuple(
-                sorted(
-                    {
-                        int(single_order_to_action(order, battle, position=0, validate=False))
-                        for order in legal_orders[0]
-                    }
-                )
-            ),
-            tuple(
-                sorted(
-                    {
-                        int(single_order_to_action(order, battle, position=1, validate=False))
-                        for order in legal_orders[1]
-                    }
-                )
-            ),
-        )
-        # Generate valid joint action pairs by taking the product of valid individual orders
-        # compatible with Double Battle rules (e.g. avoiding invalid double target conflicts).
-        legal_joint_actions = tuple(
-            (
-                int(single_order_to_action(order.first_order, battle, position=0, validate=False)),
-                int(single_order_to_action(order.second_order, battle, position=1, validate=False)),
-            )
-            for order in DoubleBattleOrder.join_orders(list(legal_orders[0]), list(legal_orders[1]))
-        )
-        order = super().choose_move(battle)
-        action = order_to_action(order, battle)
+    def record(self, room, seat, pair, orders):
+        if seat.teampreview:
+            return
+        assert seat.request is not None
+        legal = tuple(sorted(set(a for a, b in orders))), tuple(sorted(set(b for a, b in orders)))
         self.decisions.append(
             GroundTruthDecision(
-                # Snapshot the observation on CPU so it is safe across devices and threads
-                observation=self.observation_builder.build(battle_view(battle)).cpu(),
-                legal_actions=legal_actions,
-                legal_joint_actions=legal_joint_actions,
-                chosen_action=(int(action[0]), int(action[1])),
-                # A locked slot is sent by position, so compare the commands as sent.
-                chosen_order=locked_choice(battle, order.message),
-                regenerated_order=locked_choice(battle, action_to_order(action, battle).message),
-                battle_tag=battle.battle_tag,
+                self.builder.build(seat).cpu(),
+                legal,
+                tuple(orders),
+                pair,
+                orders[pair],
+                str(to_choice(seat, seat.request, pair)),
+                room.id,
             )
         )
-        return order
 
 
 async def capture_showdown_decisions(
     server_configuration, *, game_count: int = 1, max_concurrent_battles: int = 1
 ):
-    """
-    Capture live requests, observations, valid orders, and chosen orders from a Showdown server.
-
-    Install the runtime patches and close both clients on completion or error.
-    The test suite's restore_poke_env fixture restores the patches afterward.
-    """
-    builder = ObservationBuilder(default_runtime_resources())
-    player_a = _GroundTruthPlayer(
-        account_configuration=AccountConfiguration("GroundTruthA", None),
-        battle_format=FORMAT.battle_format,
-        server_configuration=server_configuration,
-        team=DEFAULT_TEST_TEAM,
-        accept_open_team_sheet=True,
-        max_concurrent_battles=max_concurrent_battles,
-        observation_builder=builder,
+    player = _GroundTruthPlayer()
+    team = default_test_corpus().teams[0][0]
+    await play_games(
+        server_configuration,
+        player,
+        SessionHandler("random"),
+        (team, team),
+        game_count,
+        max_concurrent_battles,
     )
-    player_b = RandomPlayer(
-        account_configuration=AccountConfiguration("GroundTruthB", None),
-        battle_format=FORMAT.battle_format,
-        server_configuration=server_configuration,
-        team=DEFAULT_TEST_TEAM,
-        accept_open_team_sheet=True,
-        max_concurrent_battles=max_concurrent_battles,
-    )
-    poke_env_patches.install()
-    try:
-        await player_a.battle_against(player_b, n_battles=game_count)
-        assert player_a.n_finished_battles == game_count
-        assert player_b.n_finished_battles == game_count
-        assert len(player_a.battles) == game_count
-        assert all(battle.finished for battle in player_a.battles.values())
-    finally:
-        await player_a.ps_client.stop_listening()
-        await player_b.ps_client.stop_listening()
-    return tuple(player_a.decisions)
+    return tuple(player.decisions)
 
 
 def integration_count(name: str, default: int) -> int:
@@ -250,3 +264,19 @@ def integration_count(name: str, default: int) -> int:
     if value < 1:
         raise ValueError(f"{name} must be at least one, got {value}")
     return value
+
+
+def public_channel(document, perspective: int):
+    """Observe the named side from across the field using only public Showdown lines."""
+    session = ChannelSession(FORMAT.battle_format)
+    target = document.ots[perspective]
+    observer = document.ots[1 - perspective]
+    session.feed_many(f"|poke|{target.side}|{mon.species}, L{mon.level}|" for mon in target.members)
+    party = [
+        {"ident": f"{observer.side}: {mon.nickname}", "details": f"{mon.species}, L{mon.level}"}
+        for mon in observer.members
+    ]
+    session.feed(
+        "|request|" + json.dumps({"wait": True, "side": {"id": observer.side, "pokemon": party}})
+    )
+    return session

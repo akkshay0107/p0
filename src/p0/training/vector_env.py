@@ -1,19 +1,26 @@
+from __future__ import annotations
+
 import logging
+from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import numpy as np
 import torch
 
 from p0.format_config import FORMAT
 from p0.model.structured_observation import StructuredObservation
-from p0.runtime.env import SimEnv
+
+if TYPE_CHECKING:
+    from p0.pikapro.env import PikaproEnv
+    from p0.runtime.env import SimEnv
 
 ACT_SIZE = FORMAT.action_size
 LOGGER = logging.getLogger(__name__)
 
 
-def _publish_seats(info: dict[str, object], env: SimEnv) -> None:
+def _publish_seats(info: dict[str, object], env: SimEnv | PikaproEnv) -> None:
     # False for a seat that is waiting or whose opponent is retrying a choice:
     # its next observation is not a decision and its action will not be sent.
     info["to_move"] = (env.agent1_to_move, env.agent2_to_move)
@@ -42,7 +49,7 @@ class FinishedGame:
 
 
 class ThreadVecEnv:
-    def __init__(self, envs: list[SimEnv]):
+    def __init__(self, envs: Sequence[SimEnv | PikaproEnv]):
         self.envs = envs
         self.n_envs = len(envs)
 
@@ -62,7 +69,7 @@ class ThreadVecEnv:
         self.last_finished: list[FinishedGame | None] | None = None
 
     def _reset_env(
-        self, env_id: int, env: SimEnv
+        self, env_id: int, env: SimEnv | PikaproEnv
     ) -> tuple[np.ndarray, np.ndarray, dict[str, object]]:
         obs, raw_info = env.reset()
         info: dict[str, object] = dict(raw_info)
@@ -90,7 +97,7 @@ class ThreadVecEnv:
         self.last_finished = [None for _ in range(self.n_envs)]
         return masks1, masks2, infos
 
-    def _step_env(self, env_id: int, env: SimEnv, action: dict[str, np.ndarray]):
+    def _step_env(self, env_id: int, env: SimEnv | PikaproEnv, action: dict[str, np.ndarray]):
         next_obs, rewards, terminated, truncated, raw_info = env.step(action)
         info: dict[str, object] = dict(raw_info)
 

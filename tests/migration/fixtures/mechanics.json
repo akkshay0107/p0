@@ -1,0 +1,2706 @@
+{
+  "reserves": ["Abomasnow|||snowwarning|protect,substitute,endure,rest|Hardy|32,,17,,17,||||50|", "Bastiodon|||sturdy|protect,substitute,endure,rest|Hardy|32,,17,,17,||||50|", "Beartic|||snowcloak|protect,substitute,endure,rest|Hardy|32,,17,,17,||||50|", "Skarmory|||keeneye|protect,substitute,endure,rest|Hardy|32,,17,,17,||||50|"],
+  "sets": {
+    "Aegislash-shadowball": "Aegislash|||stancechange|shadowball,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Alcremie-helpinghand": "Alcremie|||aromaveil|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,|F|||50|",
+    "Annihilape-helpinghand": "Annihilape|||defiant|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Appletun-helpinghand": "Appletun||sitrusberry|ripen|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Arcanine-flamethrower": "Arcanine|||flashfire|flamethrower,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Arcanine-helpinghand": "Arcanine|||justified|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Arcanine-snarl": "Arcanine|||flashfire|snarl,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Archaludon-dragonpulse": "Archaludon|||stalwart|dragonpulse,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Archaludon-dragonpulse-stamina": "Archaludon|||stamina|dragonpulse,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Archaludon-electroshot": "Archaludon|||stamina|electroshot,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Armarouge-helpinghand": "Armarouge||weaknesspolicy|weakarmor|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Armarouge-helpinghand-weakarmor": "Armarouge|||weakarmor|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Azumarill-aquajet": "Azumarill|||thickfat|aquajet,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Azumarill-helpinghand": "Azumarill|||sapsipper|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Azumarill-soak": "Azumarill|||thickfat|soak,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Baxcalibur-helpinghand": "Baxcalibur|||thermalexchange|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Blastoise-shellsmash": "Blastoise||whiteherb|torrent|shellsmash,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Blastoise-shellsmash-torrent": "Blastoise|||torrent|shellsmash,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Charizard-heatwave": "Charizard|||blaze|heatwave,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Charizard-solarbeam": "Charizard||charizarditey|blaze|solarbeam,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Chesnaught-helpinghand": "Chesnaught|||bulletproof|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Clefable-calmmind": "Clefable||flameorb|magicguard|calmmind,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Clefable-doubleedge": "Clefable|||magicguard|doubleedge,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Clefable-followme": "Clefable|||magicguard|followme,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Clefable-followme-cutecharm": "Clefable|||cutecharm|followme,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Clefable-helpinghand": "Clefable|||cutecharm|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Clefable-protect": "Clefable|||cutecharm|protect,substitute,endure,rest|Hardy|32,,17,,17,||||50|",
+    "Conkeldurr-protect": "Conkeldurr||flameorb|guts|protect,substitute,endure,rest|Hardy|32,,17,,17,||||50|",
+    "Corviknight-irondefense": "Corviknight|||mirrorarmor|irondefense,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Corviknight-irondefense-pressure-grassyseed": "Corviknight||grassyseed|pressure|irondefense,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Corviknight-irondefense-pressure-ironball": "Corviknight||ironball|pressure|irondefense,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Corviknight-irondefense-pressure-psychicseed": "Corviknight||psychicseed|pressure|irondefense,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Dedenne-helpinghand": "Dedenne||sitrusberry|cheekpouch|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Dondozo-orderup": "Dondozo|||unaware|orderup,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Dondozo-raindance": "Dondozo|||oblivious|raindance,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Dragapult-dragonclaw": "Dragapult|||clearbody|dragonclaw,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Dragapult-substitute": "Dragapult|||clearbody|substitute,protect,endure,rest|Hardy|32,,17,,17,||||50|",
+    "Dragonite-dragondance": "Dragonite|||innerfocus|dragondance,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Dragonite-helpinghand": "Dragonite|||innerfocus|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Dragonite-helpinghand-multiscale": "Dragonite|||multiscale|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Drampa-helpinghand": "Drampa|||cloudnine|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Emolga-helpinghand": "Emolga|||motordrive|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Espeon-helpinghand": "Espeon|||magicbounce|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Espeon-helpinghand-synchronize": "Espeon|||synchronize|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Excadrill-earthquake": "Excadrill|||moldbreaker|earthquake,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Excadrill-ironhead": "Excadrill|||moldbreaker|ironhead,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Falinks-noretreat": "Falinks|||defiant|noretreat,protect,substitute,endure|Hardy|32,,17,,17,|N|||50|",
+    "Farigiraf-allyswitch": "Farigiraf|||cudchew|allyswitch,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Farigiraf-helpinghand": "Farigiraf|||armortail|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Feraligatr-icepunch": "Feraligatr||lifeorb|sheerforce|icepunch,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Froslass-frostbreath": "Froslass|||snowcloak|frostbreath,protect,substitute,endure|Hardy|32,,17,,17,|F|||50|",
+    "Garchomp-bulldoze": "Garchomp|||sandveil|bulldoze,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Garchomp-dragonclaw": "Garchomp|||sandveil|dragonclaw,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Garchomp-dragonclaw-sandveil-leftovers": "Garchomp||leftovers|sandveil|dragonclaw,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Garchomp-earthquake": "Garchomp|||sandveil|earthquake,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Garchomp-helpinghand": "Garchomp|||sandveil|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Garchomp-helpinghand-roughskin-garchompite": "Garchomp||garchompite|roughskin|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Garchomp-helpinghand-roughskin-rockyhelmet": "Garchomp||rockyhelmet|roughskin|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Garchomp-ironhead": "Garchomp|||sandveil|ironhead,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Garchomp-protect": "Garchomp|||sandveil|protect,substitute,endure,rest|Hardy|32,,17,,17,||||50|",
+    "Gardevoir-helpinghand": "Gardevoir|||telepathy|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Gengar-curse": "Gengar|||cursedbody|curse,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Gengar-hypnosis": "Gengar|||cursedbody|hypnosis,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Gengar-perishsong": "Gengar|||cursedbody|perishsong,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Gholdengo-nastyplot": "Gholdengo|||goodasgold|nastyplot,protect,substitute,endure|Hardy|32,,17,,17,|N|||50|",
+    "Gholdengo-shadowball": "Gholdengo|||goodasgold|shadowball,protect,substitute,endure|Hardy|32,,17,,17,|N|||50|",
+    "Gliscor-swordsdance": "Gliscor|||hypercutter|swordsdance,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Gliscor-swordsdance-poisonheal-toxicorb": "Gliscor||toxicorb|poisonheal|swordsdance,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Golisopod-swordsdance": "Golisopod|||emergencyexit|swordsdance,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Golurk-shadowpunch": "Golurk||golurkite|ironfist|shadowpunch,protect,substitute,endure|Hardy|32,,17,,17,|N|||50|",
+    "Goodra-raindance": "Goodra|||gooey|raindance,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Gourgeist-trickortreat": "Gourgeist|||pickup|trickortreat,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Grapploct-topsyturvy": "Grapploct|||limber|topsyturvy,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Grimmsnarl-lightscreen": "Grimmsnarl|||prankster|lightscreen,protect,substitute,endure|Hardy|32,,17,,17,|M|||50|",
+    "Grimmsnarl-nastyplot": "Grimmsnarl|||pickpocket|nastyplot,protect,substitute,endure|Hardy|32,,17,,17,|M|||50|",
+    "Grimmsnarl-protect": "Grimmsnarl|||prankster|protect,substitute,endure,rest|Hardy|32,,17,,17,|M|||50|",
+    "Heatran-irondefense": "Heatran|||flashfire|irondefense,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Houndoom-superfang": "Houndoom|||unnerve|superfang,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Hydrapple-protect": "Hydrapple|||supersweetsyrup|protect,substitute,endure,rest|Hardy|32,,17,,17,||||50|",
+    "Incineroar-flareblitz": "Incineroar|||blaze|flareblitz,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Incineroar-protect": "Incineroar|||intimidate|protect,substitute,endure,rest|Hardy|32,,17,,17,||||50|",
+    "Incineroar-protect-intimidate-mirrorherb": "Incineroar||mirrorherb|intimidate|protect,substitute,endure,rest|Hardy|32,,17,,17,||||50|",
+    "Indeedee-helpinghand": "Indeedee|||psychicsurge|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,|M|||50|",
+    "Indeedee-protect": "Indeedee|||psychicsurge|protect,substitute,endure,rest|Hardy|32,,17,,17,|M|||50|",
+    "Inteleon-snipeshot": "Inteleon|||torrent|snipeshot,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Jolteon-helpinghand": "Jolteon|||voltabsorb|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Jolteon-voltswitch": "Jolteon||choicespecs|voltabsorb|voltswitch,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Kangaskhan-fakeout": "Kangaskhan||kangaskhanite|scrappy|fakeout,protect,substitute,endure|Hardy|32,,17,,17,|F|||50|",
+    "Kangaskhan-icepunch": "Kangaskhan||kangaskhanite|scrappy|icepunch,protect,substitute,endure|Hardy|32,,17,,17,|F|||50|",
+    "Kingambit-suckerpunch": "Kingambit|||defiant|suckerpunch,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Kingambit-swordsdance": "Kingambit||adrenalineorb|defiant|swordsdance,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Kingambit-swordsdance-defiant": "Kingambit|||defiant|swordsdance,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Kommo-o-dragonclaw": "Kommo-o|||overcoat|dragonclaw,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Kommo-o-helpinghand": "Kommo-o|||soundproof|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Lucario-protect": "Lucario|||steadfast|protect,substitute,endure,rest|Hardy|32,,17,,17,||||50|",
+    "Lucario-swordsdance": "Lucario|||steadfast|swordsdance,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Mabosstiff-helpinghand": "Mabosstiff|||guarddog|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Malamar-helpinghand": "Malamar|||contrary|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Manectric-protect": "Manectric||manectite|lightningrod|protect,substitute,endure,rest|Hardy|32,,17,,17,||||50|",
+    "Maushold-afteryou": "Maushold|||friendguard|afteryou,protect,substitute,endure|Hardy|32,,17,,17,|N|||50|",
+    "Maushold-populationbomb": "Maushold||widelens|technician|populationbomb,protect,substitute,endure|Hardy|32,,17,,17,|N|||50|",
+    "Maushold-superfang": "Maushold|||friendguard|superfang,protect,substitute,endure|Hardy|32,,17,,17,|N|||50|",
+    "Meowscarada-playrough": "Meowscarada|||protean|playrough,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Metagross-explosion": "Metagross|||clearbody|explosion,protect,substitute,endure|Hardy|32,,17,,17,|N|||50|",
+    "Metagross-irondefense": "Metagross|||clearbody|irondefense,protect,substitute,endure|Hardy|32,,17,,17,|N|||50|",
+    "Metagross-protect": "Metagross||toxicorb|clearbody|protect,substitute,endure,rest|Hardy|32,,17,,17,|N|||50|",
+    "Milotic-dragonpulse": "Milotic|||marvelscale|dragonpulse,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Milotic-helpinghand": "Milotic||whiteherb|competitive|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Milotic-helpinghand-competitive": "Milotic|||competitive|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Milotic-helpinghand-marvelscale": "Milotic|||marvelscale|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Milotic-helpinghand-marvelscale-airballoon": "Milotic||airballoon|marvelscale|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Milotic-helpinghand-marvelscale-ejectbutton": "Milotic||ejectbutton|marvelscale|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Milotic-helpinghand-marvelscale-lumberry": "Milotic||lumberry|marvelscale|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Milotic-helpinghand-marvelscale-redcard": "Milotic||redcard|marvelscale|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Milotic-helpinghand-marvelscale-sitrusberry": "Milotic||sitrusberry|marvelscale|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Milotic-helpinghand-marvelscale-weaknesspolicy": "Milotic||weaknesspolicy|marvelscale|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Milotic-lifedew": "Milotic||mentalherb|marvelscale|lifedew,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Milotic-lifedew-marvelscale": "Milotic|||marvelscale|lifedew,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Milotic-protect": "Milotic|||marvelscale|protect,substitute,endure,rest|Hardy|32,,17,,17,||||50|",
+    "Milotic-scald": "Milotic|||marvelscale|scald,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Milotic-waterpulse": "Milotic|||marvelscale|waterpulse,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Mimikyu-swordsdance": "Mimikyu|||disguise|swordsdance,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Mudsdale-irondefense": "Mudsdale|||stamina|irondefense,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Ninetales-Alola-auroraveil": "Ninetales-Alola|||snowwarning|auroraveil,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Ninetales-Alola-auroraveil-snowcloak": "Ninetales-Alola|||snowcloak|auroraveil,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Oranguru-instruct": "Oranguru|||innerfocus|instruct,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Orthworm-helpinghand": "Orthworm|||eartheater|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Pelipper-airslash": "Pelipper|||drizzle|airslash,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Pelipper-helpinghand": "Pelipper|||drizzle|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Pelipper-protect": "Pelipper|||drizzle|protect,substitute,endure,rest|Hardy|32,,17,,17,||||50|",
+    "Persian-Alola-helpinghand": "Persian-Alola|||rattled|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Pikachu-nuzzle": "Pikachu|||static|nuzzle,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Pincurchin-raindance": "Pincurchin|||electricsurge|raindance,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Raichu-nastyplot": "Raichu|||static|nastyplot,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Raichu-nuzzle": "Raichu|||static|nuzzle,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Raichu-thunderbolt": "Raichu|||static|thunderbolt,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Rhyperior-helpinghand": "Rhyperior|||lightningrod|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Rillaboom-grassyglide": "Rillaboom|||overgrow|grassyglide,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Rillaboom-protect": "Rillaboom|||grassysurge|protect,substitute,endure,rest|Hardy|32,,17,,17,||||50|",
+    "Rillaboom-swordsdance": "Rillaboom|||grassysurge|swordsdance,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Rotom-helpinghand": "Rotom|||levitate|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,|N|||50|",
+    "Sableye-calmmind": "Sableye||sablenite|prankster|calmmind,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Sableye-quash": "Sableye|||prankster|quash,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Samurott-helpinghand": "Samurott|||shellarmor|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Serperior-leafstorm": "Serperior|||contrary|leafstorm,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Sinistcha-ragepowder": "Sinistcha|||hospitality|ragepowder,protect,substitute,endure|Hardy|32,,17,,17,|N|||50|",
+    "Slowbro-helpinghand": "Slowbro|||oblivious|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Slowbro-psychic": "Slowbro|||oblivious|psychic,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Slowbro-psychup": "Slowbro|||oblivious|psychup,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Snorlax-curse": "Snorlax|||immunity|curse,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Snorlax-protect": "Snorlax||toxicorb|immunity|protect,substitute,endure,rest|Hardy|32,,17,,17,||||50|",
+    "Swalot-helpinghand": "Swalot|||liquidooze|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Swalot-helpinghand-stickyhold-leftovers": "Swalot||leftovers|stickyhold|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Swampert-helpinghand": "Swampert|||damp|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Sylveon-hypervoice": "Sylveon|||pixilate|hypervoice,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Tatsugiri-helpinghand": "Tatsugiri|||stormdrain|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Tatsugiri-protect": "Tatsugiri|||commander|protect,substitute,endure,rest|Hardy|32,,17,,17,||||50|",
+    "Tauros-helpinghand": "Tauros|||angerpoint|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,|M|||50|",
+    "Tinkaton-helpinghand": "Tinkaton|||owntempo|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,|F|||50|",
+    "Torkoal-clearsmog": "Torkoal|||whitesmoke|clearsmog,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Torkoal-helpinghand": "Torkoal|||whitesmoke|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Torkoal-helpinghand-drought": "Torkoal|||drought|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Toxapex-haze": "Toxapex|||merciless|haze,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Toxicroak-helpinghand": "Toxicroak|||dryskin|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Tsareena-helpinghand": "Tsareena|||queenlymajesty|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,|F|||50|",
+    "Tyranitar-stoneedge": "Tyranitar|||sandstream|stoneedge,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Umbreon-protect": "Umbreon|||synchronize|protect,substitute,endure,rest|Hardy|32,,17,,17,||||50|",
+    "Vaporeon-helpinghand": "Vaporeon|||waterabsorb|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Venusaur-gigadrain": "Venusaur|||overgrow|gigadrain,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Venusaur-solarbeam": "Venusaur|||overgrow|solarbeam,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Vivillon-calmmind": "Vivillon||focussash|shielddust|calmmind,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Vivillon-irondefense": "Vivillon|||shielddust|irondefense,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Weavile-fakeout": "Weavile|||pressure|fakeout,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Weavile-feint": "Weavile|||pressure|feint,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Weavile-helpinghand": "Weavile|||pickpocket|helpinghand,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Weavile-iceshard": "Weavile|||pressure|iceshard,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Weavile-icespinner": "Weavile|||pressure|icespinner,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Weavile-knockoff": "Weavile|||pressure|knockoff,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Whimsicott-beatup": "Whimsicott|||prankster|beatup,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Whimsicott-mistyterrain": "Whimsicott|||prankster|mistyterrain,protect,substitute,endure|Hardy|32,,17,,17,||||50|",
+    "Whimsicott-taunt": "Whimsicott|||prankster|taunt,protect,substitute,endure|Hardy|32,,17,,17,||||50|"
+  },
+  "cases": {
+    "intimidate-mirror": {
+      "leads": ["Incineroar-protect", "Lucario-protect", "Corviknight-irondefense", "Umbreon-protect"],
+      "actions": [[9, 9], [9, 9]],
+      "orders": ["move 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Incineroar|Intimidate|boost",
+        "|-ability|p2a: Corviknight|Mirror Armor",
+        "|-unboost|p1a: Incineroar|atk|1",
+        "|-unboost|p2b: Umbreon|atk|1",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Incineroar|Protect|p1a: Incineroar",
+        "|-singleturn|p1a: Incineroar|Protect",
+        "|move|p2a: Corviknight|Iron Defense|p2a: Corviknight",
+        "|-boost|p2a: Corviknight|def|2"
+      ]
+    },
+    "intimidate-guard-dog": {
+      "leads": ["Incineroar-protect", "Lucario-protect", "Mabosstiff-helpinghand", "Umbreon-protect"],
+      "actions": [[9, 9], [7, 9]],
+      "orders": ["move 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Incineroar|Intimidate|boost",
+        "|-ability|p2a: Mabosstiff|Guard Dog|boost",
+        "|-boost|p2a: Mabosstiff|atk|1",
+        "|-unboost|p2b: Umbreon|atk|1",
+        "|move|p2a: Mabosstiff|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Mabosstiff",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Incineroar|Protect||[still]",
+        "|-fail|p1a: Incineroar"
+      ]
+    },
+    "intimidate-rattled": {
+      "leads": ["Incineroar-protect", "Lucario-protect", "Persian-Alola-helpinghand", "Umbreon-protect"],
+      "actions": [[9, 9], [7, 9]],
+      "orders": ["move 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Incineroar|Intimidate|boost",
+        "|-unboost|p2a: Persian|atk|1",
+        "|-ability|p2a: Persian|Rattled|boost",
+        "|-boost|p2a: Persian|spe|1",
+        "|-unboost|p2b: Umbreon|atk|1",
+        "|move|p2a: Persian|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Persian",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Incineroar|Protect||[still]",
+        "|-fail|p1a: Incineroar"
+      ]
+    },
+    "intimidate-contrary": {
+      "leads": ["Incineroar-protect", "Lucario-protect", "Malamar-helpinghand", "Umbreon-protect"],
+      "actions": [[9, 9], [7, 9]],
+      "orders": ["move 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Incineroar|Intimidate|boost",
+        "|-boost|p2a: Malamar|atk|1",
+        "|-unboost|p2b: Umbreon|atk|1",
+        "|move|p2a: Malamar|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Malamar",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Incineroar|Protect||[still]",
+        "|-fail|p1a: Incineroar"
+      ]
+    },
+    "intimidate-hyper-cutter": {
+      "leads": ["Incineroar-protect", "Lucario-protect", "Gliscor-swordsdance", "Umbreon-protect"],
+      "actions": [[9, 9], [9, 9]],
+      "orders": ["move 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Incineroar|Intimidate|boost",
+        "|-fail|p2a: Gliscor|unboost|atk|[from] ability: Hyper Cutter|[of] p2a: Gliscor",
+        "|-unboost|p2b: Umbreon|atk|1",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Incineroar|Protect|p1a: Incineroar",
+        "|-singleturn|p1a: Incineroar|Protect",
+        "|move|p2a: Gliscor|Swords Dance|p2a: Gliscor",
+        "|-boost|p2a: Gliscor|atk|2"
+      ]
+    },
+    "intimidate-inner-focus": {
+      "leads": ["Incineroar-protect", "Lucario-protect", "Dragonite-helpinghand", "Umbreon-protect"],
+      "actions": [[9, 9], [7, 9]],
+      "orders": ["move 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Incineroar|Intimidate|boost",
+        "|-fail|p2a: Dragonite|unboost|atk|[from] ability: Inner Focus|[of] p2a: Dragonite",
+        "|-unboost|p2b: Umbreon|atk|1",
+        "|move|p2a: Dragonite|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Dragonite",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Incineroar|Protect||[still]",
+        "|-fail|p1a: Incineroar"
+      ]
+    },
+    "intimidate-clear-body": {
+      "leads": ["Incineroar-protect", "Lucario-protect", "Metagross-irondefense", "Umbreon-protect"],
+      "actions": [[9, 9], [9, 9]],
+      "orders": ["move 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Incineroar|Intimidate|boost",
+        "|-fail|p2a: Metagross|unboost|[from] ability: Clear Body|[of] p2a: Metagross",
+        "|-unboost|p2b: Umbreon|atk|1",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Incineroar|Protect|p1a: Incineroar",
+        "|-singleturn|p1a: Incineroar|Protect",
+        "|move|p2a: Metagross|Iron Defense|p2a: Metagross",
+        "|-boost|p2a: Metagross|def|2"
+      ]
+    },
+    "intimidate-own-tempo": {
+      "leads": ["Incineroar-protect", "Lucario-protect", "Tinkaton-helpinghand", "Umbreon-protect"],
+      "actions": [[9, 9], [7, 9]],
+      "orders": ["move 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Incineroar|Intimidate|boost",
+        "|-fail|p2a: Tinkaton|unboost|atk|[from] ability: Own Tempo|[of] p2a: Tinkaton",
+        "|-unboost|p2b: Umbreon|atk|1",
+        "|move|p2a: Tinkaton|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Tinkaton",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Incineroar|Protect||[still]",
+        "|-fail|p1a: Incineroar"
+      ]
+    },
+    "intimidate-oblivious": {
+      "leads": ["Incineroar-protect", "Lucario-protect", "Dondozo-raindance", "Umbreon-protect"],
+      "actions": [[9, 9], [9, 9]],
+      "orders": ["move 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Incineroar|Intimidate|boost",
+        "|-fail|p2a: Dondozo|unboost|atk|[from] ability: Oblivious|[of] p2a: Dondozo",
+        "|-unboost|p2b: Umbreon|atk|1",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Incineroar|Protect|p1a: Incineroar",
+        "|-singleturn|p1a: Incineroar|Protect",
+        "|move|p2a: Dondozo|Rain Dance|p2a: Dondozo",
+        "|-weather|RainDance",
+        "|-weather|RainDance|[upkeep]"
+      ]
+    },
+    "intimidate-white-smoke": {
+      "leads": ["Incineroar-protect", "Lucario-protect", "Torkoal-helpinghand", "Umbreon-protect"],
+      "actions": [[9, 9], [7, 9]],
+      "orders": ["move 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Incineroar|Intimidate|boost",
+        "|-fail|p2a: Torkoal|unboost|[from] ability: White Smoke|[of] p2a: Torkoal",
+        "|-unboost|p2b: Umbreon|atk|1",
+        "|move|p2a: Torkoal|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Torkoal",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Incineroar|Protect||[still]",
+        "|-fail|p1a: Incineroar"
+      ]
+    },
+    "intimidate-white-herb": {
+      "leads": ["Incineroar-protect", "Lucario-protect", "Milotic-helpinghand", "Umbreon-protect"],
+      "actions": [[9, 9], [7, 9]],
+      "orders": ["move 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Incineroar|Intimidate|boost",
+        "|-unboost|p2a: Milotic|atk|1",
+        "|-ability|p2a: Milotic|Competitive|boost",
+        "|-boost|p2a: Milotic|spa|2",
+        "|-unboost|p2b: Umbreon|atk|1",
+        "|-enditem|p2a: Milotic|White Herb",
+        "|-clearnegativeboost|p2a: Milotic|[silent]",
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Incineroar|Protect||[still]",
+        "|-fail|p1a: Incineroar"
+      ]
+    },
+    "intimidate-adrenaline": {
+      "leads": ["Incineroar-protect", "Lucario-protect", "Kingambit-swordsdance", "Umbreon-protect"],
+      "actions": [[9, 9], [9, 9]],
+      "orders": ["move 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Incineroar|Intimidate|boost",
+        "|-unboost|p2a: Kingambit|atk|1",
+        "|-ability|p2a: Kingambit|Defiant|boost",
+        "|-boost|p2a: Kingambit|atk|2",
+        "|-enditem|p2a: Kingambit|Adrenaline Orb",
+        "|-boost|p2a: Kingambit|spe|1|[from] item: Adrenaline Orb",
+        "|-unboost|p2b: Umbreon|atk|1",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Incineroar|Protect|p1a: Incineroar",
+        "|-singleturn|p1a: Incineroar|Protect",
+        "|move|p2a: Kingambit|Swords Dance|p2a: Kingambit",
+        "|-boost|p2a: Kingambit|atk|2"
+      ]
+    },
+    "intimidate-mirror-herb": {
+      "leads": ["Incineroar-protect-intimidate-mirrorherb", "Lucario-protect", "Kingambit-swordsdance-defiant", "Umbreon-protect"],
+      "actions": [[9, 9], [9, 9]],
+      "orders": ["move 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Incineroar|Intimidate|boost",
+        "|-unboost|p2a: Kingambit|atk|1",
+        "|-ability|p2a: Kingambit|Defiant|boost",
+        "|-boost|p2a: Kingambit|atk|2",
+        "|-unboost|p2b: Umbreon|atk|1",
+        "|-enditem|p1a: Incineroar|Mirror Herb",
+        "|-boost|p1a: Incineroar|atk|2|[from] item: Mirror Herb",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Incineroar|Protect|p1a: Incineroar",
+        "|-singleturn|p1a: Incineroar|Protect",
+        "|move|p2a: Kingambit|Swords Dance|p2a: Kingambit",
+        "|-boost|p2a: Kingambit|atk|2"
+      ]
+    },
+    "defiant-ally-bulldoze": {
+      "leads": ["Garchomp-bulldoze", "Annihilape-helpinghand", "Kingambit-swordsdance-defiant", "Umbreon-protect"],
+      "actions": [[9, 8], [9, 9]],
+      "orders": ["move 1, move 1 -1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p1b: Annihilape|Helping Hand|p1a: Garchomp",
+        "|-singleturn|p1a: Garchomp|Helping Hand|[of] p1b: Annihilape",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Garchomp|Bulldoze|p2a: Kingambit|[spread] p1b,p2a",
+        "|-activate|p2b: Umbreon|move: Protect",
+        "|-supereffective|p2a: Kingambit|1",
+        "|-damage|p1b: Annihilape|162/217",
+        "|-damage|p2a: Kingambit|64/100",
+        "|-unboost|p1b: Annihilape|spe|1",
+        "|-unboost|p2a: Kingambit|spe|1",
+        "|-ability|p2a: Kingambit|Defiant|boost",
+        "|-boost|p2a: Kingambit|atk|2",
+        "|move|p2a: Kingambit|Swords Dance|p2a: Kingambit",
+        "|-boost|p2a: Kingambit|atk|2"
+      ]
+    },
+    "competitive-snarl": {
+      "leads": ["Arcanine-snarl", "Lucario-protect", "Milotic-helpinghand-competitive", "Umbreon-protect"],
+      "actions": [[9, 9], [7, 9]],
+      "orders": ["move 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Arcanine|Snarl|p2b: Umbreon|[spread] p2a",
+        "|-activate|p2b: Umbreon|move: Protect",
+        "|-damage|p2a: Milotic|93/100",
+        "|-unboost|p2a: Milotic|spa|1",
+        "|-ability|p2a: Milotic|Competitive|boost",
+        "|-boost|p2a: Milotic|spa|2"
+      ]
+    },
+    "mirror-armor-spread": {
+      "leads": ["Arcanine-snarl", "Lucario-protect", "Corviknight-irondefense", "Umbreon-protect"],
+      "actions": [[9, 9], [9, 9]],
+      "orders": ["move 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Arcanine|Snarl|p2a: Corviknight|[spread] p2a",
+        "|-activate|p2b: Umbreon|move: Protect",
+        "|-damage|p2a: Corviknight|91/100",
+        "|-ability|p2a: Corviknight|Mirror Armor",
+        "|-unboost|p1a: Arcanine|spa|1",
+        "|move|p2a: Corviknight|Iron Defense|p2a: Corviknight",
+        "|-boost|p2a: Corviknight|def|2"
+      ]
+    },
+    "contrary-leaf-storm": {
+      "leads": ["Serperior-leafstorm", "Lucario-protect", "Dragonite-helpinghand-multiscale", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Dragonite|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Dragonite",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Serperior|Leaf Storm|p2a: Dragonite",
+        "|-resisted|p2a: Dragonite|2",
+        "|-damage|p2a: Dragonite|96/100",
+        "|-boost|p1a: Serperior|spa|2"
+      ]
+    },
+    "shell-smash-herb": {
+      "leads": ["Blastoise-shellsmash", "Lucario-protect", "Slowbro-helpinghand", "Umbreon-protect"],
+      "actions": [[9, 9], [7, 9]],
+      "orders": ["move 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Slowbro|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Slowbro",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Blastoise|Shell Smash|p1a: Blastoise",
+        "|-unboost|p1a: Blastoise|def|1",
+        "|-unboost|p1a: Blastoise|spd|1",
+        "|-boost|p1a: Blastoise|atk|2",
+        "|-boost|p1a: Blastoise|spa|2",
+        "|-boost|p1a: Blastoise|spe|2",
+        "|-enditem|p1a: Blastoise|White Herb",
+        "|-clearnegativeboost|p1a: Blastoise|[silent]"
+      ]
+    },
+    "supersweet-mirror": {
+      "leads": ["Hydrapple-protect", "Lucario-protect", "Corviknight-irondefense", "Umbreon-protect"],
+      "actions": [[9, 9], [9, 9]],
+      "orders": ["move 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Hydrapple|Supersweet Syrup",
+        "|-ability|p2a: Corviknight|Mirror Armor",
+        "|-unboost|p1a: Hydrapple|evasion|1",
+        "|-unboost|p2b: Umbreon|evasion|1",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Hydrapple|Protect|p1a: Hydrapple",
+        "|-singleturn|p1a: Hydrapple|Protect",
+        "|move|p2a: Corviknight|Iron Defense|p2a: Corviknight",
+        "|-boost|p2a: Corviknight|def|2"
+      ]
+    },
+    "armor-tail-partner": {
+      "leads": ["Weavile-fakeout", "Lucario-protect", "Farigiraf-helpinghand", "Milotic-helpinghand-marvelscale"],
+      "actions": [[11, 9], [7, 8]],
+      "orders": ["move 1 2, move 1", "move 1 -2, move 1 -1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Weavile|Pressure",
+        "|move|p2b: Milotic|Helping Hand|p2a: Farigiraf",
+        "|-singleturn|p2a: Farigiraf|Helping Hand|[of] p2b: Milotic",
+        "|move|p2a: Farigiraf|Helping Hand||[still]",
+        "|-fail|p2a: Farigiraf",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p1a: Weavile|Fake Out||[still]",
+        "|cant|p2a: Farigiraf|ability: Armor Tail|Fake Out|[of] p1a: Weavile"
+      ]
+    },
+    "queenly-majesty": {
+      "leads": ["Weavile-fakeout", "Lucario-protect", "Tsareena-helpinghand", "Milotic-helpinghand-marvelscale"],
+      "actions": [[11, 9], [7, 8]],
+      "orders": ["move 1 2, move 1", "move 1 -2, move 1 -1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Weavile|Pressure",
+        "|move|p2b: Milotic|Helping Hand|p2a: Tsareena",
+        "|-singleturn|p2a: Tsareena|Helping Hand|[of] p2b: Milotic",
+        "|move|p2a: Tsareena|Helping Hand||[still]",
+        "|-fail|p2a: Tsareena",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p1a: Weavile|Fake Out||[still]",
+        "|cant|p2a: Tsareena|ability: Queenly Majesty|Fake Out|[of] p1a: Weavile"
+      ]
+    },
+    "armor-tail-own-side": {
+      "leads": ["Weavile-fakeout", "Farigiraf-helpinghand", "Milotic-helpinghand-marvelscale", "Umbreon-protect"],
+      "actions": [[7, 8], [7, 9]],
+      "orders": ["move 1 -2, move 1 -1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Weavile|Pressure",
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p1b: Farigiraf|Helping Hand|p1a: Weavile",
+        "|-singleturn|p1a: Weavile|Helping Hand|[of] p1b: Farigiraf",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Weavile|Fake Out|p1b: Farigiraf",
+        "|-damage|p1b: Farigiraf|197/227"
+      ]
+    },
+    "fakeout-inner-focus": {
+      "leads": ["Weavile-fakeout", "Lucario-protect", "Dragonite-dragondance", "Umbreon-protect"],
+      "actions": [[10, 9], [9, 9]],
+      "orders": ["move 1 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Weavile|Pressure",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Weavile|Fake Out|p2a: Dragonite",
+        "|-damage|p2a: Dragonite|91/100",
+        "|move|p2a: Dragonite|Dragon Dance|p2a: Dragonite",
+        "|-boost|p2a: Dragonite|atk|1",
+        "|-boost|p2a: Dragonite|spe|1"
+      ]
+    },
+    "fakeout-shield-dust": {
+      "leads": ["Weavile-fakeout", "Lucario-protect", "Vivillon-irondefense", "Umbreon-protect"],
+      "actions": [[10, 9], [9, 9]],
+      "orders": ["move 1 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Weavile|Pressure",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Weavile|Fake Out|p2a: Vivillon",
+        "|-damage|p2a: Vivillon|86/100",
+        "|move|p2a: Vivillon|Iron Defense|p2a: Vivillon",
+        "|-boost|p2a: Vivillon|def|2"
+      ]
+    },
+    "fakeout-steadfast": {
+      "leads": ["Weavile-fakeout", "Lucario-protect", "Lucario-swordsdance", "Umbreon-protect"],
+      "actions": [[10, 9], [9, 9]],
+      "orders": ["move 1 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Weavile|Pressure",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Weavile|Fake Out|p2a: Lucario",
+        "|-resisted|p2a: Lucario|1",
+        "|-damage|p2a: Lucario|93/100",
+        "|cant|p2a: Lucario|flinch",
+        "|-ability|p2a: Lucario|Steadfast|boost",
+        "|-boost|p2a: Lucario|spe|1"
+      ]
+    },
+    "prankster-reflect": {
+      "leads": ["Whimsicott-taunt", "Lucario-protect", "Espeon-helpinghand", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Espeon|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Espeon",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Whimsicott|Taunt|p2a: Espeon",
+        "|move|p2a: Espeon|Taunt|p1a: Whimsicott|[from] ability: Magic Bounce",
+        "|-start|p1a: Whimsicott|move: Taunt"
+      ]
+    },
+    "taunt-mental-herb": {
+      "leads": ["Whimsicott-taunt", "Lucario-protect", "Milotic-lifedew", "Umbreon-protect"],
+      "actions": [[10, 9], [9, 9]],
+      "orders": ["move 1 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Whimsicott|Taunt|p2a: Milotic",
+        "|-start|p2a: Milotic|move: Taunt",
+        "|-enditem|p2a: Milotic|Mental Herb",
+        "|-end|p2a: Milotic|move: Taunt",
+        "|move|p2a: Milotic|Life Dew||[still]|[still]|[spread] ",
+        "|-fail|p2a: Milotic|heal",
+        "|-fail|p2b: Umbreon|heal"
+      ]
+    },
+    "taunt-aroma-veil": {
+      "leads": ["Whimsicott-taunt", "Lucario-protect", "Alcremie-helpinghand", "Milotic-helpinghand-marvelscale"],
+      "actions": [[11, 9], [7, 8]],
+      "orders": ["move 1 2, move 1", "move 1 -2, move 1 -1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2b: Milotic|Helping Hand|p2a: Alcremie",
+        "|-singleturn|p2a: Alcremie|Helping Hand|[of] p2b: Milotic",
+        "|move|p2a: Alcremie|Helping Hand||[still]",
+        "|-fail|p2a: Alcremie",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p1a: Whimsicott|Taunt|p2b: Milotic",
+        "|-block|p2b: Milotic|ability: Aroma Veil|[of] p2a: Alcremie"
+      ]
+    },
+    "good-as-gold-ally": {
+      "leads": ["Clefable-helpinghand", "Gholdengo-nastyplot", "Garchomp-helpinghand", "Umbreon-protect"],
+      "actions": [[7, 9], [7, 9]],
+      "orders": ["move 1 -2, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Garchomp|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Garchomp",
+        "|move|p1a: Clefable|Helping Hand|p1b: Gholdengo",
+        "|-immune|p1b: Gholdengo|[from] ability: Good as Gold",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1b: Gholdengo|Nasty Plot|p1b: Gholdengo",
+        "|-boost|p1b: Gholdengo|spa|2"
+      ]
+    },
+    "good-as-gold-foe": {
+      "leads": ["Whimsicott-taunt", "Lucario-protect", "Gholdengo-nastyplot", "Umbreon-protect"],
+      "actions": [[10, 9], [9, 9]],
+      "orders": ["move 1 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Whimsicott|Taunt|p2a: Gholdengo",
+        "|-immune|p2a: Gholdengo|[from] ability: Good as Gold",
+        "|move|p2a: Gholdengo|Nasty Plot|p2a: Gholdengo",
+        "|-boost|p2a: Gholdengo|spa|2"
+      ]
+    },
+    "follow-me-grass": {
+      "leads": ["Rillaboom-grassyglide", "Lucario-protect", "Clefable-followme", "Milotic-helpinghand-marvelscale"],
+      "actions": [[11, 9], [9, 8]],
+      "orders": ["move 1 2, move 1", "move 1, move 1 -1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2b: Milotic|Helping Hand|p2a: Clefable",
+        "|-singleturn|p2a: Clefable|Helping Hand|[of] p2b: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2a: Clefable|Follow Me|p2a: Clefable",
+        "|-singleturn|p2a: Clefable|move: Follow Me",
+        "|move|p1a: Rillaboom|Grassy Glide|p2a: Clefable",
+        "|-damage|p2a: Clefable|79/100"
+      ]
+    },
+    "follow-me-stalwart": {
+      "leads": ["Archaludon-dragonpulse", "Lucario-protect", "Clefable-followme", "Milotic-helpinghand-marvelscale"],
+      "actions": [[11, 9], [9, 8]],
+      "orders": ["move 1 2, move 1", "move 1, move 1 -1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2b: Milotic|Helping Hand|p2a: Clefable",
+        "|-singleturn|p2a: Clefable|Helping Hand|[of] p2b: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2a: Clefable|Follow Me|p2a: Clefable",
+        "|-singleturn|p2a: Clefable|move: Follow Me",
+        "|move|p1a: Archaludon|Dragon Pulse|p2b: Milotic",
+        "|-damage|p2b: Milotic|78/100"
+      ]
+    },
+    "rage-powder-overcoat": {
+      "leads": ["Kommo-o-dragonclaw", "Lucario-protect", "Sinistcha-ragepowder", "Milotic-helpinghand-marvelscale"],
+      "actions": [[11, 9], [9, 8]],
+      "orders": ["move 1 2, move 1", "move 1, move 1 -1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2b: Milotic|Helping Hand|p2a: Sinistcha",
+        "|-singleturn|p2a: Sinistcha|Helping Hand|[of] p2b: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2a: Sinistcha|Rage Powder|p2a: Sinistcha",
+        "|-singleturn|p2a: Sinistcha|move: Rage Powder",
+        "|move|p1a: Kommo-o|Dragon Claw|p2b: Milotic",
+        "|-damage|p2b: Milotic|73/100"
+      ]
+    },
+    "redirect-storm-drain": {
+      "leads": ["Milotic-waterpulse", "Lucario-protect", "Tatsugiri-helpinghand", "Garchomp-helpinghand"],
+      "actions": [[11, 9], [7, 8]],
+      "orders": ["move 1 2, move 1", "move 1 -2, move 1 -1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2b: Garchomp|Helping Hand|p2a: Tatsugiri",
+        "|-singleturn|p2a: Tatsugiri|Helping Hand|[of] p2b: Garchomp",
+        "|move|p2a: Tatsugiri|Helping Hand||[still]",
+        "|-fail|p2a: Tatsugiri",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p1a: Milotic|Water Pulse|p2a: Tatsugiri",
+        "|-activate|p2a: Tatsugiri|ability: Storm Drain",
+        "|-ability|p2a: Tatsugiri|Storm Drain|boost",
+        "|-boost|p2a: Tatsugiri|spa|1"
+      ]
+    },
+    "redirect-lightning-rod": {
+      "leads": ["Raichu-thunderbolt", "Lucario-protect", "Rhyperior-helpinghand", "Milotic-helpinghand-marvelscale"],
+      "actions": [[11, 9], [7, 8]],
+      "orders": ["move 1 2, move 1", "move 1 -2, move 1 -1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2b: Milotic|Helping Hand|p2a: Rhyperior",
+        "|-singleturn|p2a: Rhyperior|Helping Hand|[of] p2b: Milotic",
+        "|move|p2a: Rhyperior|Helping Hand||[still]",
+        "|-fail|p2a: Rhyperior",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p1a: Raichu|Thunderbolt|p2a: Rhyperior",
+        "|-activate|p2a: Rhyperior|ability: Lightning Rod",
+        "|-ability|p2a: Rhyperior|Lightning Rod|boost",
+        "|-boost|p2a: Rhyperior|spa|1"
+      ]
+    },
+    "lightning-rod-ally": {
+      "leads": ["Raichu-thunderbolt", "Rhyperior-helpinghand", "Milotic-helpinghand-marvelscale", "Umbreon-protect"],
+      "actions": [[10, 8], [7, 9]],
+      "orders": ["move 1 1, move 1 -1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p1b: Rhyperior|Helping Hand|p1a: Raichu",
+        "|-singleturn|p1a: Raichu|Helping Hand|[of] p1b: Rhyperior",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Raichu|Thunderbolt|p1b: Rhyperior",
+        "|-activate|p1b: Rhyperior|ability: Lightning Rod",
+        "|-ability|p1b: Rhyperior|Lightning Rod|boost",
+        "|-boost|p1b: Rhyperior|spa|1"
+      ]
+    },
+    "snipe-shot-follow-me": {
+      "leads": ["Inteleon-snipeshot", "Lucario-protect", "Clefable-followme-cutecharm", "Milotic-helpinghand-marvelscale"],
+      "actions": [[11, 9], [9, 8]],
+      "orders": ["move 1 2, move 1", "move 1, move 1 -1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2b: Milotic|Helping Hand|p2a: Clefable",
+        "|-singleturn|p2a: Clefable|Helping Hand|[of] p2b: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2a: Clefable|Follow Me|p2a: Clefable",
+        "|-singleturn|p2a: Clefable|move: Follow Me",
+        "|move|p1a: Inteleon|Snipe Shot|p2b: Milotic",
+        "|-resisted|p2b: Milotic|1",
+        "|-damage|p2b: Milotic|89/100"
+      ]
+    },
+    "feint-breaks-protect": {
+      "leads": ["Weavile-feint", "Garchomp-dragonclaw", "Milotic-protect", "Umbreon-protect"],
+      "actions": [[10, 10], [9, 9]],
+      "orders": ["move 1 1, move 1 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Weavile|Pressure",
+        "|move|p2a: Milotic|Protect|p2a: Milotic",
+        "|-singleturn|p2a: Milotic|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Weavile|Feint|p2a: Milotic",
+        "|-activate|p2a: Milotic|move: Feint",
+        "|-damage|p2a: Milotic|93/100",
+        "|move|p1b: Garchomp|Dragon Claw|p2a: Milotic",
+        "|-damage|p2a: Milotic|60/100"
+      ]
+    },
+    "ally-switch-slot": {
+      "leads": ["Garchomp-dragonclaw", "Lucario-protect", "Farigiraf-allyswitch", "Milotic-helpinghand-marvelscale"],
+      "actions": [[11, 9], [9, 8]],
+      "orders": ["move 1 2, move 1", "move 1, move 1 -1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2b: Milotic|Helping Hand|p2a: Farigiraf",
+        "|-singleturn|p2a: Farigiraf|Helping Hand|[of] p2b: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2a: Farigiraf|Ally Switch|p2a: Farigiraf",
+        "|swap|p2a: Farigiraf|1|[from] move: Ally Switch",
+        "|move|p1a: Garchomp|Dragon Claw|p2b: Farigiraf",
+        "|-damage|p2b: Farigiraf|71/100"
+      ]
+    },
+    "prankster-quash": {
+      "leads": ["Sableye-quash", "Milotic-scald", "Dragapult-dragonclaw", "Umbreon-protect"],
+      "actions": [[10, 10], [11, 9]],
+      "orders": ["move 1 1, move 1 1", "move 1 2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Sableye|Quash|p2a: Dragapult",
+        "|-activate|p2a: Dragapult|move: Quash",
+        "|move|p1b: Milotic|Scald|p2a: Dragapult",
+        "|-resisted|p2a: Dragapult|1",
+        "|-damage|p2a: Dragapult|86/100",
+        "|move|p2a: Dragapult|Dragon Claw|p1b: Milotic",
+        "|-damage|p1b: Milotic|139/202"
+      ]
+    },
+    "after-you": {
+      "leads": ["Maushold-afteryou", "Slowbro-psychic", "Garchomp-dragonclaw", "Umbreon-protect"],
+      "actions": [[7, 10], [11, 9]],
+      "orders": ["move 1 -2, move 1 1", "move 1 2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Maushold|After You|p1b: Slowbro",
+        "|-activate|p1b: Slowbro|move: After You",
+        "|move|p1b: Slowbro|Psychic|p2a: Garchomp",
+        "|-damage|p2a: Garchomp|75/100",
+        "|move|p2a: Garchomp|Dragon Claw|p1b: Slowbro",
+        "|-damage|p1b: Slowbro|164/202"
+      ]
+    },
+    "helping-hand-protect": {
+      "leads": ["Clefable-helpinghand", "Garchomp-protect", "Milotic-helpinghand-marvelscale", "Umbreon-protect"],
+      "actions": [[7, 9], [7, 9]],
+      "orders": ["move 1 -2, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p1a: Clefable|Helping Hand|p1b: Garchomp",
+        "|-singleturn|p1b: Garchomp|Helping Hand|[of] p1a: Clefable",
+        "|move|p1b: Garchomp|Protect|p1b: Garchomp",
+        "|-singleturn|p1b: Garchomp|Protect",
+        "|move|p2b: Umbreon|Protect||[still]",
+        "|-fail|p2b: Umbreon"
+      ]
+    },
+    "sucker-punch-status": {
+      "leads": ["Kingambit-suckerpunch", "Lucario-protect", "Milotic-lifedew-marvelscale", "Umbreon-protect"],
+      "actions": [[10, 9], [9, 9]],
+      "orders": ["move 1 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Kingambit|Sucker Punch||[still]",
+        "|-fail|p1a: Kingambit",
+        "|move|p2a: Milotic|Life Dew||[still]|[still]|[spread] ",
+        "|-fail|p2a: Milotic|heal",
+        "|-fail|p2b: Umbreon|heal"
+      ]
+    },
+    "sucker-punch-damage": {
+      "leads": ["Kingambit-suckerpunch", "Lucario-protect", "Milotic-scald", "Umbreon-protect"],
+      "actions": [[10, 9], [10, 9]],
+      "orders": ["move 1 1, move 1", "move 1 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Kingambit|Sucker Punch|p2a: Milotic",
+        "|-damage|p2a: Milotic|73/100",
+        "|move|p2a: Milotic|Scald|p1a: Kingambit",
+        "|-damage|p1a: Kingambit|158/207"
+      ]
+    },
+    "flash-fire-activation": {
+      "leads": ["Incineroar-flareblitz", "Lucario-protect", "Heatran-irondefense", "Umbreon-protect"],
+      "actions": [[10, 9], [9, 9]],
+      "orders": ["move 1 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p2a: Heatran|Iron Defense|p2a: Heatran",
+        "|-boost|p2a: Heatran|def|2",
+        "|move|p1a: Incineroar|Flare Blitz|p2a: Heatran",
+        "|-start|p2a: Heatran|ability: Flash Fire"
+      ]
+    },
+    "water-absorb-full": {
+      "leads": ["Milotic-waterpulse", "Lucario-protect", "Vaporeon-helpinghand", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Vaporeon|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Vaporeon",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Milotic|Water Pulse|p2a: Vaporeon",
+        "|-immune|p2a: Vaporeon|[from] ability: Water Absorb"
+      ]
+    },
+    "volt-absorb-full": {
+      "leads": ["Raichu-thunderbolt", "Lucario-protect", "Jolteon-helpinghand", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Jolteon|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Jolteon",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Raichu|Thunderbolt|p2a: Jolteon",
+        "|-immune|p2a: Jolteon|[from] ability: Volt Absorb"
+      ]
+    },
+    "motor-drive": {
+      "leads": ["Raichu-thunderbolt", "Lucario-protect", "Emolga-helpinghand", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Emolga|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Emolga",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Raichu|Thunderbolt|p2a: Emolga",
+        "|-ability|p2a: Emolga|Motor Drive|boost",
+        "|-boost|p2a: Emolga|spe|1"
+      ]
+    },
+    "earth-eater": {
+      "leads": ["Garchomp-earthquake", "Lucario-protect", "Orthworm-helpinghand", "Umbreon-protect"],
+      "actions": [[9, 9], [7, 9]],
+      "orders": ["move 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Orthworm|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Orthworm",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Garchomp|Earthquake|p2b: Umbreon|[spread] ",
+        "|-activate|p1b: Lucario|move: Protect",
+        "|-activate|p2b: Umbreon|move: Protect",
+        "|-immune|p2a: Orthworm|[from] ability: Earth Eater"
+      ]
+    },
+    "sap-sipper": {
+      "leads": ["Rillaboom-grassyglide", "Lucario-protect", "Azumarill-helpinghand", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Azumarill|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Azumarill",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Rillaboom|Grassy Glide|p2a: Azumarill",
+        "|-ability|p2a: Azumarill|Sap Sipper|boost",
+        "|-boost|p2a: Azumarill|atk|1"
+      ]
+    },
+    "bulletproof": {
+      "leads": ["Gholdengo-shadowball", "Lucario-protect", "Chesnaught-helpinghand", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Chesnaught|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Chesnaught",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Gholdengo|Shadow Ball|p2a: Chesnaught",
+        "|-immune|p2a: Chesnaught|[from] ability: Bulletproof"
+      ]
+    },
+    "soundproof": {
+      "leads": ["Sylveon-hypervoice", "Lucario-protect", "Kommo-o-helpinghand", "Umbreon-protect"],
+      "actions": [[9, 9], [7, 9]],
+      "orders": ["move 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Kommo-o|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Kommo-o",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Sylveon|Hyper Voice|p2b: Umbreon|[spread] ",
+        "|-activate|p2b: Umbreon|move: Protect",
+        "|-immune|p2a: Kommo-o|[from] ability: Soundproof"
+      ]
+    },
+    "telepathy-partner": {
+      "leads": ["Garchomp-earthquake", "Gardevoir-helpinghand", "Milotic-helpinghand-marvelscale", "Umbreon-protect"],
+      "actions": [[9, 8], [7, 9]],
+      "orders": ["move 1, move 1 -1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p1b: Gardevoir|Helping Hand|p1a: Garchomp",
+        "|-singleturn|p1a: Garchomp|Helping Hand|[of] p1b: Gardevoir",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Garchomp|Earthquake|p2b: Umbreon|[spread] p2a",
+        "|-activate|p2b: Umbreon|move: Protect",
+        "|-activate|p1b: Gardevoir|ability: Telepathy",
+        "|-damage|p2a: Milotic|53/100"
+      ]
+    },
+    "levitate-spread": {
+      "leads": ["Garchomp-earthquake", "Lucario-protect", "Rotom-helpinghand", "Umbreon-protect"],
+      "actions": [[9, 9], [7, 9]],
+      "orders": ["move 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Rotom|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Rotom",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Garchomp|Earthquake|p2a: Rotom|[spread] ",
+        "|-activate|p1b: Lucario|move: Protect",
+        "|-activate|p2b: Umbreon|move: Protect",
+        "|-immune|p2a: Rotom|[from] ability: Levitate"
+      ]
+    },
+    "mold-breaker-levitate": {
+      "leads": ["Excadrill-earthquake", "Lucario-protect", "Rotom-helpinghand", "Umbreon-protect"],
+      "actions": [[9, 9], [7, 9]],
+      "orders": ["move 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Excadrill|Mold Breaker",
+        "|move|p2a: Rotom|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Rotom",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Excadrill|Earthquake|p2a: Rotom|[spread] p2a",
+        "|-activate|p1b: Lucario|move: Protect",
+        "|-activate|p2b: Umbreon|move: Protect",
+        "|-supereffective|p2a: Rotom|1",
+        "|-damage|p2a: Rotom|14/100"
+      ]
+    },
+    "balloon-ground": {
+      "leads": ["Garchomp-earthquake", "Lucario-protect", "Milotic-helpinghand-marvelscale-airballoon", "Umbreon-protect"],
+      "actions": [[9, 9], [7, 9]],
+      "orders": ["move 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-item|p2a: Milotic|Air Balloon",
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Garchomp|Earthquake|p2b: Umbreon|[spread] ",
+        "|-activate|p1b: Lucario|move: Protect",
+        "|-activate|p2b: Umbreon|move: Protect",
+        "|-immune|p2a: Milotic"
+      ]
+    },
+    "balloon-popped": {
+      "leads": ["Garchomp-dragonclaw", "Lucario-protect", "Milotic-helpinghand-marvelscale-airballoon", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-item|p2a: Milotic|Air Balloon",
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Garchomp|Dragon Claw|p2a: Milotic",
+        "|-damage|p2a: Milotic|71/100",
+        "|-enditem|p2a: Milotic|Air Balloon"
+      ]
+    },
+    "iron-ball-ground": {
+      "leads": ["Garchomp-earthquake", "Lucario-protect", "Corviknight-irondefense-pressure-ironball", "Umbreon-protect"],
+      "actions": [[9, 9], [9, 9]],
+      "orders": ["move 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p2a: Corviknight|Pressure",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Garchomp|Earthquake|p2a: Corviknight|[spread] p2a",
+        "|-activate|p1b: Lucario|move: Protect",
+        "|-activate|p2b: Umbreon|move: Protect",
+        "|-damage|p2a: Corviknight|74/100",
+        "|move|p2a: Corviknight|Iron Defense|p2a: Corviknight",
+        "|-boost|p2a: Corviknight|def|2"
+      ]
+    },
+    "disguise": {
+      "leads": ["Garchomp-ironhead", "Lucario-protect", "Mimikyu-swordsdance", "Umbreon-protect"],
+      "actions": [[10, 9], [9, 9]],
+      "orders": ["move 1 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Garchomp|Iron Head|p2a: Mimikyu",
+        "|-activate|p2a: Mimikyu|ability: Disguise",
+        "|-damage|p2a: Mimikyu|100/100",
+        "|detailschange|p2a: Mimikyu|Mimikyu-Busted, L50, M",
+        "|-damage|p2a: Mimikyu|87/100|[from] pokemon: Mimikyu-Busted",
+        "|move|p2a: Mimikyu|Swords Dance|p2a: Mimikyu",
+        "|-boost|p2a: Mimikyu|atk|2"
+      ]
+    },
+    "mold-breaker-disguise": {
+      "leads": ["Excadrill-ironhead", "Lucario-protect", "Mimikyu-swordsdance", "Umbreon-protect"],
+      "actions": [[10, 9], [9, 9]],
+      "orders": ["move 1 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Excadrill|Mold Breaker",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p2a: Mimikyu|Swords Dance|p2a: Mimikyu",
+        "|-boost|p2a: Mimikyu|atk|2",
+        "|move|p1a: Excadrill|Iron Head|p2a: Mimikyu",
+        "|-supereffective|p2a: Mimikyu|1",
+        "|-damage|p2a: Mimikyu|25/100"
+      ]
+    },
+    "justified-beat-up": {
+      "leads": ["Whimsicott-beatup", "Arcanine-helpinghand", "Slowbro-helpinghand", "Umbreon-protect"],
+      "actions": [[7, 8], [7, 9]],
+      "orders": ["move 1 -2, move 1 -1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p1b: Arcanine|Helping Hand|p1a: Whimsicott",
+        "|-singleturn|p1a: Whimsicott|Helping Hand|[of] p1b: Arcanine",
+        "|move|p2a: Slowbro|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Slowbro",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Whimsicott|Beat Up|p1b: Arcanine",
+        "|-damage|p1b: Arcanine|192/197",
+        "|-ability|p1b: Arcanine|Justified|boost",
+        "|-boost|p1b: Arcanine|atk|1",
+        "|-damage|p1b: Arcanine|184/197",
+        "|-ability|p1b: Arcanine|Justified|boost",
+        "|-boost|p1b: Arcanine|atk|1",
+        "|-damage|p1b: Arcanine|177/197",
+        "|-ability|p1b: Arcanine|Justified|boost",
+        "|-boost|p1b: Arcanine|atk|1",
+        "|-damage|p1b: Arcanine|172/197",
+        "|-ability|p1b: Arcanine|Justified|boost",
+        "|-boost|p1b: Arcanine|atk|1",
+        "|-hitcount|p1b: Arcanine|4"
+      ]
+    },
+    "ally-weakness-policy": {
+      "leads": ["Raichu-nuzzle", "Milotic-helpinghand-marvelscale-weaknesspolicy", "Slowbro-helpinghand", "Umbreon-protect"],
+      "actions": [[7, 8], [7, 9]],
+      "orders": ["move 1 -2, move 1 -1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p1b: Milotic|Helping Hand|p1a: Raichu",
+        "|-singleturn|p1a: Raichu|Helping Hand|[of] p1b: Milotic",
+        "|move|p2a: Slowbro|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Slowbro",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Raichu|Nuzzle|p1b: Milotic",
+        "|-supereffective|p1b: Milotic|1",
+        "|-damage|p1b: Milotic|170/202",
+        "|-status|p1b: Milotic|par",
+        "|-enditem|p1b: Milotic|Weakness Policy",
+        "|-boost|p1b: Milotic|atk|2|[from] item: Weakness Policy",
+        "|-boost|p1b: Milotic|spa|2|[from] item: Weakness Policy"
+      ]
+    },
+    "weak-armor-policy": {
+      "leads": ["Azumarill-aquajet", "Lucario-protect", "Armarouge-helpinghand", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Armarouge|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Armarouge",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Azumarill|Aqua Jet|p2a: Armarouge",
+        "|-supereffective|p2a: Armarouge|1",
+        "|-damage|p2a: Armarouge|87/100",
+        "|-ability|p2a: Armarouge|Weak Armor|boost",
+        "|-unboost|p2a: Armarouge|def|1",
+        "|-boost|p2a: Armarouge|spe|2",
+        "|-enditem|p2a: Armarouge|Weakness Policy",
+        "|-boost|p2a: Armarouge|atk|2|[from] item: Weakness Policy",
+        "|-boost|p2a: Armarouge|spa|2|[from] item: Weakness Policy"
+      ]
+    },
+    "weak-armor": {
+      "leads": ["Garchomp-dragonclaw", "Lucario-protect", "Armarouge-helpinghand-weakarmor", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Armarouge|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Armarouge",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Garchomp|Dragon Claw|p2a: Armarouge",
+        "|-damage|p2a: Armarouge|73/100",
+        "|-ability|p2a: Armarouge|Weak Armor|boost",
+        "|-unboost|p2a: Armarouge|def|1",
+        "|-boost|p2a: Armarouge|spe|2"
+      ]
+    },
+    "stamina-multihit": {
+      "leads": ["Maushold-populationbomb", "Lucario-protect", "Mudsdale-irondefense", "Umbreon-protect"],
+      "actions": [[10, 9], [9, 9]],
+      "orders": ["move 1 1, move 1", "move 1, move 1"],
+      "seed": "01010101010101010101010101010101", "turn": 2,
+      "events": [
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Maushold|Population Bomb|p2a: Mudsdale",
+        "|-damage|p2a: Mudsdale|92/100",
+        "|-ability|p2a: Mudsdale|Stamina|boost",
+        "|-boost|p2a: Mudsdale|def|1",
+        "|-damage|p2a: Mudsdale|87/100",
+        "|-ability|p2a: Mudsdale|Stamina|boost",
+        "|-boost|p2a: Mudsdale|def|1",
+        "|-damage|p2a: Mudsdale|84/100",
+        "|-ability|p2a: Mudsdale|Stamina|boost",
+        "|-boost|p2a: Mudsdale|def|1",
+        "|-damage|p2a: Mudsdale|81/100",
+        "|-ability|p2a: Mudsdale|Stamina|boost",
+        "|-boost|p2a: Mudsdale|def|1",
+        "|-damage|p2a: Mudsdale|78/100",
+        "|-ability|p2a: Mudsdale|Stamina|boost",
+        "|-boost|p2a: Mudsdale|def|1",
+        "|-damage|p2a: Mudsdale|76/100",
+        "|-ability|p2a: Mudsdale|Stamina|boost",
+        "|-boost|p2a: Mudsdale|def|1",
+        "|-damage|p2a: Mudsdale|74/100",
+        "|-damage|p2a: Mudsdale|72/100",
+        "|-damage|p2a: Mudsdale|70/100",
+        "|-damage|p2a: Mudsdale|68/100",
+        "|-hitcount|p2a: Mudsdale|10",
+        "|move|p2a: Mudsdale|Iron Defense|p2a: Mudsdale",
+        "|-boost|p2a: Mudsdale|def|0"
+      ]
+    },
+    "thermal-exchange": {
+      "leads": ["Arcanine-flamethrower", "Lucario-protect", "Baxcalibur-helpinghand", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Baxcalibur|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Baxcalibur",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Arcanine|Flamethrower|p2a: Baxcalibur",
+        "|-damage|p2a: Baxcalibur|77/100",
+        "|-ability|p2a: Baxcalibur|Thermal Exchange|boost",
+        "|-boost|p2a: Baxcalibur|atk|1"
+      ]
+    },
+    "gooey-contact": {
+      "leads": ["Garchomp-dragonclaw", "Lucario-protect", "Goodra-raindance", "Umbreon-protect"],
+      "actions": [[10, 9], [9, 9]],
+      "orders": ["move 1 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Garchomp|Dragon Claw|p2a: Goodra",
+        "|-supereffective|p2a: Goodra|1",
+        "|-damage|p2a: Goodra|35/100",
+        "|-ability|p2a: Goodra|Gooey",
+        "|-unboost|p1a: Garchomp|spe|1",
+        "|move|p2a: Goodra|Rain Dance|p2a: Goodra",
+        "|-weather|RainDance",
+        "|-weather|RainDance|[upkeep]"
+      ]
+    },
+    "rough-skin-helmet": {
+      "leads": ["Weavile-fakeout", "Lucario-protect", "Garchomp-helpinghand-roughskin-rockyhelmet", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Weavile|Pressure",
+        "|move|p2a: Garchomp|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Garchomp",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Weavile|Fake Out|p2a: Garchomp",
+        "|-damage|p2a: Garchomp|92/100",
+        "|-damage|p1a: Weavile|155/177|[from] ability: Rough Skin|[of] p2a: Garchomp",
+        "|-damage|p1a: Weavile|126/177|[from] item: Rocky Helmet|[of] p2a: Garchomp"
+      ]
+    },
+    "magic-guard-helmet": {
+      "leads": ["Clefable-doubleedge", "Lucario-protect", "Garchomp-helpinghand-roughskin-rockyhelmet", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Garchomp|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Garchomp",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Clefable|Double-Edge|p2a: Garchomp",
+        "|-damage|p2a: Garchomp|85/100",
+        "|-activate|p2a: Garchomp|ability: Rough Skin"
+      ]
+    },
+    "anger-point-crit": {
+      "leads": ["Froslass-frostbreath", "Lucario-protect", "Tauros-helpinghand", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Tauros|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Tauros",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Froslass|Frost Breath|p2a: Tauros",
+        "|-crit|p2a: Tauros",
+        "|-damage|p2a: Tauros|69/100",
+        "|-setboost|p2a: Tauros|atk|6|[from] ability: Anger Point"
+      ]
+    },
+    "frost-breath-shell-armor": {
+      "leads": ["Froslass-frostbreath", "Lucario-protect", "Samurott-helpinghand", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Samurott|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Samurott",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Froslass|Frost Breath|p2a: Samurott",
+        "|-resisted|p2a: Samurott|1",
+        "|-damage|p2a: Samurott|91/100"
+      ]
+    },
+    "liquid-ooze": {
+      "leads": ["Venusaur-gigadrain", "Lucario-protect", "Swalot-helpinghand", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Swalot|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Swalot",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Venusaur|Giga Drain|p2a: Swalot",
+        "|-resisted|p2a: Swalot|1",
+        "|-damage|p2a: Swalot|89/100",
+        "|-damage|p1a: Venusaur|176/187|[from] ability: Liquid Ooze|[of] p2a: Swalot"
+      ]
+    },
+    "item-removal-contact": {
+      "leads": ["Weavile-knockoff", "Lucario-protect", "Garchomp-helpinghand-roughskin-rockyhelmet", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Weavile|Pressure",
+        "|move|p2a: Garchomp|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Garchomp",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Weavile|Knock Off|p2a: Garchomp",
+        "|-damage|p2a: Garchomp|73/100",
+        "|-damage|p1a: Weavile|155/177|[from] ability: Rough Skin|[of] p2a: Garchomp",
+        "|-damage|p1a: Weavile|126/177|[from] item: Rocky Helmet|[of] p2a: Garchomp",
+        "|-enditem|p2a: Garchomp|Rocky Helmet|[from] move: Knock Off|[of] p1a: Weavile"
+      ]
+    },
+    "knock-off-mega-stone": {
+      "leads": ["Weavile-knockoff", "Lucario-protect", "Garchomp-helpinghand-roughskin-garchompite", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Weavile|Pressure",
+        "|move|p2a: Garchomp|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Garchomp",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Weavile|Knock Off|p2a: Garchomp",
+        "|-damage|p2a: Garchomp|81/100",
+        "|-damage|p1a: Weavile|155/177|[from] ability: Rough Skin|[of] p2a: Garchomp"
+      ]
+    },
+    "knock-off-eject-button": {
+      "leads": ["Weavile-knockoff", "Lucario-protect", "Milotic-helpinghand-marvelscale-ejectbutton", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Weavile|Pressure",
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Weavile|Knock Off|p2a: Milotic",
+        "|-damage|p2a: Milotic|66/100",
+        "|-enditem|p2a: Milotic|Eject Button|[from] move: Knock Off|[of] p1a: Weavile"
+      ]
+    },
+    "sheer-force-eject-button": {
+      "leads": ["Feraligatr-icepunch", "Lucario-protect", "Milotic-helpinghand-marvelscale-ejectbutton", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 1,
+      "events": [
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Feraligatr|Ice Punch|p2a: Milotic",
+        "|-resisted|p2a: Milotic|1",
+        "|-damage|p2a: Milotic|87/100",
+        "|-enditem|p2a: Milotic|Eject Button"
+      ]
+    },
+    "red-card": {
+      "leads": ["Garchomp-dragonclaw", "Lucario-protect", "Milotic-helpinghand-marvelscale-redcard", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Garchomp|Dragon Claw|p2a: Milotic",
+        "|-damage|p2a: Milotic|71/100",
+        "|-enditem|p2a: Milotic|Red Card|[of] p1a: Garchomp",
+        "|drag|p1a: Abomasnow|Abomasnow, L50, M|197/197",
+        "|-weather|Snowscape|[from] ability: Snow Warning|[of] p1a: Abomasnow",
+        "|-weather|Snowscape|[upkeep]"
+      ]
+    },
+    "pickpocket": {
+      "leads": ["Garchomp-dragonclaw-sandveil-leftovers", "Lucario-protect", "Weavile-helpinghand", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Weavile|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Weavile",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Garchomp|Dragon Claw|p2a: Weavile",
+        "|-damage|p2a: Weavile|62/100",
+        "|-enditem|p1a: Garchomp|Leftovers|[silent]|[from] ability: Pickpocket|[of] p1a: Garchomp",
+        "|-item|p2a: Weavile|Leftovers|[from] ability: Pickpocket|[of] p1a: Garchomp",
+        "|-heal|p2a: Weavile|68/100|[from] item: Leftovers"
+      ]
+    },
+    "sheer-force-pickpocket": {
+      "leads": ["Feraligatr-icepunch", "Lucario-protect", "Grimmsnarl-nastyplot", "Umbreon-protect"],
+      "actions": [[10, 9], [9, 9]],
+      "orders": ["move 1 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Feraligatr|Ice Punch|p2a: Grimmsnarl",
+        "|-damage|p2a: Grimmsnarl|69/100",
+        "|-enditem|p1a: Feraligatr|Life Orb|[silent]|[from] ability: Pickpocket|[of] p1a: Feraligatr",
+        "|-item|p2a: Grimmsnarl|Life Orb|[from] ability: Pickpocket|[of] p1a: Feraligatr",
+        "|move|p2a: Grimmsnarl|Nasty Plot|p2a: Grimmsnarl",
+        "|-boost|p2a: Grimmsnarl|spa|2"
+      ]
+    },
+    "sticky-hold": {
+      "leads": ["Weavile-knockoff", "Lucario-protect", "Swalot-helpinghand-stickyhold-leftovers", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Weavile|Pressure",
+        "|move|p2a: Swalot|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Swalot",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Weavile|Knock Off|p2a: Swalot",
+        "|-damage|p2a: Swalot|69/100",
+        "|-activate|p2a: Swalot|ability: Sticky Hold",
+        "|-heal|p2a: Swalot|74/100|[from] item: Leftovers"
+      ]
+    },
+    "rain-solar-beam": {
+      "leads": ["Venusaur-solarbeam", "Lucario-protect", "Pelipper-helpinghand", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-weather|RainDance|[from] ability: Drizzle|[of] p2a: Pelipper",
+        "|move|p2a: Pelipper|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Pelipper",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Venusaur|Solar Beam||[still]",
+        "|-prepare|p1a: Venusaur|Solar Beam",
+        "|-weather|RainDance|[upkeep]"
+      ]
+    },
+    "sun-solar-beam": {
+      "leads": ["Venusaur-solarbeam", "Lucario-protect", "Torkoal-helpinghand-drought", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-weather|SunnyDay|[from] ability: Drought|[of] p2a: Torkoal",
+        "|move|p2a: Torkoal|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Torkoal",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Venusaur|Solar Beam||[still]",
+        "|-prepare|p1a: Venusaur|Solar Beam",
+        "|-anim|p1a: Venusaur|Solar Beam|p2a: Torkoal",
+        "|-resisted|p2a: Torkoal|1",
+        "|-damage|p2a: Torkoal|78/100",
+        "|-weather|SunnyDay|[upkeep]"
+      ]
+    },
+    "rain-electro-shot": {
+      "leads": ["Archaludon-electroshot", "Lucario-protect", "Pelipper-helpinghand", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 1,
+      "events": [
+        "|-weather|RainDance|[from] ability: Drizzle|[of] p2a: Pelipper",
+        "|move|p2a: Pelipper|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Pelipper",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Archaludon|Electro Shot||[still]",
+        "|-prepare|p1a: Archaludon|Electro Shot",
+        "|-boost|p1a: Archaludon|spa|1",
+        "|-anim|p1a: Archaludon|Electro Shot|p2a: Pelipper",
+        "|-supereffective|p2a: Pelipper|2",
+        "|-damage|p2a: Pelipper|0 fnt",
+        "|faint|p2a: Pelipper",
+        "|-weather|RainDance|[upkeep]"
+      ]
+    },
+    "cloud-nine-rain": {
+      "leads": ["Archaludon-electroshot", "Drampa-helpinghand", "Pelipper-helpinghand", "Umbreon-protect"],
+      "actions": [[10, 8], [7, 9]],
+      "orders": ["move 1 1, move 1 -1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-weather|RainDance|[from] ability: Drizzle|[of] p2a: Pelipper",
+        "|-ability|p1b: Drampa|Cloud Nine",
+        "|move|p2a: Pelipper|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Pelipper",
+        "|move|p1b: Drampa|Helping Hand|p1a: Archaludon",
+        "|-singleturn|p1a: Archaludon|Helping Hand|[of] p1b: Drampa",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Archaludon|Electro Shot||[still]",
+        "|-prepare|p1a: Archaludon|Electro Shot",
+        "|-boost|p1a: Archaludon|spa|1",
+        "|-weather|RainDance|[upkeep]"
+      ]
+    },
+    "rain-dry-skin": {
+      "leads": ["Pelipper-airslash", "Lucario-protect", "Toxicroak-helpinghand", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-weather|RainDance|[from] ability: Drizzle|[of] p1a: Pelipper",
+        "|move|p2a: Toxicroak|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Toxicroak",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Pelipper|Air Slash|p2a: Toxicroak",
+        "|-supereffective|p2a: Toxicroak|1",
+        "|-damage|p2a: Toxicroak|38/100",
+        "|-weather|RainDance|[upkeep]",
+        "|-heal|p2a: Toxicroak|51/100|[from] ability: Dry Skin"
+      ]
+    },
+    "weather-order": {
+      "leads": ["Pelipper-protect", "Lucario-protect", "Torkoal-helpinghand-drought", "Umbreon-protect"],
+      "actions": [[9, 9], [7, 9]],
+      "orders": ["move 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-weather|RainDance|[from] ability: Drizzle|[of] p1a: Pelipper",
+        "|-weather|SunnyDay|[from] ability: Drought|[of] p2a: Torkoal",
+        "|move|p2a: Torkoal|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Torkoal",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p1a: Pelipper|Protect|p1a: Pelipper",
+        "|-singleturn|p1a: Pelipper|Protect",
+        "|move|p2b: Umbreon|Protect||[still]",
+        "|-fail|p2b: Umbreon",
+        "|-weather|SunnyDay|[upkeep]"
+      ]
+    },
+    "snow-veil": {
+      "leads": ["Ninetales-Alola-auroraveil", "Lucario-protect", "Slowbro-helpinghand", "Umbreon-protect"],
+      "actions": [[9, 9], [7, 9]],
+      "orders": ["move 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-weather|Snowscape|[from] ability: Snow Warning|[of] p1a: Ninetales",
+        "|move|p2a: Slowbro|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Slowbro",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Ninetales|Aurora Veil|p1a: Ninetales",
+        "|-sidestart|p1: Alice|move: Aurora Veil",
+        "|-weather|Snowscape|[upkeep]"
+      ]
+    },
+    "failed-veil": {
+      "leads": ["Ninetales-Alola-auroraveil-snowcloak", "Lucario-protect", "Slowbro-helpinghand", "Umbreon-protect"],
+      "actions": [[9, 9], [7, 9]],
+      "orders": ["move 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Slowbro|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Slowbro",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Ninetales|Aurora Veil||[still]",
+        "|-fail|p1a: Ninetales"
+      ]
+    },
+    "sand-sash": {
+      "leads": ["Tyranitar-stoneedge", "Lucario-protect", "Vivillon-calmmind", "Umbreon-protect"],
+      "actions": [[10, 9], [9, 9]],
+      "orders": ["move 1 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 1,
+      "events": [
+        "|-weather|Sandstorm|[from] ability: Sand Stream|[of] p1a: Tyranitar",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p2a: Vivillon|Calm Mind|p2a: Vivillon",
+        "|-boost|p2a: Vivillon|spa|1",
+        "|-boost|p2a: Vivillon|spd|1",
+        "|move|p1a: Tyranitar|Stone Edge|p2a: Vivillon",
+        "|-supereffective|p2a: Vivillon|2",
+        "|-enditem|p2a: Vivillon|Focus Sash",
+        "|-damage|p2a: Vivillon|1/100",
+        "|-weather|Sandstorm|[upkeep]",
+        "|-damage|p2a: Vivillon|0 fnt|[from] Sandstorm",
+        "|-damage|p2b: Umbreon|94/100|[from] Sandstorm",
+        "|faint|p2a: Vivillon"
+      ]
+    },
+    "grassy-seed": {
+      "leads": ["Rillaboom-protect", "Lucario-protect", "Corviknight-irondefense-pressure-grassyseed", "Umbreon-protect"],
+      "actions": [[9, 9], [9, 9]],
+      "orders": ["move 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-fieldstart|move: Grassy Terrain|[from] ability: Grassy Surge|[of] p1a: Rillaboom",
+        "|-enditem|p2a: Corviknight|Grassy Seed",
+        "|-boost|p2a: Corviknight|def|1|[from] item: Grassy Seed",
+        "|-ability|p2a: Corviknight|Pressure",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p1a: Rillaboom|Protect|p1a: Rillaboom",
+        "|-singleturn|p1a: Rillaboom|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p2a: Corviknight|Iron Defense|p2a: Corviknight",
+        "|-boost|p2a: Corviknight|def|2"
+      ]
+    },
+    "terrain-order": {
+      "leads": ["Rillaboom-protect", "Lucario-protect", "Indeedee-helpinghand", "Umbreon-protect"],
+      "actions": [[9, 9], [7, 9]],
+      "orders": ["move 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-fieldstart|move: Psychic Terrain|[from] ability: Psychic Surge|[of] p2a: Indeedee",
+        "|-fieldstart|move: Grassy Terrain|[from] ability: Grassy Surge|[of] p1a: Rillaboom",
+        "|move|p2a: Indeedee|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Indeedee",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p1a: Rillaboom|Protect|p1a: Rillaboom",
+        "|-singleturn|p1a: Rillaboom|Protect",
+        "|move|p2b: Umbreon|Protect||[still]",
+        "|-fail|p2b: Umbreon"
+      ]
+    },
+    "terrain-ice-spinner": {
+      "leads": ["Weavile-icespinner", "Lucario-protect", "Rillaboom-swordsdance", "Umbreon-protect"],
+      "actions": [[10, 9], [9, 9]],
+      "orders": ["move 1 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Weavile|Pressure",
+        "|-fieldstart|move: Grassy Terrain|[from] ability: Grassy Surge|[of] p2a: Rillaboom",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Weavile|Ice Spinner|p2a: Rillaboom",
+        "|-supereffective|p2a: Rillaboom|1",
+        "|-damage|p2a: Rillaboom|50/100g",
+        "|-fieldend|move: Grassy Terrain",
+        "|move|p2a: Rillaboom|Swords Dance|p2a: Rillaboom",
+        "|-boost|p2a: Rillaboom|atk|2"
+      ]
+    },
+    "flying-terrain-seed": {
+      "leads": ["Indeedee-protect", "Lucario-protect", "Corviknight-irondefense-pressure-psychicseed", "Umbreon-protect"],
+      "actions": [[9, 9], [9, 9]],
+      "orders": ["move 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-fieldstart|move: Psychic Terrain|[from] ability: Psychic Surge|[of] p1a: Indeedee",
+        "|-enditem|p2a: Corviknight|Psychic Seed",
+        "|-boost|p2a: Corviknight|spd|1|[from] item: Psychic Seed",
+        "|-ability|p2a: Corviknight|Pressure",
+        "|move|p1a: Indeedee|Protect|p1a: Indeedee",
+        "|-singleturn|p1a: Indeedee|Protect",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p2a: Corviknight|Iron Defense|p2a: Corviknight",
+        "|-boost|p2a: Corviknight|def|2"
+      ]
+    },
+    "electric-sleep-block": {
+      "leads": ["Gengar-hypnosis", "Lucario-protect", "Pincurchin-raindance", "Umbreon-protect"],
+      "actions": [[10, 9], [9, 9]],
+      "orders": ["move 1 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-fieldstart|move: Electric Terrain|[from] ability: Electric Surge|[of] p2a: Pincurchin",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Gengar|Hypnosis|p2a: Pincurchin",
+        "|-activate|p2a: Pincurchin|move: Electric Terrain",
+        "|move|p2a: Pincurchin|Rain Dance|p2a: Pincurchin",
+        "|-weather|RainDance",
+        "|-weather|RainDance|[upkeep]"
+      ]
+    },
+    "misty-paralysis-block": {
+      "leads": ["Raichu-nuzzle", "Whimsicott-mistyterrain", "Milotic-helpinghand-marvelscale", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1b: Whimsicott|Misty Terrain|p1b: Whimsicott",
+        "|-fieldstart|move: Misty Terrain",
+        "|move|p1a: Raichu|Nuzzle|p2a: Milotic",
+        "|-supereffective|p2a: Milotic|1",
+        "|-damage|p2a: Milotic|88/100"
+      ]
+    },
+    "poison-heal-orb": {
+      "leads": ["Gliscor-swordsdance-poisonheal-toxicorb", "Lucario-protect", "Milotic-dragonpulse", "Umbreon-protect"],
+      "actions": [[9, 9], [10, 9]],
+      "orders": ["move 1, move 1", "move 1 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Gliscor|Swords Dance|p1a: Gliscor",
+        "|-boost|p1a: Gliscor|atk|2",
+        "|move|p2a: Milotic|Dragon Pulse|p1a: Gliscor",
+        "|-damage|p1a: Gliscor|147/182",
+        "|-status|p1a: Gliscor|tox|[from] item: Toxic Orb"
+      ]
+    },
+    "magic-guard-orb": {
+      "leads": ["Clefable-calmmind", "Lucario-protect", "Milotic-dragonpulse", "Umbreon-protect"],
+      "actions": [[9, 9], [10, 9]],
+      "orders": ["move 1, move 1", "move 1 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p2a: Milotic|Dragon Pulse|p1a: Clefable",
+        "|-immune|p1a: Clefable",
+        "|move|p1a: Clefable|Calm Mind|p1a: Clefable",
+        "|-boost|p1a: Clefable|spa|1",
+        "|-boost|p1a: Clefable|spd|1",
+        "|-status|p1a: Clefable|brn|[from] item: Flame Orb"
+      ]
+    },
+    "immunity-orb": {
+      "leads": ["Snorlax-protect", "Lucario-protect", "Milotic-helpinghand-marvelscale", "Umbreon-protect"],
+      "actions": [[9, 9], [7, 9]],
+      "orders": ["move 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Snorlax|Protect||[still]",
+        "|-fail|p1a: Snorlax"
+      ]
+    },
+    "toxic-orb-steel": {
+      "leads": ["Metagross-protect", "Lucario-protect", "Milotic-helpinghand-marvelscale", "Umbreon-protect"],
+      "actions": [[9, 9], [7, 9]],
+      "orders": ["move 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p1a: Metagross|Protect|p1a: Metagross",
+        "|-singleturn|p1a: Metagross|Protect",
+        "|move|p2b: Umbreon|Protect||[still]",
+        "|-fail|p2b: Umbreon"
+      ]
+    },
+    "guts-burn": {
+      "leads": ["Conkeldurr-protect", "Lucario-protect", "Milotic-helpinghand-marvelscale", "Umbreon-protect"],
+      "actions": [[9, 9], [7, 9]],
+      "orders": ["move 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Conkeldurr|Protect||[still]",
+        "|-fail|p1a: Conkeldurr",
+        "|-status|p1a: Conkeldurr|brn|[from] item: Flame Orb"
+      ]
+    },
+    "superfang-sitrus": {
+      "leads": ["Maushold-superfang", "Lucario-protect", "Milotic-helpinghand-marvelscale-sitrusberry", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Maushold|Super Fang|p2a: Milotic",
+        "|-damage|p2a: Milotic|50/100y",
+        "|-enditem|p2a: Milotic|Sitrus Berry|[eat]",
+        "|-heal|p2a: Milotic|74/100|[from] item: Sitrus Berry"
+      ]
+    },
+    "unnerve-sitrus": {
+      "leads": ["Houndoom-superfang", "Lucario-protect", "Milotic-helpinghand-marvelscale-sitrusberry", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Houndoom|Unnerve",
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Houndoom|Super Fang|p2a: Milotic",
+        "|-damage|p2a: Milotic|50/100y"
+      ]
+    },
+    "ripen-sitrus": {
+      "leads": ["Weavile-iceshard", "Lucario-protect", "Appletun-helpinghand", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-ability|p1a: Weavile|Pressure",
+        "|move|p2a: Appletun|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Appletun",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Weavile|Ice Shard|p2a: Appletun",
+        "|-supereffective|p2a: Appletun|2",
+        "|-damage|p2a: Appletun|48/100",
+        "|-activate|p2a: Appletun|ability: Ripen",
+        "|-enditem|p2a: Appletun|Sitrus Berry|[eat]",
+        "|-heal|p2a: Appletun|98/100|[from] item: Sitrus Berry"
+      ]
+    },
+    "cheek-pouch": {
+      "leads": ["Maushold-superfang", "Lucario-protect", "Dedenne-helpinghand", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Dedenne|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Dedenne",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Maushold|Super Fang|p2a: Dedenne",
+        "|-damage|p2a: Dedenne|50/100y",
+        "|-enditem|p2a: Dedenne|Sitrus Berry|[eat]",
+        "|-heal|p2a: Dedenne|74/100|[from] item: Sitrus Berry",
+        "|-heal|p2a: Dedenne|100/100|[from] ability: Cheek Pouch"
+      ]
+    },
+    "lum-paralysis": {
+      "leads": ["Pikachu-nuzzle", "Lucario-protect", "Milotic-helpinghand-marvelscale-lumberry", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Pikachu|Nuzzle|p2a: Milotic",
+        "|-supereffective|p2a: Milotic|1",
+        "|-crit|p2a: Milotic",
+        "|-damage|p2a: Milotic|85/100",
+        "|-status|p2a: Milotic|par",
+        "|-enditem|p2a: Milotic|Lum Berry|[eat]",
+        "|-curestatus|p2a: Milotic|par|[msg]"
+      ]
+    },
+    "synchronize-paralysis": {
+      "leads": ["Pikachu-nuzzle", "Lucario-protect", "Espeon-helpinghand-synchronize", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Espeon|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Espeon",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Pikachu|Nuzzle|p2a: Espeon",
+        "|-crit|p2a: Espeon",
+        "|-damage|p2a: Espeon|89/100",
+        "|-status|p2a: Espeon|par",
+        "|-activate|p2a: Espeon|ability: Synchronize",
+        "|-immune|p1a: Pikachu"
+      ]
+    },
+    "parental-bond": {
+      "leads": ["Kangaskhan-fakeout", "Lucario-protect", "Milotic-helpinghand-marvelscale", "Umbreon-protect"],
+      "actions": [[30, 9], [7, 9]],
+      "orders": ["move 1 1 mega, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|detailschange|p1a: Kangaskhan|Kangaskhan-Mega, L50, F",
+        "|-mega|p1a: Kangaskhan|Kangaskhan|Kangaskhanite",
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Kangaskhan|Fake Out|p2a: Milotic",
+        "|-damage|p2a: Milotic|84/100",
+        "|-damage|p2a: Milotic|81/100",
+        "|-hitcount|p2a: Milotic|2"
+      ]
+    },
+    "mega-sun": {
+      "leads": ["Charizard-solarbeam", "Lucario-protect", "Milotic-helpinghand-marvelscale", "Umbreon-protect"],
+      "actions": [[30, 9], [7, 9]],
+      "orders": ["move 1 1 mega, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|detailschange|p1a: Charizard|Charizard-Mega-Y, L50, F",
+        "|-mega|p1a: Charizard|Charizard|Charizardite Y",
+        "|-weather|SunnyDay|[from] ability: Drought|[of] p1a: Charizard",
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Charizard|Solar Beam||[still]",
+        "|-prepare|p1a: Charizard|Solar Beam",
+        "|-anim|p1a: Charizard|Solar Beam|p2a: Milotic",
+        "|-supereffective|p2a: Milotic|1",
+        "|-damage|p2a: Milotic|49/100",
+        "|-weather|SunnyDay|[upkeep]"
+      ]
+    },
+    "mega-intimidate": {
+      "leads": ["Manectric-protect", "Lucario-protect", "Kingambit-swordsdance-defiant", "Umbreon-protect"],
+      "actions": [[29, 9], [9, 9]],
+      "orders": ["move 1 mega, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|detailschange|p1a: Manectric|Manectric-Mega, L50, F",
+        "|-mega|p1a: Manectric|Manectric|Manectite",
+        "|-ability|p1a: Manectric|Intimidate|boost",
+        "|-unboost|p2a: Kingambit|atk|1",
+        "|-ability|p2a: Kingambit|Defiant|boost",
+        "|-boost|p2a: Kingambit|atk|2",
+        "|-unboost|p2b: Umbreon|atk|1",
+        "|move|p1a: Manectric|Protect|p1a: Manectric",
+        "|-singleturn|p1a: Manectric|Protect",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p2a: Kingambit|Swords Dance|p2a: Kingambit",
+        "|-boost|p2a: Kingambit|atk|2"
+      ]
+    },
+    "mega-magic-bounce": {
+      "leads": ["Sableye-calmmind", "Lucario-protect", "Whimsicott-taunt", "Umbreon-protect"],
+      "actions": [[29, 9], [10, 9]],
+      "orders": ["move 1 mega, move 1", "move 1 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|detailschange|p1a: Sableye|Sableye-Mega, L50, F",
+        "|-mega|p1a: Sableye|Sableye|Sablenite",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p2a: Whimsicott|Taunt|p1a: Sableye",
+        "|move|p1a: Sableye|Taunt|p2a: Whimsicott|[from] ability: Magic Bounce",
+        "|-start|p2a: Whimsicott|move: Taunt",
+        "|move|p1a: Sableye|Calm Mind|p1a: Sableye",
+        "|-boost|p1a: Sableye|spa|1",
+        "|-boost|p1a: Sableye|spd|1"
+      ]
+    },
+    "stance-change": {
+      "leads": ["Aegislash-shadowball", "Lucario-protect", "Milotic-helpinghand-marvelscale", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|-formechange|p1a: Aegislash|Aegislash-Blade|",
+        "|move|p1a: Aegislash|Shadow Ball|p2a: Milotic",
+        "|-damage|p2a: Milotic|77/100"
+      ]
+    },
+    "protean-type-change": {
+      "leads": ["Meowscarada-playrough", "Lucario-protect", "Milotic-helpinghand-marvelscale", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Meowscarada|Play Rough|p2a: Milotic",
+        "|-start|p1a: Meowscarada|typechange|Fairy|[from] ability: Protean",
+        "|-damage|p2a: Milotic|71/100"
+      ]
+    },
+    "ghost-curse-ally": {
+      "leads": ["Gengar-curse", "Lucario-protect", "Milotic-helpinghand-marvelscale", "Umbreon-protect"],
+      "actions": [[7, 9], [7, 9]],
+      "orders": ["move 1 -2, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Gengar|Curse|p2b: Umbreon",
+        "|-damage|p1a: Gengar|84/167",
+        "|-start|p2b: Umbreon|Curse|[of] p1a: Gengar",
+        "|-damage|p2b: Umbreon|75/100|[from] Curse"
+      ]
+    },
+    "non-ghost-curse": {
+      "leads": ["Snorlax-curse", "Lucario-protect", "Milotic-helpinghand-marvelscale", "Umbreon-protect"],
+      "actions": [[9, 9], [7, 9]],
+      "orders": ["move 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Snorlax|Curse|p1a: Snorlax",
+        "|-unboost|p1a: Snorlax|spe|1",
+        "|-boost|p1a: Snorlax|atk|1",
+        "|-boost|p1a: Snorlax|def|1"
+      ]
+    },
+    "no-retreat": {
+      "leads": ["Falinks-noretreat", "Lucario-protect", "Milotic-helpinghand-marvelscale", "Umbreon-protect"],
+      "actions": [[9, 9], [7, 9]],
+      "orders": ["move 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Falinks|No Retreat|p1a: Falinks",
+        "|-boost|p1a: Falinks|atk|1",
+        "|-boost|p1a: Falinks|def|1",
+        "|-boost|p1a: Falinks|spa|1",
+        "|-boost|p1a: Falinks|spd|1",
+        "|-boost|p1a: Falinks|spe|1",
+        "|-activate|p1a: Falinks|trapped",
+        "|-start|p1a: Falinks|move: No Retreat"
+      ]
+    },
+    "instruct-good-as-gold": {
+      "leads": ["Oranguru-instruct", "Gholdengo-nastyplot", "Milotic-helpinghand-marvelscale", "Umbreon-protect"],
+      "actions": [[7, 9], [7, 9]],
+      "orders": ["move 1 -2, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1b: Gholdengo|Nasty Plot|p1b: Gholdengo",
+        "|-boost|p1b: Gholdengo|spa|2",
+        "|move|p1a: Oranguru|Instruct|p1b: Gholdengo",
+        "|-immune|p1b: Gholdengo|[from] ability: Good as Gold"
+      ]
+    },
+    "psych-up": {
+      "leads": ["Slowbro-psychup", "Lucario-protect", "Blastoise-shellsmash-torrent", "Umbreon-protect"],
+      "actions": [[10, 9], [9, 9]],
+      "orders": ["move 1 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p2a: Blastoise|Shell Smash|p2a: Blastoise",
+        "|-unboost|p2a: Blastoise|def|1",
+        "|-unboost|p2a: Blastoise|spd|1",
+        "|-boost|p2a: Blastoise|atk|2",
+        "|-boost|p2a: Blastoise|spa|2",
+        "|-boost|p2a: Blastoise|spe|2",
+        "|move|p1a: Slowbro|Psych Up|p2a: Blastoise",
+        "|-copyboost|p1a: Slowbro|p2a: Blastoise|[from] move: Psych Up"
+      ]
+    },
+    "topsy-turvy": {
+      "leads": ["Grapploct-topsyturvy", "Lucario-protect", "Blastoise-shellsmash-torrent", "Umbreon-protect"],
+      "actions": [[10, 9], [9, 9]],
+      "orders": ["move 1 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p2a: Blastoise|Shell Smash|p2a: Blastoise",
+        "|-unboost|p2a: Blastoise|def|1",
+        "|-unboost|p2a: Blastoise|spd|1",
+        "|-boost|p2a: Blastoise|atk|2",
+        "|-boost|p2a: Blastoise|spa|2",
+        "|-boost|p2a: Blastoise|spe|2",
+        "|move|p1a: Grapploct|Topsy-Turvy|p2a: Blastoise",
+        "|-invertboost|p2a: Blastoise|[from] move: Topsy-Turvy"
+      ]
+    },
+    "haze": {
+      "leads": ["Toxapex-haze", "Lucario-protect", "Blastoise-shellsmash-torrent", "Umbreon-protect"],
+      "actions": [[9, 9], [9, 9]],
+      "orders": ["move 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p2a: Blastoise|Shell Smash|p2a: Blastoise",
+        "|-unboost|p2a: Blastoise|def|1",
+        "|-unboost|p2a: Blastoise|spd|1",
+        "|-boost|p2a: Blastoise|atk|2",
+        "|-boost|p2a: Blastoise|spa|2",
+        "|-boost|p2a: Blastoise|spe|2",
+        "|move|p1a: Toxapex|Haze|p1a: Toxapex",
+        "|-clearallboost"
+      ]
+    },
+    "clear-smog": {
+      "leads": ["Torkoal-clearsmog", "Lucario-protect", "Blastoise-shellsmash-torrent", "Umbreon-protect"],
+      "actions": [[10, 9], [9, 9]],
+      "orders": ["move 1 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p2a: Blastoise|Shell Smash|p2a: Blastoise",
+        "|-unboost|p2a: Blastoise|def|1",
+        "|-unboost|p2a: Blastoise|spd|1",
+        "|-boost|p2a: Blastoise|atk|2",
+        "|-boost|p2a: Blastoise|spa|2",
+        "|-boost|p2a: Blastoise|spe|2",
+        "|move|p1a: Torkoal|Clear Smog|p2a: Blastoise",
+        "|-damage|p2a: Blastoise|88/100",
+        "|-clearboost|p2a: Blastoise"
+      ]
+    },
+    "soak": {
+      "leads": ["Azumarill-soak", "Lucario-protect", "Garchomp-helpinghand", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Garchomp|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Garchomp",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Azumarill|Soak|p2a: Garchomp",
+        "|-start|p2a: Garchomp|typechange|Water"
+      ]
+    },
+    "trick-or-treat": {
+      "leads": ["Gourgeist-trickortreat", "Lucario-protect", "Milotic-helpinghand-marvelscale", "Umbreon-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Gourgeist|Trick-or-Treat|p2a: Milotic",
+        "|-start|p2a: Milotic|typeadd|Ghost|[from] move: Trick-or-Treat"
+      ]
+    },
+    "perish-song": {
+      "leads": ["Gengar-perishsong", "Lucario-protect", "Kommo-o-helpinghand", "Umbreon-protect"],
+      "actions": [[9, 9], [7, 9]],
+      "orders": ["move 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Kommo-o|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Kommo-o",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Gengar|Perish Song|p1a: Gengar",
+        "|-start|p1a: Gengar|perish3|[silent]",
+        "|-start|p1b: Lucario|perish3|[silent]",
+        "|-immune|p2a: Kommo-o|[from] ability: Soundproof",
+        "|-start|p2b: Umbreon|perish3|[silent]",
+        "|-fieldactivate|move: Perish Song",
+        "|-start|p1a: Gengar|perish3",
+        "|-start|p1b: Lucario|perish3",
+        "|-start|p2b: Umbreon|perish3"
+      ]
+    },
+    "explosion-damp": {
+      "leads": ["Metagross-explosion", "Lucario-protect", "Swampert-helpinghand", "Umbreon-protect"],
+      "actions": [[9, 9], [7, 9]],
+      "orders": ["move 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Swampert|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Swampert",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Metagross|Explosion||[still]",
+        "|cant|p2a: Swampert|ability: Damp|Explosion|[of] p1a: Metagross"
+      ]
+    },
+    "instruct-repeat": {
+      "leads": ["Oranguru-instruct", "Raichu-nastyplot", "Milotic-helpinghand-marvelscale", "Umbreon-protect"],
+      "actions": [[7, 9], [7, 9]],
+      "orders": ["move 1 -2, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Milotic|Helping Hand|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Helping Hand|[of] p2a: Milotic",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1b: Raichu|Nasty Plot|p1b: Raichu",
+        "|-boost|p1b: Raichu|spa|2",
+        "|move|p1a: Oranguru|Instruct|p1b: Raichu",
+        "|-singleturn|p1b: Raichu|move: Instruct|[of] p1a: Oranguru",
+        "|move|p1b: Raichu|Nasty Plot|p1b: Raichu",
+        "|-boost|p1b: Raichu|spa|2"
+      ]
+    },
+    "stalwart-substitute": {
+      "leads": ["Archaludon-dragonpulse", "Lucario-protect", "Dragapult-substitute", "Umbreon-protect"],
+      "actions": [[10, 9], [9, 9]],
+      "orders": ["move 1 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p2a: Dragapult|Substitute|p2a: Dragapult",
+        "|-start|p2a: Dragapult|Substitute",
+        "|-damage|p2a: Dragapult|75/100",
+        "|move|p1a: Archaludon|Dragon Pulse|p2a: Dragapult",
+        "|-supereffective|p2a: Dragapult|1",
+        "|-damage|p2a: Dragapult|10/100"
+      ]
+    },
+    "stalwart-light-screen": {
+      "leads": ["Archaludon-dragonpulse", "Lucario-protect", "Milotic-helpinghand-marvelscale", "Grimmsnarl-lightscreen"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Milotic|Helping Hand|p2b: Grimmsnarl",
+        "|-singleturn|p2b: Grimmsnarl|Helping Hand|[of] p2a: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Grimmsnarl|Light Screen|p2b: Grimmsnarl",
+        "|-sidestart|p2: Bob|move: Light Screen",
+        "|move|p1a: Archaludon|Dragon Pulse|p2a: Milotic",
+        "|-damage|p2a: Milotic|85/100"
+      ]
+    },
+    "light-screen-control": {
+      "leads": ["Archaludon-dragonpulse-stamina", "Lucario-protect", "Milotic-helpinghand-marvelscale", "Grimmsnarl-lightscreen"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Milotic|Helping Hand|p2b: Grimmsnarl",
+        "|-singleturn|p2b: Grimmsnarl|Helping Hand|[of] p2a: Milotic",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Grimmsnarl|Light Screen|p2b: Grimmsnarl",
+        "|-sidestart|p2: Bob|move: Light Screen",
+        "|move|p1a: Archaludon|Dragon Pulse|p2a: Milotic",
+        "|-damage|p2a: Milotic|85/100"
+      ]
+    },
+    "emergency-exit-pivot": {
+      "leads": ["Jolteon-voltswitch", "Lucario-protect", "Golisopod-swordsdance", "Umbreon-protect"],
+      "actions": [[10, 9], [9, 9]],
+      "orders": ["move 1 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 1,
+      "events": [
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Jolteon|Volt Switch|p2a: Golisopod",
+        "|-supereffective|p2a: Golisopod|1",
+        "|-damage|p2a: Golisopod|32/100",
+        "|-activate|p2a: Golisopod|ability: Emergency Exit"
+      ]
+    },
+    "mega-unseen-fist": {
+      "leads": ["Golurk-shadowpunch", "Lucario-protect", "Clefable-protect", "Umbreon-protect"],
+      "actions": [[30, 9], [9, 9]],
+      "orders": ["move 1 1 mega, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|detailschange|p1a: Golurk|Golurk-Mega, L50",
+        "|-mega|p1a: Golurk|Golurk|Golurkite",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p2a: Clefable|Protect|p2a: Clefable",
+        "|-singleturn|p2a: Clefable|Protect",
+        "|move|p1a: Golurk|Shadow Punch|p2a: Clefable",
+        "|-ability|p1a: Golurk|Unseen Fist",
+        "|-zbroken|p2a: Clefable",
+        "|-damage|p2a: Clefable|92/100"
+      ]
+    },
+    "disguise-multi-hit": {
+      "leads": ["Kangaskhan-icepunch", "Lucario-protect", "Mimikyu-swordsdance", "Umbreon-protect"],
+      "actions": [[30, 9], [9, 9]],
+      "orders": ["move 1 1 mega, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|detailschange|p1a: Kangaskhan|Kangaskhan-Mega, L50, F",
+        "|-mega|p1a: Kangaskhan|Kangaskhan|Kangaskhanite",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Kangaskhan|Ice Punch|p2a: Mimikyu",
+        "|-activate|p2a: Mimikyu|ability: Disguise",
+        "|-damage|p2a: Mimikyu|100/100",
+        "|detailschange|p2a: Mimikyu|Mimikyu-Busted, L50, M",
+        "|-damage|p2a: Mimikyu|87/100|[from] pokemon: Mimikyu-Busted",
+        "|-damage|p2a: Mimikyu|82/100",
+        "|-hitcount|p2a: Mimikyu|2",
+        "|move|p2a: Mimikyu|Swords Dance|p2a: Mimikyu",
+        "|-boost|p2a: Mimikyu|atk|2"
+      ]
+    },
+    "commander-retarget": {
+      "leads": ["Garchomp-dragonclaw", "Lucario-protect", "Dondozo-orderup", "Tatsugiri-protect"],
+      "actions": [[11, 9], [10, 0]],
+      "orders": ["move 1 2, move 1", "move 1 1, pass"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|-activate|p2b: Tatsugiri|ability: Commander|[of] p2a: Dondozo",
+        "|-boost|p2a: Dondozo|atk|2",
+        "|-boost|p2a: Dondozo|spa|2",
+        "|-boost|p2a: Dondozo|spe|2",
+        "|-boost|p2a: Dondozo|def|2",
+        "|-boost|p2a: Dondozo|spd|2",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p1a: Garchomp|Dragon Claw|p2a: Dondozo",
+        "|-damage|p2a: Dondozo|90/100",
+        "|move|p2a: Dondozo|Order Up|p1a: Garchomp",
+        "|-supereffective|p1a: Garchomp|1",
+        "|-damage|p1a: Garchomp|83/215",
+        "|-boost|p2a: Dondozo|atk|1"
+      ]
+    },
+    "flash-fire-spread": {
+      "leads": ["Charizard-heatwave", "Lucario-protect", "Heatran-irondefense", "Umbreon-protect"],
+      "actions": [[9, 9], [9, 9]],
+      "orders": ["move 1, move 1", "move 1, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p2b: Umbreon|Protect|p2b: Umbreon",
+        "|-singleturn|p2b: Umbreon|Protect",
+        "|move|p1a: Charizard|Heat Wave|p2a: Heatran|[spread] ",
+        "|-activate|p2b: Umbreon|move: Protect",
+        "|-start|p2a: Heatran|ability: Flash Fire",
+        "|move|p2a: Heatran|Iron Defense|p2a: Heatran",
+        "|-boost|p2a: Heatran|def|2"
+      ]
+    },
+    "no-screen-control": {
+      "leads": ["Archaludon-dragonpulse", "Lucario-protect", "Milotic-helpinghand-marvelscale", "Grimmsnarl-protect"],
+      "actions": [[10, 9], [7, 9]],
+      "orders": ["move 1 1, move 1", "move 1 -2, move 1"],
+      "seed": "00000000000000000000000000000000", "turn": 2,
+      "events": [
+        "|move|p2a: Milotic|Helping Hand|p2b: Grimmsnarl",
+        "|-singleturn|p2b: Grimmsnarl|Helping Hand|[of] p2a: Milotic",
+        "|move|p2b: Grimmsnarl|Protect|p2b: Grimmsnarl",
+        "|-singleturn|p2b: Grimmsnarl|Protect",
+        "|move|p1b: Lucario|Protect|p1b: Lucario",
+        "|-singleturn|p1b: Lucario|Protect",
+        "|move|p1a: Archaludon|Dragon Pulse|p2a: Milotic",
+        "|-damage|p2a: Milotic|77/100"
+      ]
+    }
+  }
+}

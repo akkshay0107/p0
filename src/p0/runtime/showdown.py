@@ -10,21 +10,13 @@ from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import TextIO
 
-from poke_env.ps_client import ServerConfiguration
-
 from p0.paths import DEFAULT_PATHS
 
 LOOPBACK_HOST = "127.0.0.1"
-# Local servers run with --no-security, so this public endpoint is only a placeholder
-# for poke-env's required login URL.
-AUTHENTICATION_URL = "https://play.pokemonshowdown.com/action.php?"
 
 
-def local_server_configuration(port: int) -> ServerConfiguration:
-    """Return the poke-env connection settings for a local Showdown server on port."""
-    return ServerConfiguration(
-        f"ws://{LOOPBACK_HOST}:{port}/showdown/websocket", AUTHENTICATION_URL
-    )
+def local_websocket_url(port: int) -> str:
+    return f"ws://{LOOPBACK_HOST}:{port}/showdown/websocket"
 
 
 def allocate_loopback_ports(count: int) -> tuple[int, ...]:
@@ -61,7 +53,7 @@ class ShowdownServer:
 
     @property
     def websocket_url(self) -> str:
-        return local_server_configuration(self.port).websocket_url
+        return local_websocket_url(self.port)
 
     def start(self) -> None:
         if self.process is not None:

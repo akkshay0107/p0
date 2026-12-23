@@ -10,13 +10,13 @@ import random
 import sys
 from pathlib import Path
 
-from poke_env import AccountConfiguration, LocalhostServerConfiguration, ServerConfiguration
+from pikapro.showdown import LOCAL, ServerConfig, ShowdownClient
 
 from p0.cli import LOG_FORMAT
-from p0.model.observation_builder import ObservationBuilder
+from p0.format_config import FORMAT
 from p0.paths import DEFAULT_PATHS
-from p0.rl_player import DEFAULT_BATTLE_FORMAT, RLPlayer, load_player_policy
-from p0.runtime import poke_env_patches
+from p0.pikapro.client import PasswordClient, play_series
+from p0.rl_player import RLPlayer, load_player_policy
 from p0.teams.corpus import TeamCorpus, corpus_from_team_files, load_team_corpus
 from p0.training.checkpoint import DEFAULT_CHECKPOINT_STORE, CheckpointStore
 from p0.training.config import BotConfig, load_config
@@ -78,21 +78,12 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _server_configuration(bot: BotConfig) -> ServerConfiguration:
-    if bot.websocket_url is None and bot.authentication_url is None:
-        return LocalhostServerConfiguration
-    if bot.websocket_url is None or bot.authentication_url is None:
-        raise ValueError(
-            "bot.websocket_url and bot.authentication_url must be configured together."
-        )
-    return ServerConfiguration(bot.websocket_url, bot.authentication_url)
-
-
 async def run_bot(
     checkpoint_path: Path | None,
     team_source: TeamCorpus,
-    account_configuration: AccountConfiguration,
-    server_configuration: ServerConfiguration,
+    bot: BotConfig,
+    username: str,
+    password: str | None,
     *,
     challenge_limit: int,
     opponent: str | None,
@@ -101,39 +92,24 @@ async def run_bot(
     policy_store: CheckpointStore = DEFAULT_CHECKPOINT_STORE,
 ) -> None:
     """Boot the RL bot and run its Showdown listener."""
-    poke_env_patches.install()
-
     policy = load_player_policy(
         checkpoint_path,
         allow_random_init=allow_random_init,
         policy_store=policy_store,
     )
-    bot_player = RLPlayer(
-        policy=policy,
-        top_p=top_p,
-        observation_builder=ObservationBuilder(policy.resources),
-        team_rng=random.Random(),
-        account_configuration=account_configuration,
-        battle_format=DEFAULT_BATTLE_FORMAT,
-        server_configuration=server_configuration,
-        team_source=team_source,
-        max_concurrent_battles=1,
-    )
+    player = RLPlayer(policy, top_p=top_p)
+    url = bot.websocket_url or LOCAL.websocket_url
+    if password:
+        if not bot.authentication_url:
+            raise ValueError("Set bot.websocket_url and bot.authentication_url for password login.")
+        client = PasswordClient(username, password, url, bot.authentication_url, player)
+    else:
+        client = ShowdownClient(username, server=ServerConfig(url), handler=player)
 
-    logger.info(
-        "Starting RL bot as '%s' against %s (checkpoint: %s)",
-        account_configuration.username,
-        server_configuration.websocket_url,
-        checkpoint_path or "random-init",
-    )
-
-    try:
-        await bot_player.accept_challenges(opponent, challenge_limit)
-        await poke_env_patches.wait_for_parent_results(bot_player.ps_client, challenge_limit)
-    except asyncio.CancelledError:
-        logger.info("Bot listener received cancellation.")
-    finally:
-        await bot_player.ps_client.stop_listening()
+    rng = random.Random()
+    async with client:
+        for _ in range(challenge_limit):
+            await play_series(client, opponent, team_source, rng)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -148,17 +124,12 @@ def main(argv: list[str] | None = None) -> int:
         username = os.getenv("SHOWDOWN_USERNAME", bot.username)
         if not username.strip():
             raise ValueError("SHOWDOWN_USERNAME must not be empty.")
-        account_configuration = AccountConfiguration(
-            username,
-            os.getenv("SHOWDOWN_PASSWORD") or None,
-        )
-        server_configuration = _server_configuration(bot)
         team_source = (
-            corpus_from_team_files(args.team_file, DEFAULT_BATTLE_FORMAT)
+            corpus_from_team_files(args.team_file, FORMAT.bo3_format)
             if args.team_file
             else load_team_corpus(
                 DEFAULT_PATHS.teams_root / (args.team_pool or "all"),
-                DEFAULT_BATTLE_FORMAT,
+                FORMAT.bo3_format,
             )
         )
     except (OSError, KeyError, TypeError, ValueError) as exc:
@@ -175,8 +146,9 @@ def main(argv: list[str] | None = None) -> int:
             run_bot(
                 args.checkpoint,
                 team_source,
-                account_configuration,
-                server_configuration,
+                bot,
+                username,
+                os.getenv("SHOWDOWN_PASSWORD") or None,
                 challenge_limit=args.challenge_limit,
                 opponent=args.opponent,
                 top_p=args.top_p,
@@ -186,7 +158,7 @@ def main(argv: list[str] | None = None) -> int:
     except (KeyboardInterrupt, SystemExit):
         logger.info("Exiting on user interrupt.")
         return 0
-    except (FileNotFoundError, ValueError) as exc:
+    except (OSError, RuntimeError, ValueError) as exc:
         logger.error("Run error: %s", exc)
         return 1
 

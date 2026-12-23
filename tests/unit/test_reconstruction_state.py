@@ -35,6 +35,8 @@ _ABILITIES = {
     "Pikachu": "Static",
     "Vaporeon": "Hydration",
     "Bellibolt": "Electromorphosis",
+    "Regigigas": "Slow Start",
+    "Medicham": "Pure Power",
 }
 
 
@@ -1159,6 +1161,29 @@ class TestReconstructionState:
         assert final.team_sizes == (4, 4)
         assert view.slots[0].switch_slots == ()
         assert not view.slots[0].force_switch
+
+    def test_slow_start_follows_ally_skill_swap_and_silent_end(self) -> None:
+        p1 = _ots(ReplaySide.P1, ("Regigigas", "Medicham", *_P1_SPECIES[2:]))
+        sheets = (p1, _ots(ReplaySide.P2, _P2_SPECIES))
+        events = _resolved(
+            "|switch|p1a: Regigigas|Regigigas, L50|100/100",
+            "|switch|p1b: Medicham|Medicham, L50, F|100/100",
+            "|-start|p1a: Regigigas|ability: Slow Start",
+            "|-activate|p1b: Medicham|Skill Swap|||[of] p1a: Regigigas",
+            "|-end|p1a: Regigigas|Slow Start|[silent]",
+            "|-start|p1b: Medicham|ability: Slow Start",
+            "|-end|p1b: Medicham|Slow Start|[silent]",
+            ots=sheets,
+        )
+
+        states = reduce_replay_state("state-test", sheets, events).require_accepted()
+        regigigas, medicham = (member.member_id for member in p1.members[:2])
+        assert "slowstart" in dict(states[2].member(regigigas).effects)
+        assert states[5].member(regigigas).ability.current == "Pure Power"
+        assert "slowstart" not in dict(states[5].member(regigigas).effects)
+        assert states[5].member(medicham).ability.current == "Slow Start"
+        assert "slowstart" in dict(states[5].member(medicham).effects)
+        assert "slowstart" not in dict(states[6].member(medicham).effects)
 
     def test_unnamed_skill_swap_uses_current_ability_components(self) -> None:
         events = _resolved(

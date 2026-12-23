@@ -7,19 +7,16 @@ import logging
 import math
 import random
 from collections.abc import Mapping
-from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from poke_env import AccountConfiguration, ServerConfiguration
-from poke_env.player import MaxBasePowerPlayer, RandomPlayer, SimpleHeuristicsPlayer
+from pikapro.showdown import BattleRoom, ServerConfig, SessionHandler, ShowdownClient, to_id
 
 from p0.format_config import FORMAT
-from p0.model.observation_builder import ObservationBuilder
 from p0.model.policy import PolicyNet
-from p0.rl_player import RLPlayer, TeamPlayerMixin
-from p0.runtime import poke_env_patches
+from p0.pikapro.client import play_series
+from p0.rl_player import RLPlayer
 from p0.teams.corpus import TeamCorpus, load_team_corpus
 
 logger = logging.getLogger(__name__)
@@ -39,100 +36,29 @@ def wilson_score_interval(wins: int, total: int) -> tuple[float, float]:
     return max(0.0, lower), min(1.0, upper)
 
 
-class EvalPlayerMixin:
-    """Track results per completed Bo3 series during evaluation."""
+class Baseline(SessionHandler):
+    """Count a built-in policy failure as a fallback in the client result."""
 
-    history: list[tuple[str | None, bool]]
-
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        super().__init__(*args, **kwargs)
-        self.history = []
-        if getattr(self, "current_team_packed", None) is None:
-            raise ValueError("EvalPlayer requires either team_source or a team in kwargs")
+    async def choose(self, rooms: list[BattleRoom]) -> list[str | None]:
+        choices = await super().choose(rooms)
+        if "default" in choices:
+            raise RuntimeError("Pikapro baseline could not choose an action")
+        return choices
 
 
-class EvalPlayer(EvalPlayerMixin, RLPlayer):
-    """RLPlayer that tracks series history during evaluation."""
-
-
-class _BaselineClientMixin:
-    """Install the p0 poke-env patches on a baseline player's Bo3 client."""
-
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        super().__init__(*args, **kwargs)
-        # The Player base class later in the MRO supplies the logger.
-        poke_env_patches.install(self.logger)  # type: ignore[attr-defined]
-        poke_env_patches.enable_forced_open_team_sheet(self)
-
-
-class EvalRandomPlayer(_BaselineClientMixin, EvalPlayerMixin, TeamPlayerMixin, RandomPlayer):
-    """RandomPlayer that tracks series history and teams during evaluation."""
-
-
-class EvalMaxBasePowerPlayer(
-    _BaselineClientMixin, EvalPlayerMixin, TeamPlayerMixin, MaxBasePowerPlayer
-):
-    """MaxBasePowerPlayer that tracks series history and teams during evaluation."""
-
-
-class EvalSimpleHeuristicsPlayer(
-    _BaselineClientMixin, EvalPlayerMixin, TeamPlayerMixin, SimpleHeuristicsPlayer
-):
-    """SimpleHeuristicsPlayer that tracks series history and teams during evaluation."""
-
-
-type EvalPlayerType = (
-    EvalPlayer | EvalRandomPlayer | EvalMaxBasePowerPlayer | EvalSimpleHeuristicsPlayer
-)
-
-
-def create_eval_player(
-    spec: PolicyNet | str | None,
-    *,
-    team_rng: random.Random,
-    team_source: TeamCorpus,
-    battle_format: str,
-    server_configuration: ServerConfiguration,
-    account_configuration: AccountConfiguration,
-    max_concurrent_battles: int = 1,
-    **kwargs: Any,
-) -> EvalPlayerType:
-    """Create an evaluation player from a policy network or opponent name."""
+def create_eval_player(spec: PolicyNet | str | None, *, seed: int) -> RLPlayer | Baseline:
+    """Select a checkpoint handler or a stock Pikapro baseline."""
     if isinstance(spec, PolicyNet):
-        return EvalPlayer(
-            policy=spec,
-            observation_builder=ObservationBuilder(spec.resources),
-            team_rng=team_rng,
-            team_source=team_source,
-            battle_format=battle_format,
-            server_configuration=server_configuration,
-            account_configuration=account_configuration,
-            max_concurrent_battles=max_concurrent_battles,
-            **kwargs,
-        )
-
-    opponent_type = (spec or "random").lower().strip()
-    if opponent_type == "random":
-        player_cls = EvalRandomPlayer
-    elif opponent_type in {"max_power", "max_base_power"}:
-        player_cls = EvalMaxBasePowerPlayer
-    elif opponent_type in {"simple_heuristics", "heuristic", "heuristics"}:
-        player_cls = EvalSimpleHeuristicsPlayer
-    else:
-        raise ValueError(
-            f"Unknown evaluation opponent type {spec!r}; "
-            "supported: 'random', 'max_power', 'simple_heuristics', or a PolicyNet checkpoint."
-        )
-
-    return player_cls(
-        team_rng=team_rng,
-        team_source=team_source,
-        battle_format=battle_format,
-        server_configuration=server_configuration,
-        account_configuration=account_configuration,
-        max_concurrent_battles=max_concurrent_battles,
-        **kwargs,
-    )
+        return RLPlayer(spec)
+    match (spec or "random").lower().strip():
+        case "random":
+            return Baseline("random", seed=seed)
+        case "max_power" | "max_base_power":
+            return Baseline("max_base_power", seed=seed)
+        case "simple_heuristics" | "heuristic" | "heuristics":
+            return Baseline("simple_heuristics", seed=seed)
+        case _:
+            raise ValueError(f"Unknown evaluation opponent type {spec!r}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -208,7 +134,7 @@ class EvaluationHarness:
         policy_b: PolicyNet | str | None,
         *,
         team_source: TeamCorpus,
-        server_configuration: ServerConfiguration,
+        server_configuration: ServerConfig,
         team_category: str = "default",
     ) -> MatchupResult:
         """
@@ -222,8 +148,8 @@ class EvaluationHarness:
         exit, including on failure.
 
         Raises ValueError when a policy name is not a supported built-in
-        opponent. Raises RuntimeError when the two clients report different
-        series results or counts, or the winner is neither player. Raises
+        opponent. Raises RuntimeError on a fallback, an incomplete or
+        disputed parent result, or an unexpected winner. Raises
         TimeoutError when a series result does not arrive within 120 seconds.
 
         Arguments:
@@ -247,57 +173,47 @@ class EvaluationHarness:
             name_b,
             self.episodes_per_matchup,
         )
-        rng_a = random.Random(self.rng.randint(0, 1_000_000))
-        rng_b = random.Random(self.rng.randint(0, 1_000_000))
-
-        async with AsyncExitStack() as stack:
-            players: list[EvalPlayerType] = []
-            for label, policy, team_rng in (("a", policy_a, rng_a), ("b", policy_b, rng_b)):
-                player = create_eval_player(
-                    policy,
-                    team_rng=team_rng,
-                    team_source=team_source,
-                    battle_format=self.format_id,
-                    server_configuration=server_configuration,
-                    account_configuration=AccountConfiguration(
-                        f"eval{label}{self.rng.randint(1000, 9999)}", None
-                    ),
-                    max_concurrent_battles=1,
-                )
-                stack.push_async_callback(player.ps_client.stop_listening)
-                players.append(player)
-            player_a, player_b = players
-
-            for _ in range(self.episodes_per_matchup):
-                expected = len(player_a.history) + 1
-                team_a = player_a.current_team_packed
-                team_b = player_b.current_team_packed
-                await player_a.battle_against(player_b, n_battles=1)
-                winner = await self._wait_for_series_completion(player_a, player_b, expected)
-                player_a.history.append((team_a, winner == player_a.username.casefold()))
-                player_b.history.append((team_b, winner == player_b.username.casefold()))
-
-        if len(player_a.history) != len(player_b.history):
-            raise RuntimeError("Evaluation players reported different series counts")
-
-        total_games = len(player_a.history)
-        wins_a = sum(1 for _, won in player_a.history if won)
-        wins_b = sum(1 for _, won in player_b.history if won)
-        ties = total_games - wins_a - wins_b
-
-        win_rate_a = wins_a / max(1, total_games)
-        ci_a = wilson_score_interval(wins_a, total_games)
-
+        seed_a, seed_b = (self.rng.randint(0, 1_000_000) for _ in range(2))
+        rng_a, rng_b = random.Random(seed_a), random.Random(seed_b)
+        player_a = ShowdownClient(
+            f"evala{self.rng.randint(1000, 9999)}",
+            server=server_configuration,
+            handler=create_eval_player(policy_a, seed=seed_a),
+            reconnect=False,
+        )
+        player_b = ShowdownClient(
+            f"evalb{self.rng.randint(1000, 9999)}",
+            server=server_configuration,
+            handler=create_eval_player(policy_b, seed=seed_b),
+            reconnect=False,
+        )
         per_team: dict[str, dict[str, Any]] = {}
         per_team_a: dict[str, dict[str, Any]] = {}
         per_team_b: dict[str, dict[str, Any]] = {}
-        for (team_a, won_a), (team_b, won_b) in zip(
-            player_a.history, player_b.history, strict=True
-        ):
-            if team_a and team_b:
+        wins_a = wins_b = 0
+        async with player_a, player_b:
+            for _ in range(self.episodes_per_matchup):
+                async with asyncio.timeout(120):
+                    (team_a, a), (team_b, b) = await asyncio.gather(
+                        play_series(player_a, player_b.user_id, team_source, rng_a, challenge=True),
+                        play_series(player_b, player_a.user_id, team_source, rng_b),
+                    )
+                if (a.room, a.winner, a.tie) != (b.room, b.winner, b.tie):
+                    raise RuntimeError("Evaluation clients received different parent results")
+                winner = to_id(a.winner) if a.winner else None
+                if not a.tie and winner not in {player_a.user_id, player_b.user_id}:
+                    raise RuntimeError(f"Unexpected parent-series winner {winner!r}")
+                won_a, won_b = winner == player_a.user_id, winner == player_b.user_id
+                wins_a += won_a
+                wins_b += won_b
                 _record(per_team, f"{team_a}:{team_b}", won_a)
                 _record(per_team_a, team_a, won_a)
                 _record(per_team_b, team_b, won_b)
+
+        total_games = self.episodes_per_matchup
+        ties = total_games - wins_a - wins_b
+        win_rate_a = wins_a / max(1, total_games)
+        ci_a = wilson_score_interval(wins_a, total_games)
 
         return MatchupResult(
             policy_a=name_a,
@@ -313,27 +229,3 @@ class EvaluationHarness:
             per_team_a_results=per_team_a,
             per_team_b_results=per_team_b,
         )
-
-    @staticmethod
-    async def _wait_for_series_completion(
-        player_a: EvalPlayerType,
-        player_b: EvalPlayerType,
-        expected_series_count: int,
-        timeout: float = 120.0,
-    ) -> str | None:
-        """Wait for both clients to receive the same parent-series result."""
-        results = await asyncio.wait_for(
-            asyncio.gather(
-                poke_env_patches.wait_for_parent_result(player_a.ps_client, expected_series_count),
-                poke_env_patches.wait_for_parent_result(player_b.ps_client, expected_series_count),
-            ),
-            timeout=timeout,
-        )
-        if results[0] != results[1]:
-            raise RuntimeError(f"Evaluation clients received different parent results: {results}")
-        _, winner = results[0]
-        if winner is not None:
-            winner = winner.casefold()
-            if winner not in {player_a.username.casefold(), player_b.username.casefold()}:
-                raise RuntimeError(f"Unexpected parent-series winner {winner!r}")
-        return winner

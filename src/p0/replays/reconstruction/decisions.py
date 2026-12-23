@@ -18,6 +18,7 @@ from p0.battle.actions import (
 from p0.battle.legality import DecisionView, SlotDecision
 from p0.model.resources import default_runtime_resources
 from p0.replays.evidence import (
+    DEFAULT_MAX_CANDIDATES,
     EvidenceRequest,
     ObservedAction,
     extract_action_evidence,
@@ -76,7 +77,7 @@ def _target_codes(move_target: str, actor_slot: int) -> tuple[int, ...]:
     if move_target == "adjacentally":
         return (ally,)
     if move_target == "adjacentallyorself":
-        # Live orders name the user by its own slot, like poke-env: ally first, then self.
+        # List the ally first, then the acting slot.
         return (ally, own)
     if move_target == "adjacentfoe":
         return (1, 2)
@@ -736,7 +737,7 @@ def reconstruct_decisions_from_trace(
     state: ReconstructedReplayState,
     *,
     perspective: int,
-    max_candidates: int = 256,
+    max_candidates: int = DEFAULT_MAX_CANDIDATES,
     windows: tuple[DecisionWindow, ...],
 ) -> DecisionReconstruction:
     """

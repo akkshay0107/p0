@@ -87,6 +87,7 @@ class _ActiveHistory:
     revealed_member: ReplayMemberId | None = None
     reveal_event: ProtocolEvent | None = None
     faint_line: int | None = None
+    faint_name: str | None = None
     own_moves: set[str] = field(default_factory=set)
     abilities: set[str] = field(default_factory=set)
     items: set[str] = field(default_factory=set)
@@ -215,6 +216,7 @@ class _HistoryScanner:
                 history.faint_line = history.end_line = event.line_index
                 history.last_hp = "0"
                 reference = event.pokemon_refs[0]
+                history.faint_name = reference.pokemon_ref.displayed_name
                 key = (history.side, _required_active_slot(event, reference))
                 if key not in self._active:
                     raise _ResolutionError(event, "faint source has no active history")
@@ -434,6 +436,18 @@ class _HistoryScanner:
             return history
         if event.tag in {"-sidestart", "-sideend"}:
             return None
+        if event.tag == "-hitcount":
+            # Showdown resolves faints before reporting hits, dropping the target's slot.
+            # Its battle nickname can be absent from the sheet or name a teammate.
+            targets = [
+                history_id
+                for (side, _), history_id in self._last_occupant.items()
+                if side == ref.side and self.histories[history_id].faint_name == ref.displayed_name
+            ]
+            if len(targets) == 1:
+                return targets[0]
+            if targets:
+                raise _ResolutionError(event, "hit count matches multiple fainted targets")
         name = normalize_showdown_id(ref.displayed_name)
         matches = self._slotless.get((ref.side, name), ())
         if len(matches) == 1:
