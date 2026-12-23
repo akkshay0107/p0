@@ -10,6 +10,7 @@ from p0.format_config import DECISION_STEP_LIMIT
 from p0.model.config import ModelConfig
 from p0.model.factory import build_policy
 from p0.model.resources import default_runtime_resources
+from p0.pikapro.actions import RetryChoice
 from p0.pikapro.native import NativeBattle
 from p0.training.checkpoint import CheckpointStore
 from p0.training.config import PPOConfig
@@ -86,12 +87,27 @@ def test_checkpoint_orders_finish_the_same_game_in_showdown(
 
 @pytest.mark.usefixtures("env_tracker")
 @pytest.mark.parametrize("game", [0], indirect=True)
-def test_retry_replaces_the_rejected_training_row_before_truncation(game: Game, monkeypatch):
+@pytest.mark.parametrize("cap", [2, 3])
+def test_only_accepted_orders_survive_a_retry_at_the_cap(game: Game, monkeypatch, battle_type, cap):
+    accepted: list[list[tuple[int, int]]] = [[], []]
+    rejected = []
+    submit = battle_type.submit
+
+    def record(battle, side, pair):
+        try:
+            result = submit(battle, side, pair)
+        except RetryChoice:
+            rejected.append((side, pair))
+            raise
+        accepted[side].append(pair)
+        return result
+
+    monkeypatch.setattr(battle_type, "submit", record)
     trapped = [game.teams[0], GOTHITELLE + "]" + game.teams[1].split("]", 1)[1]]
     vec = ThreadVecEnv([environment(trapped)])
     torch.manual_seed(0)
     policy = build_policy(ModelConfig(32, 4, 1, 64), default_runtime_resources()).eval()
-    # Force a blind switch, then accept the revised request. The second seat
+    # Cap on a blind switch rejection or after its correction. The second seat
     # has already chosen, so its dummy action must never reach the simulator.
     script = iter([[[1, 15], [1, 15]], [[19, 3], [9, 20]], [[19, 24], [0, 0]]])
     act = policy.act
@@ -100,15 +116,21 @@ def test_retry_replaces_the_rejected_training_row_before_truncation(game: Game, 
         return act(prepared, masks)._replace(actions=torch.tensor(next(script)))
 
     monkeypatch.setattr(policy, "act", scripted)
-    monkeypatch.setattr("p0.pikapro.env.DECISION_STEP_LIMIT", 3)
+    monkeypatch.setattr("p0.pikapro.env.DECISION_STEP_LIMIT", cap)
     try:
         vec.reset()
-        collector = RolloutCollector(vec, policy, PPOConfig(n_envs=1, rollout_steps=3))
+        collector = RolloutCollector(vec, policy, PPOConfig(n_envs=1, rollout_steps=cap))
         collector.collect()
         first, second = collector.completed_trajectories
-        assert first.actions.tolist() == [[1, 15], [19, 24]]
+        assert rejected == [(0, (19, 3))]
+        for side, trajectory in enumerate((first, second)):
+            assert trajectory.actions.tolist() == [list(pair) for pair in accepted[side]]
+        if cap == 3:
+            assert first.actions.tolist() == [[1, 15], [19, 24]]
+            assert not first.action_masks[-1, 1, 3]
+        else:
+            assert first.actions.tolist() == [[1, 15]]
         assert second.actions.tolist() == [[1, 15], [9, 20]]
-        assert not first.action_masks[-1, 1, 3]
         for trajectory in (first, second):
             assert not trajectory.dones.any() and not trajectory.rewards.any()
             assert trajectory.bootstrap_value != 0

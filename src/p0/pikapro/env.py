@@ -91,8 +91,7 @@ class PikaproEnv:
             try:
                 self.battle.submit(side, (int(first), int(second)))
             except RetryChoice:
-                # The other seat can still submit. The collector replaces only
-                # this seat's rejected history row on its next decision.
+                # The other seat can still submit. Only this order was rejected.
                 retry[side] = True
         self.retrying = (retry[0], retry[1])
         self._steps += 1

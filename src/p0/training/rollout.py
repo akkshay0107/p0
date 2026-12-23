@@ -160,11 +160,6 @@ class RolloutCollector:
                 raise ValueError(f"Expected {n_envs} environment infos, got {len(infos)}")
             series_ids = [str(info["series_id"]) for info in infos]
             to_move = torch.tensor([cast(tuple[bool, bool], info["to_move"]) for info in infos])
-            retry = torch.tensor([cast(tuple[bool, bool], info["retry"]) for info in infos])
-            for seat_index, seat in enumerate(self._seats):
-                # A seat whose choice was rejected decides the same request again; its
-                # new decision replaces the rejected one in history and trajectory.
-                seat.trajectories.step_counts[retry[:, seat_index]] -= 1
             current_memory = self._memory_inputs(idx_all, series_ids, device)
 
             with precision.autocast_context(device):
@@ -202,12 +197,21 @@ class RolloutCollector:
                 for i in range(n_envs)
             ]
 
-            masks1, masks2, rewards1, rewards2, done_status, _, finished = vec_env.step(env_actions)
+            masks1, masks2, rewards1, rewards2, done_status, results, finished = vec_env.step(
+                env_actions
+            )
+            rejected = torch.tensor([cast(tuple[bool, bool], r["rejected"]) for r in results])
+            if (rejected & ~to_move).any():
+                raise RuntimeError("Simulator rejected a choice from a waiting seat")
 
             # RL non-terminal masking only cares if the episode naturally terminated.
             # Status 1 is Terminated, Status 2 is Truncated.
             game_done = (done_status == 1).astype(np.float32)
-            for seat, rewards in zip(self._seats, (rewards1, rewards2), strict=True):
+            for side, (seat, rewards) in enumerate(
+                zip(self._seats, (rewards1, rewards2), strict=True)
+            ):
+                # Remove rejected choices before reward attribution, even at the cap.
+                seat.trajectories.step_counts[rejected[:, side]] -= 1
                 # Rewards are terminal-only, so each step's outcome belongs to the
                 # seat's latest recorded decision even when it did not act this step.
                 last_steps = seat.trajectories.step_counts - 1

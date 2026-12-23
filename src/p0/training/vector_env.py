@@ -114,6 +114,9 @@ class ThreadVecEnv:
         reward1 = rewards[agent1]
         reward2 = rewards[agent2] if agent2 in rewards else 0.0
 
+        # This belongs to the submitted orders. The next request can already
+        # be team preview in a new game, with both retry flags cleared.
+        info["rejected"] = env.retrying
         finished = None
         if done_status > 0:
             # The automatic reset overwrites the observation buffers and may start
