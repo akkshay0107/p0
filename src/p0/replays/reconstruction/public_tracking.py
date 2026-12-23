@@ -22,6 +22,39 @@ from p0.replays.reconstruction.state import (
 )
 from p0.replays.schema import OTSData
 
+# Tags where ChannelSession can update opponent fields that VisibleState.read_lines
+# does not mirror directly (form, types, ability, boosts, or reveals).
+_VIEW_MUTATING_TAGS = frozenset(
+    {
+        "detailschange",
+        "-formechange",
+        "-mega",
+        "-primal",
+        "-burst",
+        "-terastallize",
+        "-ability",
+        "-endability",
+        "-transform",
+        "replace",
+        "-clearboost",
+        "-clearallboost",
+        "-clearnegativeboost",
+        "-clearpositiveboost",
+        "-invertboost",
+        "-swapboost",
+        "-copyboost",
+        "-setboost",
+        "-start",
+        "-end",
+    }
+)
+# Departures can revert temporary forms or swapped abilities without detailschange.
+_DEPARTURE_TAGS = frozenset({"switch", "drag", "faint"})
+# Tags where VisibleState.read_lines consults opponent fields written by update_opponents.
+_VIEW_READING_TAGS = frozenset(
+    {"switch", "drag", "replace", "faint", "move", "-transform", "-activate"}
+)
+
 
 class PublicReplayTracker:
     """Track the opponent's displayed identities independently of later reveals."""
@@ -73,10 +106,20 @@ class PublicReplayTracker:
             rosters.append(roster)
         self._state = VisibleState(own.side, rosters[0], rosters[1])
         self._state.update_opponents(view)
+        self._dirty = False
+        self._sync_needed = False
         self._snapshots: dict[Member, ReplayPokemonState] = {}
+
+    def _sync(self) -> None:
+        self._state.update_opponents(self._channel.view)
+        self._dirty = False
+        self._sync_needed = False
 
     def apply(self, resolved: ResolvedProtocolEvent) -> None:
         event = resolved.event
+        tag = event.tag
+        if self._sync_needed and tag in _VIEW_READING_TAGS:
+            self._sync()
         parts = event.raw_line.split("|")
         for reference in resolved.pokemon_refs:
             member_id = reference.member_id
@@ -88,16 +131,35 @@ class PublicReplayTracker:
             parts[index] = f"{prefix}: {member.nickname}"
             if (
                 reference.argument_index == 0
-                and event.tag in {"switch", "drag"}
+                and tag in {"switch", "drag"}
                 and normalize_showdown_id(member.ability) == "illusion"
             ):
                 parts[3] = f"{member.species}, L{member.level}"
         line = "|".join(parts)
+        departing_altered = False
+        if tag in _DEPARTURE_TAGS and len(parts) > 2:
+            slot = parts[2][:3]
+            outgoing = self._state._slots.get(slot)
+            departing_altered = (
+                outgoing is not None
+                and slot[:2] == self._state.opponent_role
+                and (
+                    outgoing.ability != outgoing.sheet_ability
+                    or outgoing.species != outgoing.base_species
+                )
+            )
         self._state.read_lines([line])
         self._channel.feed(line)
-        self._state.update_opponents(self._channel.view)
+        self._dirty = True
+        if departing_altered or (
+            tag in _VIEW_MUTATING_TAGS
+            and (tag not in {"-start", "-end"} or "typechange" in event.raw_line)
+        ):
+            self._sync_needed = True
 
     def snapshot(self) -> PublicSideState:
+        if self._dirty:
+            self._sync()
         entries = self._state.opponent_team.values()
         active = self._state.opponent_active_pokemon
         snapshots = {

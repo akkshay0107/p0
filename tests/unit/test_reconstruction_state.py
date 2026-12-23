@@ -1891,6 +1891,66 @@ class TestReconstructionState:
         assert "illusion" not in dict(revealed.effects)
         assert public.active[0].current_form == "Lopunny"
 
+    def test_lazy_public_tracker_matches_eager_sync_across_boundary_events(self) -> None:
+        from p0.replays.reconstruction.public_tracking import PublicReplayTracker
+
+        ots = (
+            _complete_ots(illusion_member="Snorlax")[0],
+            _ots(ReplaySide.P2, _P2_SPECIES, moves=("Protect", "Tackle", "Skill Swap")),
+        )
+        events = _resolved(
+            "|switch|p1a: Lopunny|Lopunny, L50|100/100",
+            "|switch|p1b: Lopunny|Lopunny, L50|100/100",
+            "|switch|p2a: Audino|Audino, L50|100/100",
+            "|-boost|p1a: Lopunny|atk|2",
+            "|-boost|p1b: Lopunny|def|1",
+            "|replace|p1b: Snorlax|Snorlax, L50",
+            "|-end|p1b: Snorlax|Illusion",
+            "|-damage|p1b: Snorlax|80/100",
+            "|move|p2a: Audino|Skill Swap|p1a: Lopunny",
+            "|-activate|p2a: Audino|move: Skill Swap|Cute Charm|Healer|[of] p1a: Lopunny",
+            "|-start|p1b: Snorlax|typechange|Water",
+            "|move|p1b: Snorlax|Protect|p1b: Snorlax",
+            "|-damage|p2a: Audino|90/100",
+            "|switch|p1a: Persian|Persian, L50|100/100",
+            "|switch|p1a: Lopunny|Lopunny, L50|100/100",
+            "|-damage|p2a: Audino|80/100",
+            "|move|p1a: Lopunny|Protect|p1a: Lopunny",
+            ots=ots,
+        )
+        initial = (
+            reduce_replay_state("state-test", ots, _resolved("|turn|1", ots=ots))
+            .require_accepted()[0]
+            .members
+        )
+        lazy = PublicReplayTracker(ots, initial, perspective=1)
+        eager = PublicReplayTracker(ots, initial, perspective=1)
+        lazy_syncs = 0
+        orig_sync = lazy._sync
+
+        def count_sync() -> None:
+            nonlocal lazy_syncs
+            lazy_syncs += 1
+            orig_sync()
+
+        lazy._sync = count_sync  # type: ignore[method-assign]
+        for index, resolved in enumerate(events):
+            lazy.apply(resolved)
+            eager.apply(resolved)
+            eager._sync()
+            if index == 12:
+                # Before Lopunny departs, Skill Swap and typechange are both visible.
+                assert lazy.snapshot() == eager.snapshot()
+                by_species = {m.original_species: m for m in lazy.snapshot().members}
+                assert by_species["Lopunny"].ability.base == "healer"
+                assert by_species["Snorlax"].current_types == ("Water",)
+
+        assert lazy.snapshot() == eager.snapshot()
+        assert 0 < lazy_syncs < len(events)
+        # Returning Lopunny must have reverted the swapped ability after departure.
+        by_species = {m.original_species: m for m in lazy.snapshot().members}
+        assert by_species["Lopunny"].ability.base == "cutecharm"
+
     def test_duplicate_illusion_display_does_not_mutate_the_disguise_target(self) -> None:
         ots = _complete_ots(illusion_member="Snorlax")
         events = _resolved(
