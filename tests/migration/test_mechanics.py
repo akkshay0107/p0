@@ -13,9 +13,20 @@ from p0.battle.legality import action_mask, second_action_mask
 from p0.format_config import DECISION_STEP_LIMIT, FORMAT
 from p0.model.observation_builder import ObservationBuilder
 from p0.model.resources import default_runtime_resources
+from p0.model.structured_observation import (
+    CAT_EFFECT_START,
+    EFFECT_CATEGORICAL_WIDTH,
+    NUM_IDX_HP_FRACTION,
+    NUM_IDX_MOVE_LAST,
+    NUM_IDX_MOVE_PP,
+    TOKEN_IDX_GLOBAL_FIELD,
+    effect_num_slice,
+)
+from p0.model.tokenizer import tokenizer
 from p0.pikapro.actions import RetryChoice, to_choice
 from p0.pikapro.live import LiveBattle
 from p0.pikapro.native import NativeBattle
+from p0.pikapro.seat import Name
 from tests.migration.conftest import PLAYERS, ROOT, Decision, _capture, replay_showdown
 from tests.migration.reference_battle import ChannelBattle
 
@@ -32,6 +43,8 @@ TEA = "Sinistcha|||Hospitality|ragepowder,lifedew,protect,shadowball|Bold|32,,17
 MILO = "Milotic|||Competitive|scald,lifedew,protect,icywind|Bold|32,,17,,17,|F|||50|"
 GRASS = "Rillaboom|||GrassySurge|fakeout,grassyglide,protect,woodhammer|Adamant|32,32,,,,2|M|||50|"
 WIND = "Whimsicott|||Prankster|taunt,moonblast,protect,tailwind|Timid|32,,,2,,32|M|||50|"
+SLOWBRO = "Slowbro|||regenerator|round,psychic,protect,substitute|Bold|32,,17,,17,|F|||50|"
+PELIPPER = "Pelipper|||drizzle|hurricane,tailwind,protect,wideguard|Bold|32,,17,,17,|F|||50|"
 
 BASE = json.loads((ROOT / "fixtures/showdown.json").read_text())["teams"]
 _, _, INCIN, INDEEDEE, _, _ = BASE[0].split("]")
@@ -225,6 +238,11 @@ class Trace:
         assert room.ended == self.battle.engine.over and channel.seat is not None
         return channel.seat
 
+    def observations(self, side: int):
+        """Check the current boundary on both native and Showdown-fed live seats."""
+        for seat in (self.native.observation_view(side), self.live_seat(side)):
+            yield self.builder.build(seat)
+
 
 def opening(first: str, second: str):
     trace = Trace([first, second])
@@ -249,6 +267,67 @@ def test_two_pressure_users_cost_three_pp_even_behind_wide_guard():
     for target in ("p2a: Aerodactyl", "p2b: Kingambit"):
         assert events.count(f"|-activate|{target}|move: Wide Guard") == 3
     assert not any(line.startswith(("|-damage|", "|-unboost|")) for line in events)
+
+
+@pytest.mark.parametrize("seed, suffix", [(0, ""), (1, "|[miss]")], ids=["hit", "miss"])
+def test_each_round_user_spends_pp_and_records_its_own_move(seed, suffix):
+    evasive = "Alakazam|||magicguard|doubleteam,skillswap,calmmind,psychic|Timid|32,,,2,,32,||||50|"
+    teams = [team(SLOWBRO, CHOMP.replace("dragonclaw", "round")), team(evasive, MILO)]
+    trace = Trace(teams, seed.to_bytes(16, "big"))
+    trace.step({0: (1, 15), 1: (1, 15)})
+    trace.step({0: (10, 10), 1: (9, 19)})
+    events = trace.compare(2)
+    assert [line for line in events if line.startswith("|move|p1")] == [
+        "|move|p1b: Garchomp|Round|p2a: Alakazam",
+        "|move|p1a: Slowbro|Round|p2a: Alakazam|[from] move: Round" + suffix,
+    ]
+    # The private request proves PP expenditure. The opponent saw both uses.
+    request = trace.live_seat(0).request
+    assert request is not None
+    for slot in request["active"]:
+        move = slot["moves"][0]
+        assert (move["id"], move["pp"], move["maxpp"]) == ("round", 15, 16)
+    for side, first in enumerate((0, 6)):
+        for obs in trace.observations(side):
+            rows = obs.numerical[first : first + 2]
+            assert rows[:, NUM_IDX_MOVE_PP].tolist() == [15 / 16, 15 / 16]
+            assert rows[:, NUM_IDX_MOVE_LAST].tolist() == [1, 1]
+
+
+def test_regenerator_switch_preserves_announced_hp_for_each_seat():
+    trace = opening(team(SLOWBRO, CHOMP), team(PELIPPER, MILO))
+    trace.step({0: (24, 19), 1: (10, 19)})
+    trace.step({0: (3, 19), 1: (19, 19)})
+    trace.compare(3)
+    for side, row, hp in ((0, 2, "150/202"), (1, 8, "74/100")):
+        lines = trace.streams[side]
+        heal = f"|-heal|p1a: Slowbro|{hp}|[from] ability: Regenerator|[silent]"
+        assert lines[lines.index(heal) + 1].startswith("|switch|p1a: Heatran|")
+        current, maximum = map(int, hp.split("/"))
+        for obs in trace.observations(side):
+            assert obs.numerical[row, NUM_IDX_HP_FRACTION] == current / maximum
+
+
+def test_weather_age_counts_from_activation_until_replaced():
+    trace = opening(team(WIND, CHOMP).replace("taunt", "sunnyday"), team(PELIPPER, MILO))
+    trace.step({0: (19, 19), 1: (19, 19)})
+    trace.step({0: (9, 19), 1: (19, 19)})
+    events = trace.compare(3)
+    assert [line for line in events if line.startswith("|-weather|")] == [
+        "|-weather|RainDance|[from] ability: Drizzle|[of] p2a: Pelipper",
+        "|-weather|RainDance|[upkeep]",
+        "|-weather|SunnyDay",
+        "|-weather|SunnyDay|[upkeep]",
+    ]
+    for side in (0, 1):
+        rain = trace.decisions[side][-1].observation
+        sun = trace.builder.build(trace.live_seat(side))
+        for obs, weather, age in ((rain, "RAINDANCE", 2), (sun, "SUNNYDAY", 1)):
+            assert (
+                obs.categorical[TOKEN_IDX_GLOBAL_FIELD, CAT_EFFECT_START]
+                == tokenizer.weathers[Name(weather)]
+            )
+            assert obs.numerical[TOKEN_IDX_GLOBAL_FIELD, effect_num_slice(0)][1] == age
 
 
 def test_champions_flip_turn_and_eject_button_interrupt_the_same_move():
@@ -532,6 +611,11 @@ def test_flash_fire_boost_survives_ability_loss(swap):
     ]
     events = trace.compare(3)
     assert events.count("|-start|p1a: Houndoom|ability: Flash Fire") == 1
+    assert not any(line.startswith("|-end|p1a: Houndoom|ability: Flash Fire") for line in events)
+    for side, row in enumerate((0, 6)):
+        for obs in trace.observations(side):
+            effects = obs.categorical[row, CAT_EFFECT_START::EFFECT_CATEGORICAL_WIDTH]
+            assert tokenizer.volatiles[Name("FLASHFIRE")] in effects
 
 
 ZOROARK = "Zoroark|||illusion|uturn,darkpulse,taunt,flamethrower|Bold|32,,17,,17,|F|||50|"

@@ -266,20 +266,12 @@ class Member:
         # retains these for stat estimation even beyond the four move tokens.
         if move is None and self.sheet_ability and not self.is_transformed:
             move = self.moves[move_id] = Move.from_id(move_id)
-        # The reference records a chained Round as a called move, with
-        # PP spent only when the call is the final protocol argument.
-        chained = "[from] move: Round" in parts
-        if move and (not chained or parts[-1] == "[from] move: Round"):
+        # Round changes move order, but each user still spends its own PP.
+        if move:
             move.current_pp = max(0, move.current_pp - 1 - pressure)
-        if not chained:
-            self.last_move = move
-        # These tokens describe what the checkpoint last observed. The
-        # engine separately determines whether a boost still affects damage.
-        if move and _MOVES[move_id]["basePower"] > 0:
-            if move.type.name == "Fire":
-                self.effects.pop(Name("FLASHFIRE"), None)
-            if move.type.name == "Electric":
+            if move.type.name == "Electric" and _MOVES[move_id]["basePower"] > 0:
                 self.effects.pop(Name("CHARGE"), None)
+        self.last_move = move
         guarding = _MOVES[move_id].get("stallingMove") or move_id in _GUARDS
         if guarding and parts[-1] not in {"[still]", "[miss]", "[notarget]"}:
             self.protect_counter += 1
@@ -422,10 +414,7 @@ class VisibleState:
                 member.effects[Name("SUBSTITUTE")] = outgoing.effects[Name("SUBSTITUTE")]
             if outgoing.status == Name("TOX"):
                 outgoing.status_counter = 0
-            if slot[:2] != self.player_role and outgoing.ability == "regenerator":
-                # Frozen p0 applies the public switch-out estimate even after
-                # a silent healing line. The next switch supplies actual HP.
-                outgoing.current_hp_fraction = min(1.0, outgoing.current_hp_fraction + 0.33)
+            # Champions reports Regenerator HP in a silent -heal before the switch.
             outgoing.leave()
             self._depart(slot, outgoing)
         partner = slot[:2] + ("b" if slot[2] == "a" else "a")
@@ -520,9 +509,7 @@ class VisibleState:
                     self.fields[field] = self.turn
                 else:
                     self.fields.pop(field, None)
-            elif tag == "-weather":
-                # The reference encodes age since the latest announcement,
-                # including upkeep, rather than time since the weather began.
+            elif tag == "-weather" and "[upkeep]" not in parts:
                 self.weather.clear()
                 if parts[2] != "none":
                     self.weather[_effect(parts[2])] = self.turn
