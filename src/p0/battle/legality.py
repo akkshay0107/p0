@@ -39,6 +39,8 @@ class SlotDecision:
     can_mega: bool = False
     forced_move: bool = False
     legality_known: bool = True
+    # A forced slot can decline, such as a revival with no healthy reserve left.
+    can_pass: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,6 +93,9 @@ def legal_actions(view: DecisionView, position: int) -> tuple[int, ...]:
     switches = () if slot.trapped else tuple(SWITCH_START + index for index in slot.switch_slots)
 
     if view.slots[0].force_switch and view.slots[1].force_switch and len(switches) == 1:
+        return (*switches, PASS_ACTION)
+
+    if slot.can_pass:
         return (*switches, PASS_ACTION)
 
     if not slot.active:
@@ -158,7 +163,7 @@ def apply_joint_constraints(mask: npt.NDArray[np.bool_], view: DecisionView, fir
         if MEGA_MOVE_START <= first < MEGA_MOVE_END or first == MEGA_FORCED_ACTION:
             mask[MEGA_MOVE_START : MEGA_FORCED_ACTION + 1] = False
 
-        if first == PASS_ACTION:
+        if first == PASS_ACTION and not view.slots[1].can_pass:
             mask[PASS_ACTION] = False
 
     if not mask.any():

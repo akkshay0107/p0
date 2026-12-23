@@ -35,3 +35,4 @@ teams/**/corpus_manifest.json
 # Local agent state
 .codex
 /.agents/
+/.claude

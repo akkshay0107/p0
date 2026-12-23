@@ -66,13 +66,15 @@ def request_orders(seat: Seat) -> dict[tuple[int, int], str]:
         )
     }
     force = request.get("forceSwitch")
+    # Showdown lets a slot decline when too few healthy reserves could enter.
+    healthy = sum(not mon["active"] and not mon["condition"].endswith(" fnt") for mon in party)
     slots = []
     for index in range(2):
         orders = {}
         if force:
             if force[index]:
                 orders.update(bench)
-            if not force[index] or sum(force) > len(bench):
+            if not force[index] or sum(force) > healthy:
                 orders[0] = "pass"
         elif party[index]["condition"].endswith(" fnt") or party[index].get("commanding"):
             orders[0] = "pass"
@@ -120,7 +122,8 @@ def request_orders(seat: Seat) -> dict[tuple[int, int], str]:
     return {
         (a, b): f"{x}, {y}"
         for (a, x), (b, y) in product(slots[0].items(), slots[1].items())
-        if not (x == y and (x.startswith("switch") or x == "pass"))
+        if not (x == y and x.startswith("switch"))
+        and not (x == y == "pass" and force and sum(force) == 2)
         and not ("mega" in x and "mega" in y)
     }
 

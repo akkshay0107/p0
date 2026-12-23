@@ -396,35 +396,6 @@ def test_seat_regression(case):
         assert trace.live_seat(1).team["p2: Pelipper"].ability == "keeneye"
 
 
-def test_every_preview_pair_selects_exactly_four_distinct_roster_slots_or_is_rejected(battle_type):
-    # Enumerate from the rules and checkpoint layout, independent of both
-    # engines' legal-choice generators and the production action codec.
-    expected = {
-        (6 * a + b, 6 * c + d): f"team {a + 1}{b + 1}{c + 1}{d + 1}"
-        for a, b, c, d in permutations(range(6), 4)
-    }
-    assert len(expected) == 360
-    battle = battle_type(BASE, bytes(32))
-    decision = battle.view(0).decision
-    mask = action_mask(decision)
-    assert mask.shape == (2, 49)
-    for first in range(49):
-        allowed = (
-            second_action_mask(decision, first) if mask[0, first] else np.zeros(49, dtype=bool)
-        )
-        for second in range(49):
-            pair = (first, second)
-            assert bool(allowed[second]) == (pair in expected), pair
-            if pair in expected:
-                current = battle_type(BASE, bytes(32))
-                assert str(current.submit(0, pair)) == expected[pair]
-                assert current.acting_sides() == (1,)
-            else:
-                with pytest.raises(ValueError, match="Illegal p0 action pair"):
-                    battle.submit(0, pair)
-                assert battle.acting_sides() == (0, 1)
-
-
 MECHANICS = json.loads((ROOT / "fixtures/mechanics.json").read_text())
 
 

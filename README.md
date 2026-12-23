@@ -283,6 +283,8 @@ reduced teams. It also tests live play on loopback, including a three-game serie
 with signed login, throttling, a rejected order and both players' histories.
 The migration suite compares both private Showdown streams with frozen decisions
 and checks the terminal boards used for series memory.
+The default run also compares every offered action with the choices Showdown accepts.
+Set `P0_LEGALITY_GAMES=300` to sweep more games in about a minute.
 On a memory-limited machine, run heavy files separately and reduce the
 `P0_STRESS_*` workload settings.
 

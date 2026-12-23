@@ -761,6 +761,10 @@ class Seat(VisibleState):
                 reserves.append(member)
             elif not reviving and not entry["active"] and not member.fainted:
                 reserves.append(member)
+        # Showdown demands a revival only while a healthy reserve could switch in.
+        can_decline = reviving and not any(
+            not entry["active"] and not self.team[entry["ident"]].fainted for entry in party
+        )
         slots = []
         self._sole_moves: list[Move | None] = [None, None]
         for i, active in enumerate(self.active_pokemon):
@@ -788,6 +792,7 @@ class Seat(VisibleState):
                     )
                     targets[key] = _targets(target, i)
             trapped = data.get("trapped", False)
+            force_switch = request.get("forceSwitch", (False, False))[i]
             if not trapped and not commanding:
                 self.available_switches[i] = reserves
             self.can_mega_evolve[i] = data.get("canMegaEvo", False)
@@ -801,7 +806,8 @@ class Seat(VisibleState):
                     else (),
                     active=active is not None,
                     trapped=trapped,
-                    force_switch=request.get("forceSwitch", (False, False))[i],
+                    force_switch=force_switch,
+                    can_pass=can_decline and force_switch,
                     can_mega=self.can_mega_evolve[i],
                     forced_move=not commanding
                     and len(moves) == 1

@@ -9,6 +9,23 @@ from p0.teams.corpus import TeamCorpus, pack_showdown_team
 from p0.teams.stat_points import StatPoints
 from p0.teams.team import CanonicalTeam, TeamMember, TeamRecord
 
+# Legal packed teams whose games reach Commander, Revival Blessing, hidden trapping,
+# disabled and locked moves, Struggle, two Megas and simultaneous faints.
+RARE_TEAMS = (
+    "Dondozo||Leftovers|Unaware|protect,wavecrash,earthquake,orderup|Bold|32,,17,,17,|M|||50|]"
+    "Tatsugiri||ChoiceScarf|Commander|muddywater,dracometeor,icywind,protect|Bold|32,,17,,17,|M|||50|]"
+    "Pawmot||FocusSash|IronFist|closecombat,fakeout,revivalblessing,protect|Jolly|32,32,,,,2||||50|]"
+    "Gengar||Gengarite|CursedBody|protect,shadowball,disable,selfdestruct|Timid|32,,,32,,2||||50|]"
+    "Salamence||Salamencite|Intimidate|outrage,fly,hypervoice,protect|Timid|32,,,32,,2||||50|]"
+    "Milotic||AssaultVest|Competitive|protect,haze|Calm|32,,,32,,2||||50|",
+    "Garchomp||Garchompite|RoughSkin|outrage,earthquake,dig,dragonclaw|Adamant|32,32,,,,2||||50|]"
+    "Gengar||Gengarite|CursedBody|protect,shadowball,imprison,sludgebomb|Timid|32,,,32,,2||||50|]"
+    "Whimsicott||FocusSash|Prankster|taunt,encore,moonblast,helpinghand|Timid|32,,,2,,32||||50|]"
+    "Alcremie||SitrusBerry|AromaVeil|mistyexplosion,decorate,acidarmor,aromaticmist|Bold|32,,17,,17,|F|||50|]"
+    "Pawmot||ChoiceScarf|IronFist|closecombat,doubleshock,revivalblessing,coaching|Jolly|32,32,,,,2||||50|]"
+    "Milotic||Leftovers|Competitive|hyperbeam,icywind,scald,protect|Modest|32,,,32,,2||||50|",
+)
+
 
 def default_test_corpus() -> TeamCorpus:
     """Build a one-team corpus holding the standard test team."""

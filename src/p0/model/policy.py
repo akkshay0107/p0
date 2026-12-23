@@ -713,7 +713,8 @@ class ActorPolicy(nn.Module):
         action_mask: Tensor,
         is_tp: Tensor,
     ) -> Tensor:
-        mask2 = action_mask[:, 1].clone().bool()
+        legal = action_mask.bool()
+        mask2 = legal[:, 1].clone()
 
         # Both active Pokémon cannot switch into the same team slot.
         switch_mask = (1 <= action1) & (action1 <= 6) & (~is_tp)
@@ -724,8 +725,11 @@ class ActorPolicy(nn.Module):
         mega_mask = (action1 >= 27) & (action1 <= 47) & (~is_tp)
         mask2[mega_mask, 27:48] = False
 
-        # A double pass is illegal unless the fallback below finds no other action.
-        pass_mask = (action1 == 0) & (~is_tp)
+        # A double pass is illegal unless the fallback below finds no other action, or
+        # the second slot may decline a revival while the first has nothing to do.
+        # Only then does a pass appear beside switches, and no moves, after a lone pass.
+        may_decline = ~legal[:, 0, 1:].any(-1) & ~legal[:, 1, MOVE_START:].any(-1)
+        pass_mask = (action1 == 0) & (~is_tp) & (~may_decline)
         mask2[pass_mask, 0] = False
 
         # Team preview requires four unique Pokémon across the lead and back pairs.
