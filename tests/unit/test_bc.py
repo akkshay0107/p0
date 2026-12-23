@@ -25,6 +25,7 @@ from p0.replays.dataset import ReplayGameChunk
 from p0.replays.schema import LabelKind
 from p0.training._bc_metrics import _ragged_logsumexp
 from p0.training.bc import (
+    BCCancelled,
     BCGameWindow,
     BCTrainer,
     collate_bc_batches,
@@ -691,6 +692,20 @@ class TestBCTrainer:
         # Zeroed weights give uniform logits, so 47 of 49 first-slot actions are illegal.
         assert metrics.illegal_probability_mass == pytest.approx(47 / 49)
         assert metrics.to_dict()["illegal_probability_mass"] == metrics.illegal_probability_mass
+
+    def test_evaluation_cancels_between_games_and_discards_history(self) -> None:
+        first, second = _two_game_series(final_board=5.0)
+        trainer = _trainer(first, minibatch_size=first.length)
+        calls = []
+        handle = trainer.policy.critic.register_forward_hook(lambda *args: calls.append("forward"))
+        trainer.cancel_requested = lambda: bool(calls)
+        with pytest.raises(BCCancelled):
+            trainer.evaluate((first, second))
+        handle.remove()
+        assert calls == ["forward"]
+        assert not trainer._series_history.snapshot(first.series_key)
+        trainer.cancel_requested = lambda: False
+        assert trainer.evaluate((first, second)).decisions == first.length + second.length
 
     def test_validation_is_deterministic_inference_only_and_reports_all_counts(self) -> None:
         game = _chunk(

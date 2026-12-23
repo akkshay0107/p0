@@ -174,7 +174,7 @@ def test_bc_cli_trains_and_loads_on_separate_series(
         f"enable_optim: false\nbc:\n  dataset_dir: {root}\n  output_dir: {tmp_path / 'bc'}\n  batch_decisions: 32\n"
     )
     args = ["--config", str(config), "--device", "cpu"]
-    bc.main(["train", *args])
+    bc.main(["train", "--evaluate-initial", *args])
     trained = json.loads(capsys.readouterr().out)
     assert trained["completed_epoch"] == 1 and trained["final_training"]["updates"] > 0
     best = trained["best_policy_checkpoint"]

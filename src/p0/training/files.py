@@ -100,14 +100,17 @@ class TrainingRun:
         self.source = source
         self.writer: SummaryWriter | None = None
 
-    def start(self, step: int) -> None:
-        """Drop metrics recorded after the resumed step, then open TensorBoard."""
+    def start(self, step: int) -> int:
+        """Trim uncommitted metrics and return the last recorded step."""
+        last_recorded = 0
         if self.metrics_path.exists():
             kept = []
             for line in self.metrics_path.read_bytes().splitlines():
                 # A killed process can leave a partial last line.
                 with suppress(orjson.JSONDecodeError):
-                    if orjson.loads(line)["step"] <= step:
+                    recorded = orjson.loads(line)["step"]
+                    if recorded <= step:
+                        last_recorded = recorded
                         kept.append(line + b"\n")
 
             with atomic_output(self.metrics_path) as temporary:
@@ -119,6 +122,7 @@ class TrainingRun:
         )
         # Optimizer state and the input model are no longer needed on CPU.
         self.source = None
+        return last_recorded
 
     def record(
         self, step: int, values: Mapping[str, Any], board: Mapping[str, Mapping[str, float | int]]

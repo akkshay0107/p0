@@ -259,6 +259,7 @@ class BCTrainer:
             "grad_norm": (float(totals["grad_norm_sum"]) / updates if updates else 0.0),
             "learning_rate": float(self.optimizer.param_groups[0]["lr"]),
             "updates": updates,
+            "policy_weight": float(totals["loss_weight"]),
             "games": int(totals["games"]),
             "decisions": int(totals["decisions"]),
         }
@@ -378,6 +379,8 @@ class BCTrainer:
 
         try:
             for batch in collate_bc_batches(source, chunk_size):
+                if self.cancel_requested():
+                    raise BCCancelled("Behavior-cloning evaluation was cancelled")
                 (
                     prepared,
                     action_mask,

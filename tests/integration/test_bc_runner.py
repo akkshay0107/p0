@@ -16,6 +16,7 @@ from p0.model.factory import build_policy
 from p0.model.resources import default_runtime_resources
 from p0.replays.compile import compile_payloads, write_tensor_shards
 from p0.replays.dataset import (
+    LazyReplayDataset,
     SeriesSplitManifest,
     write_split_manifest,
 )
@@ -23,7 +24,7 @@ from p0.replays.schema import LabelKind
 from p0.training.bc_runner import evaluate_bc, train_bc
 from p0.training.checkpoint import CheckpointStore
 from p0.training.config import BCConfig
-from tests.unit.replay_fixtures import sample_replay_payload
+from tests.unit.replay_fixtures import sample_replay_payload, write_dataset_replay_dataset
 
 
 @pytest.mark.heavy
@@ -138,7 +139,7 @@ class TestBCRunner:
             output_dir=tmp_path / "output",
         )
 
-        result = train_bc(config, device="cpu")
+        result = train_bc(config, device="cpu", evaluate_initial=True)
 
         assert result["completed_epoch"] == config.epochs
         assert result["latest_training_checkpoint"] is not None
@@ -190,6 +191,7 @@ class TestBCRunner:
             output_dir=tmp_path / "first-output",
         )
         first = train_bc(first_config, device="cpu")
+        assert first["initial_training"] is None
         first_latest = Path(first["latest_training_checkpoint"])
         first_best = Path(first["best_policy_checkpoint"])
         with pytest.raises(ValueError, match="already contains an experiment"):
@@ -302,6 +304,12 @@ class TestBCRunner:
         metadata = {
             "dataset_id": built.manifest.dataset_id,
             "split_id": "current-split",
+            "split_history": {
+                f"series/{key}": split
+                for key, split in zip(
+                    built.manifest.source_series, ("train", "validation"), strict=True
+                )
+            },
             "selection_state": {"best_validation_nll": 0.0, "selected_epoch": 1},
         }
         if changed_identity is not None:
@@ -345,6 +353,10 @@ class TestBCRunner:
         assert selected["split_id"] == "current-split"
         assert selected["selected_epoch"] == selected_epoch
         if changed_identity is None:
+            assert best_path.read_bytes() == previous_best
+            # The original policy lacks a top-level score and remains the winner on a second resume.
+            again = train_bc(replace(config, epochs=2), device="cpu")
+            assert again["best_policy_checkpoint"] == str(best_path)
             assert best_path.read_bytes() == previous_best
 
     def test_bc_evaluation_and_cli_parity(self, tmp_path: Path) -> None:
@@ -441,7 +453,9 @@ class TestBCRunner:
         with pytest.raises(ValueError, match="test split has no accepted series"):
             evaluate_bc(config, policy_checkpoint, split="test", device="cpu")
 
-    def test_training_cancellation_halts_cleanly(self, tmp_path: Path) -> None:
+    def test_training_cancellation_halts_cleanly(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         result = compile_payloads(
             (
                 sample_replay_payload("cancel-train", parent="train-series"),
@@ -480,10 +494,124 @@ class TestBCRunner:
             output_dir=tmp_path / "cancelled-output",
         )
 
-        cancelled = train_bc(config, device="cpu", cancel_requested=lambda: True)
+        def unexpected_read(*args):
+            pytest.fail("A cancelled run must not read a replay shard")
+
+        monkeypatch.setattr(LazyReplayDataset, "load_series", unexpected_read)
+        cancelled = train_bc(
+            config, device="cpu", cancel_requested=lambda: True, evaluate_initial=True
+        )
         assert cancelled["completed_epoch"] == 0
         assert cancelled["cancelled"] is True
         assert cancelled["latest_training_checkpoint"] is None
         assert cancelled["best_policy_checkpoint"] is None
         assert cancelled["metrics_path"] is None
         assert not list((tmp_path / "cancelled-output").rglob("*.pt"))
+
+    def test_recover_interrupted_policy_export_without_retraining(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(
+            ModelConfig, "baseline", staticmethod(lambda: ModelConfig(32, 4, 1, 64))
+        )
+        built = write_dataset_replay_dataset(
+            tmp_path / "data",
+            tuple(sample_replay_payload(f"game-{i}", parent=f"series-{i}") for i in range(3)),
+        )
+        config = BCConfig(
+            dataset_dir=built.manifest_path.parent, output_dir=tmp_path / "run", enable_optim=False
+        )
+        latest = config.output_dir / "bc_latest_training.pt"
+        best = config.output_dir / "bc_best_policy.pt"
+        metrics = config.output_dir / "metrics.jsonl"
+
+        def interrupt(*args, **kwargs):
+            raise OSError("interrupted export")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(CheckpointStore, "save_policy", interrupt)
+            with pytest.raises(OSError, match="interrupted export"):
+                train_bc(config, device="cpu")
+        assert latest.is_file() and not best.exists() and not metrics.exists()
+        committed = torch.load(latest, weights_only=True)
+        assert committed["training_state"]["episode"] == 1
+
+        def unexpected_read(*args):
+            pytest.fail("Already complete resume must not read a shard")
+
+        monkeypatch.setattr(LazyReplayDataset, "load_series", unexpected_read)
+        resume = replace(config, resume_checkpoint=latest)
+        for _ in range(2):
+            result = train_bc(resume, device="cpu", evaluate_initial=True)
+            assert result["completed_epoch"] == 1
+            assert result["initial_training"] is None
+            assert result["best_policy_checkpoint"] == str(best)
+            restored = torch.load(best, weights_only=True)
+            torch.testing.assert_close(
+                restored["model_state_dict"], committed["model_state_dict"], rtol=0, atol=0
+            )
+            assert restored["provenance"]["selected_epoch"] == 1
+            (record,) = [json.loads(line) for line in metrics.read_text().splitlines()]
+            assert record["step"] == 1
+            assert (
+                record["validation"]["overall_nll"] == restored["provenance"]["best_validation_nll"]
+            )
+
+    def test_split_history_survives_omission_and_regrouping(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(
+            ModelConfig, "baseline", staticmethod(lambda: ModelConfig(32, 4, 1, 64))
+        )
+
+        def publish(name, entries):
+            built = write_dataset_replay_dataset(
+                tmp_path / name,
+                tuple(
+                    sample_replay_payload(replay, parent=parent) for replay, parent, _ in entries
+                ),
+            )
+            by_replay = {replay: split for replay, _, split in entries}
+            write_split_manifest(
+                SeriesSplitManifest(
+                    0,
+                    {
+                        entry.series_id: by_replay[entry.replay_ids[0]]
+                        for entry in built.manifest.shards
+                    },
+                    built.manifest.dataset_id,
+                    name,
+                ),
+                built.manifest_path.parent / "splits.json",
+            )
+            return built.manifest_path.parent
+
+        original = publish(
+            "first", [("a", "one", "train"), ("b", "two", "validation"), ("c", "three", "test")]
+        )
+        config = BCConfig(dataset_dir=original, output_dir=tmp_path / "run", enable_optim=False)
+        result = train_bc(config, device="cpu")
+        latest = Path(result["latest_training_checkpoint"])
+        expanded = publish("next", [("d", "four", "train"), ("b", "two", "validation")])
+        resume = replace(config, resume_checkpoint=latest, dataset_dir=expanded, epochs=2)
+        assert train_bc(resume, device="cpu")["completed_epoch"] == 2
+        before = latest.read_bytes()
+
+        for name, rows, conflict in (
+            ("regroup", [("d", "four", "train"), ("a", "new", "validation")], "replay/a"),
+            ("series", [("d", "four", "train"), ("e", "one", "validation")], "series/"),
+            ("test", [("c", "three", "train"), ("b", "two", "validation")], "from test to train"),
+        ):
+            moved = replace(resume, dataset_dir=publish(name, rows), epochs=3)
+            with pytest.raises(ValueError, match=conflict):
+                train_bc(moved, device="cpu")
+            with pytest.raises(ValueError, match=conflict):
+                evaluate_bc(moved, latest, device="cpu")
+            assert latest.read_bytes() == before
+
+        legacy = torch.load(latest, weights_only=True)
+        del legacy["provenance"]["split_history"]
+        torch.save(legacy, tmp_path / "legacy.pt")
+        with pytest.raises(ValueError, match="without split history"):
+            train_bc(
+                replace(
+                    config, output_dir=tmp_path / "other", resume_checkpoint=tmp_path / "legacy.pt"
+                ),
+                device="cpu",
+            )

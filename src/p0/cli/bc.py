@@ -22,6 +22,11 @@ def _parser() -> argparse.ArgumentParser:
         )
         command.add_argument("--device", default=None)
 
+    subparsers.choices["train"].add_argument(
+        "--evaluate-initial",
+        action="store_true",
+        help="Measure the training split before the first update.",
+    )
     evaluate = subparsers.choices["evaluate"]
     evaluate.add_argument("--checkpoint", type=Path, required=True)
     evaluate.add_argument(
@@ -39,7 +44,12 @@ def main(argv: list[str] | None = None) -> None:
 
     if args.command == "train":
         with cancellation_signals() as cancel_requested:
-            result = train_bc(config, device=args.device, cancel_requested=cancel_requested)
+            result = train_bc(
+                config,
+                device=args.device,
+                cancel_requested=cancel_requested,
+                evaluate_initial=args.evaluate_initial,
+            )
     else:
         result = evaluate_bc(
             config,

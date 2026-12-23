@@ -127,6 +127,18 @@ To train on an older dataset, set `bc.dataset_dir` to its `<dataset-uuid>` folde
 uv run p0-bc train
 ```
 
+BC shuffles whole series by seed and epoch. Workers load series in parallel.
+The trainer groups complete game perspectives up to the first game boundary at
+or beyond `bc.batch_decisions` and keeps the final partial group. Changing the
+worker count preserves update order. A resumed run uses the current learning
+rate and restores Adam's moments.
+
+Validation runs after each epoch. Use `uv run p0-bc train --evaluate-initial`
+to also measure the whole training split before the first update. Otherwise
+`initial_training` in the result is null. If export is interrupted, resume
+`bc_latest_training.pt` in the same output directory to recover the committed
+epoch's best policy and metrics.
+
 The best BC policy is saved to `artifacts/checkpoints/bc/bc_best_policy.pt` by default.
 Set `ppo.initial_policy_checkpoint` to that file before starting PPO.
 
@@ -145,10 +157,13 @@ dex/resource data used to build observations. If your dex predates Slow Start
 support, regenerate it with the initialization steps above. After any of these
 changes, run `uv run p0-replays build-shards --force-reconstruct` to retry
 cached rejections and rebuild observations. Previous snapshots are preserved.
-The next BC run uses the new dataset, because it is now the newest. Resuming BC
-on a different dataset or split logs a warning, because the saved best validation
-score is no longer comparable, and starts a new best-policy selection. No replay
-or tensor checksums are computed.
+A new publication can reshuffle split assignments even with the same seed.
+Pin `bc.dataset_dir` to the original dataset folder to continue the same experiment.
+BC checkpoints remember the split of each series and replay across publications.
+Resume and evaluation reject conflicting assignments. An older training checkpoint
+without that history requires the original dataset and split for resume.
+A compatible new publication starts a new best-policy selection because the
+validation scores may no longer be comparable. No replay or tensor checksums are computed.
 
 Checkpoints contain one runtime compatibility record: vocabulary mappings and
 `MODEL_ENCODING_VERSION` define the major identity; dex data defines the minor
