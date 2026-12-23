@@ -52,13 +52,13 @@ class TestRolloutCollector:
             )
             collector.refresh_memory()  # Empty caches need no encoder or resampler work.
             for _ in range(MAX_TRAJECTORY_STEPS):
-                collector.collect()
-                if collector.completed_trajectories:
+                collector.step([0])
+                if collector.fragments:
                     break
-            assert len(collector.completed_trajectories) == 2
-            completed_before = deepcopy(collector.completed_trajectories)
+            assert len(collector.fragments) == 2
+            completed_before = deepcopy(collector.fragments)
 
-            collector.collect()  # Record game two's team preview under the old weights.
+            collector.step([0])  # Record game two's team preview under the old weights.
             assert vector_env.last_infos is not None
             assert vector_env.last_infos[0]["to_move"] == (True, True)
             old_policy = deepcopy(model_policy)
@@ -69,15 +69,15 @@ class TestRolloutCollector:
             collector.refresh_memory()  # Replacing summaries must not append extra games.
 
             for _ in range(MAX_TRAJECTORY_STEPS):
-                collector.collect()
-                if len(collector.completed_trajectories) >= 4:
+                collector.step([0])
+                if len(collector.fragments) >= 4:
                     break
-            assert len(collector.completed_trajectories) == 4
+            assert len(collector.fragments) == 4
             device = model_policy.device
             for prior, unchanged, current in zip(
                 completed_before,
-                collector.completed_trajectories[:2],
-                collector.completed_trajectories[2:],
+                collector.fragments[:2],
+                collector.fragments[2:],
                 strict=True,
             ):
                 for before, after in zip(

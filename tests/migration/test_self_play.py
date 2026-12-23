@@ -14,7 +14,10 @@ from p0.pikapro.actions import RetryChoice
 from p0.pikapro.native import NativeBattle
 from p0.training.checkpoint import CheckpointStore
 from p0.training.config import PPOConfig
+from p0.training.ppo import _replay_inputs
 from p0.training.rollout import RolloutCollector
+from p0.training.trainer import _rollout_metrics
+from p0.training.trajectory import prepare_trajectory_batches
 from p0.training.vector_env import ThreadVecEnv
 from tests.migration.conftest import PLAYERS, Game, replay_showdown
 from tests.migration.helpers import GOTHITELLE, environment
@@ -54,10 +57,10 @@ def test_checkpoint_orders_finish_the_same_game_in_showdown(
         vec.reset()
         collector = RolloutCollector(vec, loaded, PPOConfig(n_envs=1, rollout_steps=1))
         for _ in range(2 * DECISION_STEP_LIMIT):
-            collector.collect()
-            if len(collector.completed_trajectories) == 4:
+            collector.step([0])
+            if len(collector.fragments) == 4:
                 break
-        first, second, next_first, next_second = collector.completed_trajectories
+        first, second, next_first, next_second = collector.fragments
         for side, (before, after) in enumerate(((first, next_first), (second, next_second))):
             assert before.actions.tolist() == [list(pair) for pair in accepted[side]]
             assert before.bootstrap_value == 0 and before.dones[-1]
@@ -120,8 +123,9 @@ def test_only_accepted_orders_survive_a_retry_at_the_cap(game: Game, monkeypatch
     try:
         vec.reset()
         collector = RolloutCollector(vec, policy, PPOConfig(n_envs=1, rollout_steps=cap))
-        collector.collect()
-        first, second = collector.completed_trajectories
+        for _ in range(cap):
+            collector.step([0])
+        first, second = collector.fragments
         assert rejected == [(0, (19, 3))]
         for side, trajectory in enumerate((first, second)):
             assert trajectory.actions.tolist() == [list(pair) for pair in accepted[side]]
@@ -133,6 +137,82 @@ def test_only_accepted_orders_survive_a_retry_at_the_cap(game: Game, monkeypatch
         assert second.actions.tolist() == [[1, 15], [9, 20]]
         for trajectory in (first, second):
             assert not trajectory.dones.any() and not trajectory.rewards.any()
-            assert trajectory.bootstrap_value != 0
+        assert first.bootstrap_value is not None and first.bootstrap_value != 0
+        if cap == 3:
+            assert second.bootstrap_value is not None and second.bootstrap_value != 0
+        else:
+            assert second.bootstrap_value is None
+            with pytest.raises(RuntimeError, match="cap during a wait"):
+                prepare_trajectory_batches(
+                    [first, second], policy.device, gamma=0.99, gae_lambda=0.95
+                )
+    finally:
+        vec.shutdown()
+
+
+@pytest.mark.usefixtures("env_tracker")
+@pytest.mark.parametrize("game", [0], indirect=True)
+def test_windows_train_only_new_orders_and_reproduce_both_players(game, monkeypatch, battle_type):
+    """Two workers cross different game boundaries under changing weights."""
+    torch.manual_seed(1)
+    policy = build_policy(ModelConfig(32, 4, 1, 64), default_runtime_resources()).eval()
+    accepted = {}
+    submit = battle_type.submit
+
+    def record(battle, side, pair):
+        result = submit(battle, side, pair)
+        accepted.setdefault((battle, side), []).append(pair)
+        return result
+
+    monkeypatch.setattr(battle_type, "submit", record)
+    envs = [environment(game.teams, seed) for seed in (1, 9)]
+    vec = ThreadVecEnv(envs)
+    collector = RolloutCollector(vec, policy, PPOConfig(n_envs=2, rollout_steps=3))
+    try:
+        vec.reset()
+        started = [env.series_id for env in envs]
+        prior_bootstraps = {}
+        saw_context = saw_prior_game = False
+        for cycle in range(6):
+            accepted.clear()
+            final = cycle == 5
+            batch = collector.collect_window(finish_series=final)
+            expected = sorted(tuple(orders) for orders in accepted.values())
+            actual = sorted(tuple(map(tuple, f.actions.tolist())) for f in batch)
+            assert actual == expected
+            metrics = _rollout_metrics(batch, collector.game_lengths)
+            assert metrics["acting_decisions"] == sum(map(len, expected))
+            if cycle == 0:
+                assert metrics["games_finished"] == 0
+                assert "timeout_or_truncation_rate" not in metrics
+            with torch.no_grad():
+                prepared, masks = _replay_inputs(policy, batch)
+                out = policy.evaluate(prepared, masks, torch.cat([f.actions for f in batch]))
+                torch.testing.assert_close(out.log_probs, torch.cat([f.log_probs for f in batch]))
+                torch.testing.assert_close(out.value, torch.cat([f.values for f in batch]))
+                for f in collector.fragments:
+                    saw_context |= f.action_masks.size(0) > f.length
+                    saw_prior_game |= bool(f.series_history)
+                    if f.window_cut:
+                        assert not f.dones.any() and not f.rewards.any()
+                    else:
+                        assert f.dones[-1] and f.bootstrap_value == 0
+                if cycle == 0:
+                    # No parameter change yet. The next real decisions must have exactly
+                    # the values used to bootstrap both seats on the first cut.
+                    prior_bootstraps = {
+                        i: f.bootstrap_value for i, f in enumerate(collector.fragments)
+                    }
+                elif cycle == 1:
+                    assert len(prior_bootstraps) == 4
+                    for i, f in enumerate(collector.fragments):
+                        assert f.values[0].item() == pytest.approx(prior_bootstraps[i])
+                if cycle >= 1:
+                    for parameter in policy.local_mixer.parameters():
+                        parameter.add_(torch.randn_like(parameter) * 0.01)
+                    collector.refresh_memory()
+        assert saw_context and saw_prior_game
+        assert all(env.series_id != before for env, before in zip(envs, started, strict=True))
+        assert not any(f.window_cut for f in collector.fragments)
     finally:
         vec.shutdown()

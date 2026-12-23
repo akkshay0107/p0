@@ -8,6 +8,7 @@ from dataclasses import replace
 import pytest
 import torch
 
+from p0.model.architecture_contract import HISTORY_WINDOW
 from p0.model.config import ModelConfig
 from p0.model.factory import build_policy
 from p0.model.policy import MemoryInputs
@@ -15,7 +16,7 @@ from p0.model.resources import default_runtime_resources
 from p0.model.structured_observation import StructuredObservation
 from p0.training.config import PPOConfig
 from p0.training.magnet import Magnet
-from p0.training.ppo import compute_ppo_objective, magnet_kl_per_step, ppo_update
+from p0.training.ppo import _replay_inputs, compute_ppo_objective, magnet_kl_per_step, ppo_update
 from p0.training.trajectory import (
     CollectedTrajectory,
     PreparedTrajectory,
@@ -46,6 +47,7 @@ class TestPPO:
             advantages=torch.zeros(1),
             explained_variance=0.0,
             truncated=False,
+            values=baseline.value,
         )
         # Seed 5 leaves these three rows in order. The first chunk has zero KL.
         # The second has ratio 2, pushing the mean to (1 - log(2)) / 2.
@@ -301,3 +303,51 @@ class TestPPO:
         assert policy.item() == -2.0
         assert value.item() == 4.0
         assert total.item() == pytest.approx(expected_total, abs=1e-6)
+
+
+def test_packed_fragments_reproduce_per_decision_memory_and_gradients():
+    torch.manual_seed(34)
+    policy = build_policy(ModelConfig(32, 4, 1, 64), default_runtime_resources())
+    fragments = []
+    for prefix, length in [(3, 2), (0, 1), (HISTORY_WINDOW, 2)]:
+        obs = StructuredObservation.empty_batch(prefix + length)
+        obs.numerical.normal_(std=0.1)
+        obs.numerical.requires_grad_()
+        fragments.append(
+            CollectedTrajectory(
+                observations=obs,
+                action_masks=torch.ones((prefix + length, 2, 49), dtype=torch.bool),
+                actions=torch.tensor([[1, 2]] * length),
+                log_probs=torch.zeros(length),
+                values=torch.zeros(length),
+                rewards=torch.zeros(length),
+                dones=torch.zeros(length),
+                length=length,
+                bootstrap_value=0.5,
+                series_history=(),
+            )
+        )
+    batch = prepare_trajectory_batches(fragments, policy.device, gamma=0.99, gae_lambda=0.95)
+    packed, masks = _replay_inputs(policy, batch)
+    out = policy.evaluate(packed, masks, torch.cat([f.actions for f in batch]))
+    expected = []
+    for f in batch:
+        enc = policy.encode(f.observations, f.action_masks)
+        for i, action in enumerate(f.actions):
+            row = f.context_length + i
+            prior = enc.local_history_token[max(0, row - HISTORY_WINDOW) : row]
+            memory = MemoryInputs.empty(1, policy.d_model, policy.device, torch.float32)
+            if len(prior):
+                memory.history_tokens[0, -len(prior) :] = prior
+                memory.history_mask[0, -len(prior) :] = True
+            decision = policy.prepare(enc[row : row + 1], memory)
+            expected.append(policy.evaluate(decision, f.action_masks[row : row + 1], action[None]))
+    torch.testing.assert_close(out.log_probs, torch.cat([e.log_probs for e in expected]))
+    values = torch.cat([e.value for e in expected])
+    torch.testing.assert_close(out.value, values)
+    inputs = [f.observations.numerical for f in batch]
+    actual_grad = torch.autograd.grad(out.value.sum(), inputs)
+    reference_grad = torch.autograd.grad(values.sum(), inputs)
+    assert reference_grad[0][:3].abs().sum() > 0
+    for actual, reference in zip(actual_grad, reference_grad, strict=True):
+        torch.testing.assert_close(actual, reference)

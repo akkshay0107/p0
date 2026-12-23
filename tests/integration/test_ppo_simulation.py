@@ -73,15 +73,15 @@ class TestPpoSimulation:
             previous_games: dict[int, tuple[str, tuple[CollectedTrajectory, ...]]] = {}
             final_entry_checks = 0
             for _ in range(1_200):
-                completed_before = len(collector.completed_trajectories)
-                collector.collect()
+                completed_before = len(collector.fragments)
+                collector.step([0, 1])
                 infos = vector_env.last_infos
                 finished_games = vector_env.last_finished
                 if infos is None or finished_games is None:
                     raise AssertionError("ThreadVecEnv did not publish battle metadata")
                 # Games finishing in one step are completed in environment order,
                 # seat 1 then seat 2.
-                new_trajectories = collector.completed_trajectories[completed_before:]
+                new_trajectories = collector.fragments[completed_before:]
                 finished = [
                     (index, game) for index, game in enumerate(finished_games) if game is not None
                 ]
@@ -109,7 +109,7 @@ class TestPpoSimulation:
                 # Each game appends seat 1 then seat 2. Opponent-only replacements give
                 # the seats different decision counts, which game completion must accept;
                 # keep playing until at least one such game has finished.
-                trajectories = collector.completed_trajectories
+                trajectories = collector.fragments
                 uneven_game = any(
                     first.length != second.length
                     for first, second in zip(trajectories[::2], trajectories[1::2], strict=True)
@@ -120,7 +120,7 @@ class TestPpoSimulation:
             assert completed_series == {0, 1}
             assert uneven_game
             assert final_entry_checks > 0
-            trajectories = collector.completed_trajectories
+            trajectories = collector.fragments
             assert len(trajectories) >= 8
             for trajectory in trajectories:
                 # A waiting seat's double-pass step is not a decision and is never recorded.

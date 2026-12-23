@@ -14,7 +14,7 @@ from torch.amp import GradScaler
 from p0.model.architecture_contract import (
     HISTORY_WINDOW,
 )
-from p0.model.policy import EncodedObs, MemoryInputs, PolicyNet
+from p0.model.policy import MemoryInputs, PolicyNet, PreparedDecision
 from p0.model.structured_observation import StructuredObservation
 from p0.training.config import PPOConfig
 from p0.training.magnet import Magnet
@@ -81,25 +81,29 @@ def _kl_exceeds_target(kl_sum: Tensor, steps: int, target_kl: float) -> tuple[bo
     return mean_kl_value > target_kl, mean_kl_value
 
 
-def _build_memory_inputs(
-    policy: PolicyNet,
-    encoded: EncodedObs,
-    episodes: Sequence[PreparedTrajectory],
-    device: torch.device,
-) -> MemoryInputs:
-    """Build current-game and prior-game history memory inputs."""
-    # Use local summaries as history inputs for subsequent decisions.
-    # Do not reuse the memory-aware readout to avoid leaking prior context into itself.
-    local_tokens = encoded.local_history_token
-    lengths = torch.tensor([item.length for item in episodes], device=device, dtype=torch.long)
-    starts = torch.cat((torch.zeros(1, device=device, dtype=torch.long), lengths.cumsum(0)[:-1]))
-    targets = torch.arange(encoded.tokens.size(0), device=device)
-    episode_starts = torch.repeat_interleave(starts, lengths)
-    history_offsets = torch.arange(-HISTORY_WINDOW, 0, device=device)
-    history_indices = targets[:, None] + history_offsets[None, :]
-    history_mask = history_indices >= episode_starts[:, None]
-    history_indices = history_indices.clamp_min(0)
-    history_tokens = local_tokens[history_indices] * history_mask.unsqueeze(-1)
+def _replay_inputs(
+    policy: PolicyNet, episodes: Sequence[PreparedTrajectory]
+) -> tuple[PreparedDecision, Tensor]:
+    """Encode each fragment with its context but score only the new decisions."""
+    device = policy.device
+    observations = StructuredObservation.cat([ep.observations for ep in episodes])
+    masks = torch.cat([ep.action_masks for ep in episodes])
+    encoded = policy.encode(observations, masks)
+    lengths = torch.tensor([ep.length for ep in episodes], device=device)
+    contexts = torch.tensor([ep.context_length for ep in episodes], device=device)
+    # Map loss rows to the packed inputs, skipping each game's context prefix.
+    rows = sum(ep.length for ep in episodes)
+    targets = torch.arange(rows, device=device) + torch.repeat_interleave(
+        contexts.cumsum(0), lengths, output_size=rows
+    )
+    sizes = lengths + contexts
+    starts = torch.repeat_interleave(sizes.cumsum(0) - sizes, lengths, output_size=rows)
+    indices = targets[:, None] + torch.arange(-HISTORY_WINDOW, 0, device=device)
+    history_mask = indices >= starts[:, None]
+    history_tokens = encoded.local_history_token[indices.clamp_min(0)].masked_fill(
+        ~history_mask.unsqueeze(-1), 0
+    )
+    current = encoded[targets]
     # PPO trains the resampler, not the stored histories. One detached tensor per
     # stored game keeps a game shared by several episodes summarized once.
     detached = {
@@ -109,14 +113,15 @@ def _build_memory_inputs(
         [[detached[id(history)] for history in episode.series_history] for episode in episodes],
         lengths,
         policy.series,
-        encoded.tokens,
+        current.tokens,
     )
-    return MemoryInputs(
+    memory = MemoryInputs(
         series_tokens=series_tokens,
         series_mask=series_mask,
         history_tokens=history_tokens,
         history_mask=history_mask,
     )
+    return policy.prepare(current, memory), masks[targets]
 
 
 def _compute_magnet_logits(
@@ -126,16 +131,10 @@ def _compute_magnet_logits(
     precision: OptimizationPrecision,
 ) -> torch.Tensor:
     """Compute frozen-policy logits without retaining intermediate tensors."""
-    observations = StructuredObservation.cat([episode.observations for episode in episodes], dim=0)
-    action_masks = torch.cat([episode.action_masks for episode in episodes], dim=0)
-    actions = torch.cat([episode.actions for episode in episodes], dim=0)
-
+    actions = torch.cat([episode.actions for episode in episodes])
     with torch.inference_mode(), precision.autocast_context(device):
-        encoded = magnet.policy.encode(observations, action_masks)
-        memory = _build_memory_inputs(magnet.policy, encoded, episodes, device)
-        logits = magnet.policy.action_logits(
-            magnet.policy.prepare(encoded, memory), action_masks, actions
-        )
+        prepared, masks = _replay_inputs(magnet.policy, episodes)
+        logits = magnet.policy.action_logits(prepared, masks, actions)
     return logits.detach()
 
 
@@ -188,8 +187,6 @@ def _run_batched_ppo(
     if not episodes:
         raise ValueError("A PPO minibatch cannot be empty")
 
-    all_obs = StructuredObservation.cat([ep.observations for ep in episodes], dim=0)
-    all_action_masks = torch.cat([ep.action_masks for ep in episodes], dim=0)
     actions = torch.cat([ep.actions for ep in episodes])
     old_log_probs = torch.cat([ep.log_probs for ep in episodes])
     advantages = torch.cat([ep.advantages for ep in episodes])
@@ -198,13 +195,8 @@ def _run_batched_ppo(
     magnet_logits = _cached_magnet_logits(episodes, magnet, device, precision, magnet_cache)
 
     with precision.autocast_context(device):
-        all_enc = policy.encode(all_obs, all_action_masks)
-        live_memory = _build_memory_inputs(policy, all_enc, episodes, device)
-        out = policy.evaluate(
-            policy.prepare(all_enc, live_memory),
-            all_action_masks,
-            actions,
-        )
+        prepared, masks = _replay_inputs(policy, episodes)
+        out = policy.evaluate(prepared, masks, actions)
         magnet_kl = magnet_kl_per_step(out.logits, magnet_logits)
         step_loss, step_policy_loss, step_value_loss, ratio, log_ratio = compute_ppo_objective(
             out.log_probs,

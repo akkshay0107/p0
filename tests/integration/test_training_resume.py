@@ -113,18 +113,22 @@ class TestTrainingResume:
             ramp_up_phase=0.34,
             magnet_refresh_interval=1,
         )
-        checks = 0
+        # A round can span several server requests. Interrupt the second
+        # collection only after the first update has actually been recorded.
+        metrics_path = config.output_dir / "metrics.jsonl"
+        checks_after_update = 0
 
         def cancelled() -> bool:
-            nonlocal checks
-            checks += 1
-            return checks >= 280
+            nonlocal checks_after_update
+            if metrics_path.exists() and metrics_path.read_text().strip():
+                checks_after_update += 1
+            return checks_after_update >= 60
 
         run_training(config, cancel_requested=cancelled, teams_root=teams_root)
         interrupted = store.read(config.checkpoint_path)
         completed = store.load_episode(interrupted)
-        assert 0 < completed < 3
-        metrics_path = config.output_dir / "metrics.jsonl"
+        assert checks_after_update >= 60
+        assert completed == 1
         history = [json.loads(line) for line in metrics_path.read_text().splitlines()]
         assert history and history[-1]["step"] == completed
         resumed = replace(

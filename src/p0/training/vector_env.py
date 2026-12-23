@@ -40,6 +40,7 @@ class FinishedGame:
     # 1 terminated, 2 truncated.
     done_status: int
     series_complete: bool
+    to_move: tuple[bool, bool]
     # Final observations and masks: truncation bootstraps from them, and a
     # finished game adds their summaries to the series history.
     observation1: StructuredObservation
@@ -125,6 +126,7 @@ class ThreadVecEnv:
                 series_id=env.series_id,
                 done_status=done_status,
                 series_complete=env.series_complete,
+                to_move=(env.agent1_to_move, env.agent2_to_move),
                 observation1=self.obs1_buffers[env_id].clone(),
                 observation2=self.obs2_buffers[env_id].clone(),
                 action_mask1=mask1.copy(),
@@ -136,10 +138,16 @@ class ThreadVecEnv:
         _publish_seats(info, env)
         return mask1, mask2, reward1, reward2, done_status, info, finished
 
-    def step(self, actions: list[dict[str, np.ndarray]]):
-        if len(actions) != self.n_envs:
-            raise ValueError("Number of actions must match the number of environments")
-        results = list(self.executor.map(self._step_env, range(self.n_envs), self.envs, actions))
+    def step(self, actions: list[dict[str, np.ndarray]], active: list[int] | None = None):
+        """Return results in selected order. Keep observation buffers indexed by worker."""
+        if active is None:
+            active = list(range(self.n_envs))
+        if len(actions) != len(active) or len(set(active)) != len(active):
+            raise ValueError("Expected one action per selected environment")
+        if self.last_infos is None or self.last_masks1 is None or self.last_masks2 is None:
+            raise RuntimeError("Reset the vector environment before stepping")
+        envs = [self.envs[i] for i in active]
+        results = list(self.executor.map(self._step_env, active, envs, actions))
 
         masks1 = np.stack([r[0] for r in results])
         masks2 = np.stack([r[1] for r in results])
@@ -151,17 +159,13 @@ class ThreadVecEnv:
         infos = [r[5] for r in results]
         finished = [r[6] for r in results]
 
-        self.last_masks1 = masks1
-        self.last_masks2 = masks2
-        self.last_infos = infos
-        self.last_finished = finished
+        self.last_masks1[active] = masks1
+        self.last_masks2[active] = masks2
+        self.last_finished = [None for _ in self.envs]
+        for i, info, game in zip(active, infos, finished, strict=True):
+            self.last_infos[i] = info
+            self.last_finished[i] = game
         return masks1, masks2, rewards1, rewards2, done_status, infos, finished
-
-    def get_batched_obs1(self, device: torch.device) -> StructuredObservation:
-        return self.obs1_buffers.to(device, non_blocking=True)
-
-    def get_batched_obs2(self, device: torch.device) -> StructuredObservation:
-        return self.obs2_buffers.to(device, non_blocking=True)
 
     def shutdown(self) -> None:
         try:

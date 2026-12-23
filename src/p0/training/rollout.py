@@ -7,7 +7,7 @@ import numpy as np
 import torch
 
 from p0.format_config import FORMAT
-from p0.model.policy import MemoryInputs, PolicyNet
+from p0.model.policy import MemoryInputs, PolicyNet, PreparedDecision
 from p0.model.structured_observation import StructuredObservation
 from p0.model.token_store import SeriesTokenStore
 from p0.training.config import PPOConfig
@@ -38,6 +38,10 @@ def _terminal_action_mask(raw_mask: np.ndarray, device: torch.device) -> torch.T
     return mask
 
 
+def _joint_request(info: dict[str, object]) -> bool:
+    return info["to_move"] == (True, True) and info["retry"] == (False, False)
+
+
 class _SeatRollout(NamedTuple):
     trajectories: TrajectoryStorage
     series_tokens: SeriesTokenStore
@@ -60,7 +64,9 @@ class RolloutCollector:
         self.vector_env = vector_env
         self.policy = policy
         self.config = config
-        self.completed_trajectories: list[CollectedTrajectory] = []
+        self.precision = select_optimization_precision(config.enable_optim, policy.device)
+        self.game_lengths: list[int] = []
+        self.fragments: list[CollectedTrajectory] = []
         self._seats = tuple(
             _SeatRollout(
                 TrajectoryStorage.allocate(
@@ -84,7 +90,7 @@ class RolloutCollector:
 
         policy = self.policy
         device = policy.device
-        precision = select_optimization_precision(self.config.enable_optim, device)
+        precision = self.precision
         positions = torch.arange(self._seats[0].trajectories.actions.size(1))
         # Completion archives the full prefix for the series, beyond the history window.
         for seat in self._seats:
@@ -119,112 +125,125 @@ class RolloutCollector:
         for (store, series_id, _), summary in zip(games, summaries, strict=True):
             store.append(series_id, summary)
 
-    @torch.inference_mode()
-    def collect(self, cancel_requested: Callable[[], bool] = lambda: False) -> None:
-        """
-        Collect self-play trajectory steps across all environments.
-
-        Arguments:
-            cancel_requested: Callback checked before each environment step.
-
-        Returns:
-            None.
-        """
-        vec_env = self.vector_env
-        policy = self.policy
-        n_envs = vec_env.n_envs
-        device = policy.device
-        idx_all = torch.arange(n_envs)
-        masks1 = vec_env.last_masks1
-        masks2 = vec_env.last_masks2
-        if masks1 is None or masks2 is None:
-            raise RuntimeError("The vector environment must be reset before rollout collection")
-
-        precision = select_optimization_precision(self.config.enable_optim, device)
-        for _ in range(self.config.rollout_steps):
+    @torch.no_grad()
+    def collect_window(
+        self, cancel_requested: Callable[[], bool] = lambda: False, *, finish_series: bool = False
+    ) -> list[PreparedTrajectory]:
+        """Play the same number of joint requests per worker, then value live games."""
+        self.fragments.clear()
+        self.game_lengths.clear()
+        remaining = [self.config.rollout_steps] * self.vector_env.n_envs
+        active = list(range(len(remaining)))
+        while active:
             if cancel_requested():
-                break
-            masks = masks1, masks2
-            current_obs = StructuredObservation.cat(
-                [vec_env.get_batched_obs1(device), vec_env.get_batched_obs2(device)]
-            )
-            mask_tensors = tuple(
-                torch.from_numpy(mask).to(device, non_blocking=True) for mask in masks
-            )
-            current_mask = torch.cat(mask_tensors)
-
-            infos = vec_env.last_infos
+                return []
+            infos = self.vector_env.last_infos
             if infos is None:
-                raise RuntimeError("The vector environment did not publish rollout metadata")
-            if len(infos) != n_envs:
-                raise ValueError(f"Expected {n_envs} environment infos, got {len(infos)}")
-            series_ids = [str(info["series_id"]) for info in infos]
-            to_move = torch.tensor([cast(tuple[bool, bool], info["to_move"]) for info in infos])
-            current_memory = self._memory_inputs(idx_all, series_ids, device)
+                raise RuntimeError("Reset the vector environment before collection")
+            for i in active:
+                if _joint_request(infos[i]):
+                    remaining[i] -= 1
+            finished = self.step(active)
+            pending = []
+            for i, game in zip(active, finished, strict=True):
+                # A one-sided replacement or retry belongs to the preceding round.
+                boundary = _joint_request(infos[i])
+                if finish_series:
+                    boundary = game is not None and game.series_complete
+                if remaining[i] > 0 or not boundary:
+                    pending.append(i)
+            active = pending
 
-            with precision.autocast_context(device):
-                current_out = policy.act(
-                    policy.prepare(policy.encode(current_obs, current_mask), current_memory),
-                    current_mask,
-                )
-
-            history_tokens = current_out.history_token.chunk(2)
-            actions = current_out.actions.to(device="cpu", dtype=torch.long).chunk(2)
-            log_probs = current_out.log_probs.to(device="cpu", dtype=torch.float32).chunk(2)
-            values = current_out.value.to(device="cpu", dtype=torch.float32).chunk(2)
-            observations = vec_env.obs1_buffers, vec_env.obs2_buffers
-            # Both seats are always evaluated so the batch shape stays fixed, but a
-            # seat is recorded only when it acts. A waiting seat's forced double
-            # pass is never sent, and live play and replays give it no decision.
-            for seat_index, seat in enumerate(self._seats):
-                acting = to_move[:, seat_index]
-                env_ids = idx_all[acting]
-                seat.trajectories.record(
-                    env_ids,
-                    observations[seat_index][env_ids],
-                    actions[seat_index][env_ids],
-                    log_probs[seat_index][env_ids],
-                    values[seat_index][env_ids],
-                    torch.from_numpy(masks[seat_index]).to(torch.bool)[env_ids],
-                    history_tokens[seat_index][acting.to(device)],
-                )
-
-            env_actions = [
-                {
-                    vec_env.envs[i].agent1.username: actions[0][i].numpy(),
-                    vec_env.envs[i].agent2.username: actions[1][i].numpy(),
-                }
-                for i in range(n_envs)
-            ]
-
-            masks1, masks2, rewards1, rewards2, done_status, results, finished = vec_env.step(
-                env_actions
-            )
-            rejected = torch.tensor([cast(tuple[bool, bool], r["rejected"]) for r in results])
-            if (rejected & ~to_move).any():
-                raise RuntimeError("Simulator rejected a choice from a waiting seat")
-
-            # RL non-terminal masking only cares if the episode naturally terminated.
-            # Status 1 is Terminated, Status 2 is Truncated.
-            game_done = (done_status == 1).astype(np.float32)
-            for side, (seat, rewards) in enumerate(
-                zip(self._seats, (rewards1, rewards2), strict=True)
-            ):
-                # Remove rejected choices before reward attribution, even at the cap.
-                seat.trajectories.step_counts[rejected[:, side]] -= 1
-                # Rewards are terminal-only, so each step's outcome belongs to the
-                # seat's latest recorded decision even when it did not act this step.
-                last_steps = seat.trajectories.step_counts - 1
-                if (last_steps < 0).any():
-                    raise RuntimeError(
-                        "A seat reached an environment step with no recorded decision"
+        live = self._seats[0].trajectories.step_counts.nonzero().flatten()
+        if live.numel():
+            prepared, _, series_ids = self._requests(live)
+            with self.precision.autocast_context(self.policy.device):
+                values = self.policy.critic(prepared.reduced.cls).float().cpu().chunk(2)
+            for k, env_id in enumerate(live.tolist()):
+                for seat, predictions in zip(self._seats, values, strict=True):
+                    self.fragments.append(
+                        seat.trajectories.complete(
+                            env_id,
+                            float(predictions[k]),
+                            seat.series_history.snapshot(series_ids[k]),
+                            window_cut=True,
+                        )
                     )
-                seat.trajectories.rewards[idx_all, last_steps] = torch.from_numpy(rewards)
-                seat.trajectories.dones[idx_all, last_steps] = torch.from_numpy(game_done)
+        return prepare_trajectory_batches(
+            self.fragments,
+            self.policy.device,
+            gamma=self.config.gamma,
+            gae_lambda=self.config.gae_lambda,
+        )
 
-            for i, game in enumerate(finished):
-                if game is not None:
-                    self._finish_game(i, game, precision)
+    def _requests(self, ids: torch.Tensor) -> tuple[PreparedDecision, torch.Tensor, list[str]]:
+        vec = self.vector_env
+        device = self.policy.device
+        if vec.last_infos is None or vec.last_masks1 is None or vec.last_masks2 is None:
+            raise RuntimeError("Reset the vector environment before collection")
+        series = [str(vec.last_infos[i]["series_id"]) for i in ids.tolist()]
+        obs = StructuredObservation.cat([vec.obs1_buffers[ids], vec.obs2_buffers[ids]]).to(device)
+        masks = torch.cat(
+            [torch.from_numpy(m)[ids] for m in (vec.last_masks1, vec.last_masks2)]
+        ).bool()
+        memory = self._memory_inputs(ids, series, device)
+        with self.precision.autocast_context(device):
+            prepared = self.policy.prepare(self.policy.encode(obs, masks.to(device)), memory)
+        return prepared, masks, series
+
+    @torch.no_grad()
+    def step(self, active: list[int]) -> list[FinishedGame | None]:
+        """Advance one simulator request for each selected worker."""
+        vec = self.vector_env
+        ids = torch.tensor(active)
+        prepared, masks, _ = self._requests(ids)
+        infos = vec.last_infos
+        assert infos is not None
+        to_move = torch.tensor([cast(tuple[bool, bool], infos[i]["to_move"]) for i in active])
+        with self.precision.autocast_context(self.policy.device):
+            out = self.policy.act(prepared, masks.to(self.policy.device))
+
+        actions = out.actions.cpu().chunk(2)
+        log_probs = out.log_probs.float().cpu().chunk(2)
+        values = out.value.float().cpu().chunk(2)
+        tokens = out.history_token.chunk(2)
+        observations = vec.obs1_buffers, vec.obs2_buffers
+        for side, seat in enumerate(self._seats):
+            acting = to_move[:, side]
+            env_ids = ids[acting]
+            seat.trajectories.record(
+                env_ids,
+                observations[side][env_ids],
+                actions[side][acting],
+                log_probs[side][acting],
+                values[side][acting],
+                masks.chunk(2)[side][acting],
+                tokens[side][acting.to(tokens[side].device)],
+            )
+        orders = [
+            {
+                vec.envs[i].agent1.username: actions[0][k].numpy(),
+                vec.envs[i].agent2.username: actions[1][k].numpy(),
+            }
+            for k, i in enumerate(active)
+        ]
+        _, _, r1, r2, status, results, finished = vec.step(orders, active)
+        rejected = torch.tensor([cast(tuple[bool, bool], r["rejected"]) for r in results])
+        if (rejected & ~to_move).any():
+            raise RuntimeError("Simulator rejected a choice from a waiting seat")
+        for side, (seat, rewards) in enumerate(zip(self._seats, (r1, r2), strict=True)):
+            storage = seat.trajectories
+            storage.step_counts[ids[rejected[:, side]]] -= 1
+            # A result during a wait belongs to that player's last accepted choice.
+            last = storage.step_counts[ids] - 1
+            if (last < 0).any():
+                raise RuntimeError("A player reached a game step without an accepted decision")
+            storage.rewards[ids, last] = torch.from_numpy(rewards)
+            storage.dones[ids, last] = torch.from_numpy((status == 1).astype(np.float32))
+        for env_id, game in zip(active, finished, strict=True):
+            if game is not None:
+                self._finish_game(env_id, game, self.precision)
+        return finished
 
     def _memory_inputs(
         self, env_ids: torch.Tensor, series_ids: list[str], device: torch.device
@@ -322,18 +341,12 @@ class RolloutCollector:
                 )
                 seat.series_tokens.append(series_id, summary)
 
-        for seat, bootstrap, snapshot in zip(self._seats, bootstrap_values, snapshots, strict=True):
-            self.completed_trajectories.append(
-                seat.trajectories.complete(env_id, bootstrap, snapshot)
+        for seat, bootstrap, snapshot, ready in zip(
+            self._seats, bootstrap_values, snapshots, game.to_move, strict=True
+        ):
+            self.game_lengths.append(int(seat.trajectories.step_counts[env_id]))
+            self.fragments.append(
+                seat.trajectories.complete(
+                    env_id, bootstrap if done_status == 1 or ready else None, snapshot
+                )
             )
-
-    def reset_completed(self) -> None:
-        self.completed_trajectories.clear()
-
-    def get_batches(self, device: torch.device) -> list[PreparedTrajectory]:
-        return prepare_trajectory_batches(
-            self.completed_trajectories,
-            device,
-            gamma=self.config.gamma,
-            gae_lambda=self.config.gae_lambda,
-        )

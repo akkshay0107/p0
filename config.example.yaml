@@ -16,6 +16,7 @@ ppo:
   initial_policy_checkpoint: null
   num_episodes: 2000
   n_envs: 8
+  # Joint requests per worker. Resolve retries and one-sided switches before cutting.
   rollout_steps: 320
   batch_size: 128
   lr: 0.0003

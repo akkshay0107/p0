@@ -30,22 +30,23 @@ PPO_BOARD_METRICS = (
     "magnet_kl",
     "grad_norm",
     "optimizer_updates",
-    "mean_game_length",
-    "timeout_or_truncation_rate",
 )
 
 
-def _rollout_metrics(trajectories: list[PreparedTrajectory]) -> dict[str, float]:
-    """Summarize completed self-play games for the PPO board."""
-    if not trajectories:
-        raise ValueError("Cannot summarize an empty PPO rollout")
-
-    lengths = [int(trajectory.length) for trajectory in trajectories]
-    truncated = sum(trajectory.truncated for trajectory in trajectories)
-    return {
-        "mean_game_length": sum(lengths) / len(lengths),
-        "timeout_or_truncation_rate": truncated / len(lengths),
+def _rollout_metrics(
+    trajectories: list[PreparedTrajectory], lengths: list[int]
+) -> dict[str, float]:
+    """Count new decisions once. Only completed games contribute to game statistics."""
+    metrics: dict[str, float] = {
+        "acting_decisions": sum(t.length for t in trajectories),
+        "games_finished": len(lengths) // 2,
     }
+    if lengths:
+        metrics["mean_game_length"] = sum(lengths) / len(lengths)
+        metrics["timeout_or_truncation_rate"] = sum(t.truncated for t in trajectories) / len(
+            lengths
+        )
+    return metrics
 
 
 class PPOTrainer:
@@ -83,20 +84,18 @@ class PPOTrainer:
             for group in self.optimizer.param_groups:
                 group["lr"] = self.scheduler.lr(episode)
             alpha = self.scheduler.alpha(episode)
-            self.collector.reset_completed()
             self.policy.eval()
             if episode > start_episode:
                 self.collector.refresh_memory()
-            while True:
-                self.collector.collect(self.cancel_requested)
-                if self.cancel_requested():
-                    self._save(episode)
-                    return
-                trajectories = self.collector.get_batches(self.policy.device)
-                if trajectories:
-                    break
+            trajectories = self.collector.collect_window(
+                self.cancel_requested,
+                finish_series=episode + 1 == self.training_config.num_episodes,
+            )
+            if not trajectories:
+                self._save(episode)
+                return
             trajectory_count = len(trajectories)
-            rollout_metrics = _rollout_metrics(trajectories)
+            rollout_metrics = _rollout_metrics(trajectories, self.collector.game_lengths)
             try:
                 stats = ppo_update(
                     trajectories,

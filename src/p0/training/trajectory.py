@@ -30,7 +30,7 @@ def _validate_series_snapshot(series_history: SeriesHistorySnapshot) -> None:
 
 @dataclass(frozen=True, slots=True)
 class CollectedTrajectory:
-    """Rollout-complete trajectory before GAE preparation."""
+    """One player and game. Only observations and masks include earlier context."""
 
     observations: StructuredObservation
     action_masks: torch.Tensor
@@ -40,8 +40,9 @@ class CollectedTrajectory:
     rewards: torch.Tensor
     dones: torch.Tensor
     length: int
-    bootstrap_value: float
+    bootstrap_value: float | None
     series_history: SeriesHistorySnapshot
+    window_cut: bool = False
 
     def __post_init__(self) -> None:
         if type(self.length) is not int or self.length <= 0:
@@ -49,7 +50,6 @@ class CollectedTrajectory:
         if any(
             tensor.size(0) != self.length
             for tensor in (
-                self.action_masks,
                 self.actions,
                 self.log_probs,
                 self.values,
@@ -59,6 +59,11 @@ class CollectedTrajectory:
         ):
             raise ValueError("Trajectory tensor lengths do not match")
         self.observations.validate(batch_rank=1)
+        rows = self.action_masks.size(0)
+        if not self.length <= rows <= self.length + HISTORY_WINDOW or any(
+            column.size(0) != rows for column in self.observations.tensors()
+        ):
+            raise ValueError("Expected aligned context and new decision inputs")
         _validate_series_snapshot(self.series_history)
 
 
@@ -76,6 +81,7 @@ class PreparedTrajectory:
     advantages: torch.Tensor
     explained_variance: float
     truncated: bool
+    values: torch.Tensor
 
     def __post_init__(self) -> None:
         if type(self.length) is not int or self.length <= 0:
@@ -83,25 +89,24 @@ class PreparedTrajectory:
         if any(
             tensor.size(0) != self.length
             for tensor in (
-                self.action_masks,
                 self.actions,
                 self.log_probs,
+                self.values,
                 self.returns,
                 self.advantages,
             )
         ):
             raise ValueError("Prepared trajectory target lengths do not match")
-        self.observations.validate(batch_rank=1)
-        if not isinstance(self.explained_variance, float):
-            raise ValueError("explained_variance must be a float")
-        if type(self.truncated) is not bool:
-            raise ValueError("truncated must be a bool")
-        _validate_series_snapshot(self.series_history)
+
+    @property
+    def context_length(self) -> int:
+        return self.action_masks.size(0) - self.length
 
 
 @dataclass(frozen=True, slots=True)
 class TrajectoryStorage:
     step_counts: torch.Tensor
+    window_starts: torch.Tensor
     observations: StructuredObservation
     actions: torch.Tensor
     log_probs: torch.Tensor
@@ -128,6 +133,7 @@ class TrajectoryStorage:
             [value.reshape(n_envs, max_steps, *value.shape[1:]) for value in flat.tensors()]
         )
         return cls(
+            window_starts=torch.zeros(n_envs, dtype=torch.long),
             step_counts=torch.zeros(n_envs, dtype=torch.long),
             observations=observations,
             actions=torch.zeros((n_envs, max_steps, 2), dtype=torch.long),
@@ -208,27 +214,34 @@ class TrajectoryStorage:
     def complete(
         self,
         env_id: int,
-        bootstrap_value: float,
+        bootstrap_value: float | None,
         series_history: SeriesHistorySnapshot,
+        *,
+        window_cut: bool = False,
     ) -> CollectedTrajectory:
-        """Detach one completed environment trajectory from active storage."""
-        length = int(self.step_counts[env_id].item())
-        if length == 0:
+        """Snapshot new targets and up to one history window of preceding inputs."""
+        start = int(self.window_starts[env_id])
+        end = int(self.step_counts[env_id])
+        if end <= start:
             raise ValueError(f"Environment {env_id} has no trajectory steps to complete")
-
+        inputs = slice(max(0, start - HISTORY_WINDOW), end)
+        fresh = slice(start, end)
         trajectory = CollectedTrajectory(
-            observations=self.observations[env_id, :length].clone(),
-            actions=self.actions[env_id, :length].clone(),
-            log_probs=self.log_probs[env_id, :length].clone(),
-            values=self.values[env_id, :length].clone(),
-            rewards=self.rewards[env_id, :length].clone(),
-            dones=self.dones[env_id, :length].clone(),
-            action_masks=self.action_masks[env_id, :length].clone(),
-            length=length,
+            observations=self.observations[env_id, inputs].clone(),
+            actions=self.actions[env_id, fresh].clone(),
+            log_probs=self.log_probs[env_id, fresh].clone(),
+            values=self.values[env_id, fresh].clone(),
+            rewards=self.rewards[env_id, fresh].clone(),
+            dones=self.dones[env_id, fresh].clone(),
+            action_masks=self.action_masks[env_id, inputs].clone(),
+            length=end - start,
             bootstrap_value=bootstrap_value,
             series_history=series_history,
+            window_cut=window_cut,
         )
-        self.step_counts[env_id] = 0
+        self.window_starts[env_id] = end if window_cut else 0
+        if not window_cut:
+            self.step_counts[env_id] = 0
         return trajectory
 
 
@@ -285,6 +298,8 @@ def prepare_trajectory_batches(
     if not trajectories:
         return []
 
+    if any(t.bootstrap_value is None for t in trajectories):
+        raise RuntimeError("Simulator cap during a wait has no valid bootstrap request")
     rewards = torch.nn.utils.rnn.pad_sequence(
         [trajectory.rewards for trajectory in trajectories], batch_first=True
     )
@@ -332,7 +347,8 @@ def prepare_trajectory_batches(
                 returns=(advantage + trajectory.values).to(device),
                 advantages=((advantage - mean) / std).to(device),
                 explained_variance=explained_variance,
-                truncated=not bool(trajectory.dones[-1].item()),
+                values=trajectory.values.to(device),
+                truncated=not trajectory.window_cut and not bool(trajectory.dones[-1].item()),
             )
         )
     return prepared

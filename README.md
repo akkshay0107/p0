@@ -68,6 +68,18 @@ To fine-tune on a smaller set, supply exports in `teams/reduced/`, build it with
 samples from `teams/reduced/` and the other still samples from `teams/all/`; both
 seats contribute gradients. The reduced pool is optional.
 
+Each PPO update collects `ppo.rollout_steps` rounds per worker. A round starts
+when both players can choose and includes any retries and one-sided replacements
+before the next joint request or game end. Games and series continue across
+updates. Only new accepted decisions contribute to the loss. The last scheduled
+update finishes the series in progress. A simulator cap during a wait stops
+training because the waiting player has no new position to score.
+
+`acting_decisions` counts new player choices and `games_finished` counts games
+including caps. Game length and timeout metrics appear only when games end.
+A checkpoint restores training state. Restarting creates fresh battles and
+does not replay the uncommitted part of an interrupted rollout.
+
 Set `ppo.resume_checkpoint` in `config.yaml` to resume a training checkpoint,
 or `ppo.initial_policy_checkpoint` to start a new run from policy weights.
 These settings are mutually exclusive. Resume restores the weights, optimizer state,

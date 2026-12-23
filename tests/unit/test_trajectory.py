@@ -307,3 +307,37 @@ class TestTrajectoryStorage:
         assert storage.actions[0, 0].tolist() == [4, 5]
         assert storage.observations.categorical[0, 0, 0, 0].item() == 12
         assert storage.history_tokens[0, 0, 0].item() == 12.0
+
+
+def test_window_cuts_exclude_old_targets_and_keep_only_recent_inputs():
+    total = HISTORY_WINDOW + 5
+    storage = TrajectoryStorage.allocate(1, total, 1, "cpu")
+    storage.observations.categorical[0, :, 0, 0] = torch.arange(total)
+    storage.actions[0, :, 0] = torch.arange(total)
+    storage.rewards[0, :2] = 10
+    storage.step_counts[0] = 2
+    first = storage.complete(0, 0.25, (), window_cut=True)
+    storage.step_counts[0] = total - 1
+    middle = storage.complete(0, 0.5, (), window_cut=True)
+    assert storage.step_counts.item() == total - 1
+    storage.step_counts[0] = total
+    storage.dones[0, -1] = storage.rewards[0, -1] = 1
+    last = storage.complete(0, 0, ())
+
+    assert storage.step_counts.item() == storage.window_starts.item() == 0
+    assert torch.cat([f.actions[:, 0] for f in (first, middle, last)]).tolist() == list(
+        range(total)
+    )
+    assert last.observations.categorical[:, 0, 0].tolist() == list(range(4, total))
+    prepared = prepare_trajectory_batches(
+        [middle, last], torch.device("cpu"), gamma=0.5, gae_lambda=1
+    )
+    assert [f.context_length for f in prepared] == [2, HISTORY_WINDOW]
+    assert not any(f.truncated for f in prepared)
+    discounted = 0.5 ** torch.arange(middle.length, 0, -1) * 0.5
+    expected = torch.cat([discounted, torch.ones(1)])
+    torch.testing.assert_close(torch.cat([f.returns for f in prepared]), expected)
+    torch.testing.assert_close(
+        torch.cat([f.advantages for f in prepared]),
+        (expected - expected.mean()) / expected.std(unbiased=False),
+    )
