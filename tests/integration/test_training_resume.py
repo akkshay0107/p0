@@ -19,7 +19,7 @@ from p0.training.checkpoint import CheckpointStore
 from p0.training.config import PPOConfig
 from p0.training.files import training_run
 from p0.training.magnet import Magnet
-from p0.training.ppo import ppo_update
+from p0.training.ppo import _replay_inputs, ppo_update
 from p0.training.ppo_runner import run_training
 from p0.training.trajectory import (
     CollectedTrajectory,
@@ -205,24 +205,30 @@ class TestTrainingResume:
         prepared = prepare_trajectory_batches(
             collected, torch.device("cpu"), gamma=0.99, gae_lambda=0.95
         )
+        optimizer = torch.optim.SGD(policy.parameters(), lr=1e-3)
+        scaler = torch.amp.GradScaler("cpu", enabled=False)
+        config = PPOConfig(
+            n_envs=1,
+            rollout_steps=1,
+            batch_size=1,
+            minibatch_size=1,
+            ppo_epochs=1,
+            target_kl=1.0e9,
+            enable_optim=False,
+        )
+        with pytest.raises(FloatingPointError, match="Non-finite log probabilities"):
+            ppo_update(
+                prepared, policy, Magnet(policy), optimizer, scaler, config, episode=0, alpha=0.0
+            )
+        for key, tensor in policy.state_dict().items():
+            torch.testing.assert_close(tensor, initial_weights[key], rtol=0, atol=0)
+        assert not optimizer.state and all(p.grad is None for p in policy.parameters())
+        with torch.no_grad():
+            decision, masks = _replay_inputs(policy, prepared[1:])
+            prediction = policy.evaluate(decision, masks, prepared[1].actions)
+        valid = replace(prepared[1], log_probs=prediction.log_probs, values=prediction.value)
         stats = ppo_update(
-            prepared,
-            policy,
-            Magnet(policy),
-            torch.optim.SGD(policy.parameters(), lr=1e-3),
-            torch.amp.GradScaler("cpu", enabled=False),
-            PPOConfig(
-                num_episodes=20,
-                n_envs=1,
-                rollout_steps=1,
-                batch_size=1,
-                minibatch_size=1,
-                ppo_epochs=1,
-                target_kl=1.0e9,
-                enable_optim=False,
-            ),
-            episode=0,
-            alpha=0.0,
+            [valid], policy, Magnet(policy), optimizer, scaler, config, episode=0, alpha=0.0
         )
         assert stats["optimizer_updates"] == 1
         assert all(math.isfinite(value) for value in stats.values())

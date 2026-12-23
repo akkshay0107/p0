@@ -18,6 +18,7 @@ ppo:
   n_envs: 8
   # Joint requests per worker. Resolve retries and one-sided switches before cutting.
   rollout_steps: 320
+  # Number of player fragments per running KL check group. One step uses the whole window.
   batch_size: 128
   lr: 0.0003
   entropy_coef: 0.01

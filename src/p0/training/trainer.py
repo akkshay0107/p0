@@ -30,6 +30,8 @@ PPO_BOARD_METRICS = (
     "magnet_kl",
     "grad_norm",
     "optimizer_updates",
+    "post_step_peak_kl",
+    "step_halvings",
 )
 
 
@@ -110,8 +112,6 @@ class PPOTrainer:
             finally:
                 # The next rollout does not need the previous update's GPU copies.
                 del trajectories
-            if int(stats["optimizer_updates"]) == 0:
-                raise RuntimeError("PPO completed an episode without an optimizer update")
             if (episode + 1) % refresh_interval == 0:
                 self.magnet.refresh(self.policy)
                 LOGGER.info("Refreshed magnet at episode %s", episode + 1)

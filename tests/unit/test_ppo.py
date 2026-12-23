@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from copy import deepcopy
 from dataclasses import replace
 
 import pytest
@@ -16,7 +17,14 @@ from p0.model.resources import default_runtime_resources
 from p0.model.structured_observation import StructuredObservation
 from p0.training.config import PPOConfig
 from p0.training.magnet import Magnet
-from p0.training.ppo import _replay_inputs, compute_ppo_objective, magnet_kl_per_step, ppo_update
+from p0.training.ppo import (
+    MAX_HALVINGS,
+    _replay_inputs,
+    _try_step,
+    compute_ppo_objective,
+    magnet_kl_per_step,
+    ppo_update,
+)
 from p0.training.trajectory import (
     CollectedTrajectory,
     PreparedTrajectory,
@@ -25,7 +33,7 @@ from p0.training.trajectory import (
 
 
 class TestPPO:
-    def test_kl_rejection_skips_backward_and_discards_earlier_gradients(self) -> None:
+    def test_stale_row_prevents_step_and_discards_earlier_gradients(self) -> None:
         torch.manual_seed(5)
         policy = build_policy(ModelConfig(32, 4, 1, 64), default_runtime_resources())
         obs = StructuredObservation.empty_batch(1)
@@ -49,7 +57,7 @@ class TestPPO:
             truncated=False,
             values=baseline.value,
         )
-        # Seed 5 leaves these three rows in order. The first chunk has zero KL.
+        # The first chunk has zero KL.
         # The second has ratio 2, pushing the mean to (1 - log(2)) / 2.
         rejected = replace(first, log_probs=baseline.log_probs - math.log(2))
         accepted = replace(first, returns=baseline.value + 1)
@@ -63,8 +71,11 @@ class TestPPO:
             gradients.append(parameter.grad.item())
 
         before = bias.detach().clone()
-        with bias.register_post_accumulate_grad_hook(record_gradient):
-            stats = ppo_update(
+        with (
+            bias.register_post_accumulate_grad_hook(record_gradient),
+            pytest.raises(RuntimeError, match="replay mismatch in log probabilities at decision 1"),
+        ):
+            ppo_update(
                 [first, rejected, accepted],
                 policy,
                 Magnet(policy),
@@ -75,15 +86,13 @@ class TestPPO:
                 alpha=0.0,
             )
 
-        # Only the last row reaches the optimizer. The first row's gradient
-        # was divided by two for its minibatch and must have been cleared.
-        assert gradients == pytest.approx([0.5, -1.0])
-        assert stats["optimizer_updates"] == 1
-        assert stats["kl_divergence"] == 0.0
-        assert bias.item() > before.item()
+        # The first row contributed a third of the full-window loss. Reject
+        # the entire window before the corrupt row can contribute a gradient.
+        assert gradients == pytest.approx([1 / 3])
+        torch.testing.assert_close(bias, before, atol=0, rtol=0)
         assert all(p.grad is None for p in policy.parameters())
 
-    def test_update_honors_batch_size_without_mutating_input_order(self) -> None:
+    def test_chunking_preserves_full_window_update_and_input_order(self) -> None:
         torch.manual_seed(3)
         policy = build_policy(
             ModelConfig(d_model=32, nhead=4, reducer_layers=1, dim_feedforward=64),
@@ -107,6 +116,13 @@ class TestPPO:
         prepared = prepare_trajectory_batches(
             collected, torch.device("cpu"), gamma=0.99, gae_lambda=0.95
         )
+        with torch.no_grad():
+            decision, masks = _replay_inputs(policy, prepared[:1])
+            prediction = policy.evaluate(decision, masks, prepared[0].actions)
+        prepared = [
+            replace(ep, log_probs=prediction.log_probs, values=prediction.value) for ep in prepared
+        ]
+        reference = deepcopy(policy)
         original_order = tuple(id(trajectory) for trajectory in prepared)
         config = PPOConfig(
             num_episodes=20,
@@ -130,7 +146,19 @@ class TestPPO:
             alpha=0.0,
         )
 
-        assert stats["optimizer_updates"] == 3
+        whole = ppo_update(
+            prepared,
+            reference,
+            Magnet(reference),
+            torch.optim.SGD(reference.parameters(), lr=1e-3),
+            torch.amp.GradScaler("cpu", enabled=False),
+            replace(config, batch_size=7, minibatch_size=7),
+            episode=0,
+            alpha=0.0,
+        )
+        assert stats["optimizer_updates"] == whole["optimizer_updates"] == 1
+        for actual, expected in zip(policy.parameters(), reference.parameters(), strict=True):
+            torch.testing.assert_close(actual, expected)
         assert tuple(id(trajectory) for trajectory in prepared) == original_order
 
     def test_ppo_recomputes_prior_game_series_context_with_live_gradients(self) -> None:
@@ -157,6 +185,10 @@ class TestPPO:
         prepared = prepare_trajectory_batches(
             [trajectory], torch.device("cpu"), gamma=0.99, gae_lambda=0.95
         )
+        with torch.no_grad():
+            decision, masks = _replay_inputs(policy, prepared)
+            prediction = policy.evaluate(decision, masks, trajectory.actions)
+        prepared = [replace(prepared[0], log_probs=prediction.log_probs, values=prediction.value)]
         optimizer = torch.optim.SGD(policy.parameters(), lr=1e-3)
         magnet = Magnet(policy)
         config = PPOConfig(
@@ -351,3 +383,106 @@ def test_packed_fragments_reproduce_per_decision_memory_and_gradients():
     assert reference_grad[0][:3].abs().sum() > 0
     for actual, reference in zip(actual_grad, reference_grad, strict=True):
         torch.testing.assert_close(actual, reference)
+
+
+@pytest.mark.parametrize("reject", [False, True])
+def test_backtracking_advances_adam_once_or_restores_everything(reject):
+    torch.manual_seed(42)
+    policy = build_policy(ModelConfig(32, 4, 1, 64), default_runtime_resources())
+    bias = policy.critic.net[-1].bias
+    assert isinstance(bias, torch.nn.Parameter)
+    optimizer = torch.optim.AdamW([bias], lr=0.01)
+    scaler = torch.amp.GradScaler("cpu")
+    # Start with non-empty moments and an active scaler.
+    scaler.scale(bias.sum()).backward()
+    scaler.step(optimizer)
+    scaler.update()
+    optimizer.zero_grad(set_to_none=True)
+    original = bias.detach().clone()
+    initial_state = deepcopy(optimizer.state_dict())
+    initial_scale = scaler.state_dict()
+    scaler.scale(-bias.sum()).backward()
+    scaler.unscale_(optimizer)
+    attempts = []
+
+    def measure():
+        attempts.append(bias.detach().clone())
+        return 0.02 if reject or len(attempts) < 3 else 0.005
+
+    result = _try_step(policy, optimizer, scaler, measure, 0.01, first_pass=True)
+    assert not torch.equal(attempts[0], original)
+    for proposal, previous in zip(attempts[1:], attempts[:-1], strict=True):
+        torch.testing.assert_close(proposal, (previous + original) * 0.5)
+    if reject:
+        assert result is None
+        assert len(attempts) == MAX_HALVINGS + 1
+        torch.testing.assert_close(bias, original, rtol=0, atol=0)
+        torch.testing.assert_close(optimizer.state_dict(), initial_state, rtol=0, atol=0)
+        assert scaler.state_dict() == initial_scale
+    else:
+        assert result == (0.005, 2)
+        torch.testing.assert_close(bias, original + 0.25 * (attempts[0] - original))
+        assert optimizer.state[bias]["step"].item() == 2
+        assert scaler.state_dict()["_growth_tracker"] == initial_scale["_growth_tracker"] + 1
+
+
+@pytest.mark.parametrize("corruption", ["value", "probability", "proposal", "gradient"])
+def test_unsafe_window_fails_without_changing_training_state(monkeypatch, corruption):
+    torch.manual_seed(1)
+    policy = build_policy(ModelConfig(32, 4, 1, 64), default_runtime_resources())
+    optimizer = torch.optim.AdamW(policy.parameters(), lr=0.001)
+    obs = StructuredObservation.empty_batch(2)
+    masks = torch.ones((2, 2, 49), dtype=torch.bool)
+    with torch.no_grad():
+        prepared = policy.prepare(
+            policy.encode(obs, masks),
+            MemoryInputs.empty(2, policy.d_model, policy.device, torch.float32),
+        )
+        out = policy.act(prepared, masks)
+    # Two independent games with one decision each. A single stale row
+    # can pass the mean KL check even though it is not reproducible.
+    rows = [
+        CollectedTrajectory(
+            obs[i : i + 1],
+            masks[i : i + 1],
+            out.actions[i : i + 1],
+            out.log_probs[i : i + 1],
+            out.value[i : i + 1],
+            torch.tensor([float(i)]),
+            torch.ones(1),
+            1,
+            0.0,
+            (),
+        )
+        for i in range(2)
+    ]
+    batch = prepare_trajectory_batches(rows, policy.device, gamma=0.99, gae_lambda=0.95)
+    if corruption == "value":
+        batch[1].values.add_(0.001)
+        error = "replay mismatch in values at decision 1"
+    elif corruption == "probability":
+        batch[1].log_probs.add_(0.001)
+        error = "replay mismatch in log probabilities at decision 1"
+    elif corruption == "gradient":
+        bias = policy.critic.net[-1].bias
+        assert isinstance(bias, torch.nn.Parameter)
+        bias.register_hook(lambda grad: grad.fill_(float("inf")))
+        error = "non-finite"
+    else:
+        monkeypatch.setattr("p0.training.ppo._proposal_kl", lambda *args: 0.02)
+        error = "no optimizer update"
+    before = deepcopy(policy.state_dict())
+    with pytest.raises(RuntimeError, match=error):
+        ppo_update(
+            batch,
+            policy,
+            Magnet(policy),
+            optimizer,
+            torch.amp.GradScaler("cpu", enabled=False),
+            PPOConfig(minibatch_size=1),
+            episode=1,
+            alpha=0.0,
+        )
+    torch.testing.assert_close(policy.state_dict(), before, rtol=0, atol=0)
+    assert not optimizer.state
+    assert all(p.grad is None for p in policy.parameters())

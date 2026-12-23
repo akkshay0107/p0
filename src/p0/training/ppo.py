@@ -2,18 +2,16 @@
 
 from __future__ import annotations
 
-import logging
-import random
-from collections.abc import Sequence
+import math
+from collections.abc import Callable, Sequence
+from copy import deepcopy
 
 import torch
 import torch.nn.functional as F
 from torch import Tensor
 from torch.amp import GradScaler
 
-from p0.model.architecture_contract import (
-    HISTORY_WINDOW,
-)
+from p0.model.architecture_contract import HISTORY_WINDOW
 from p0.model.policy import MemoryInputs, PolicyNet, PreparedDecision
 from p0.model.structured_observation import StructuredObservation
 from p0.training.config import PPOConfig
@@ -22,7 +20,7 @@ from p0.training.series_history import pack_series_context
 from p0.training.trajectory import PreparedTrajectory
 from p0.training.utils import OptimizationPrecision, select_optimization_precision
 
-LOGGER = logging.getLogger(__name__)
+MAX_HALVINGS = 12
 KL_METRIC_INDEX = 4
 _SUMMARY_METRICS = (
     "policy_loss",
@@ -30,7 +28,6 @@ _SUMMARY_METRICS = (
     "normalized_entropy",
     "magnet_kl",
     "kl_divergence",
-    "grad_norm",
     "clip_fraction",
 )
 
@@ -73,12 +70,6 @@ def compute_ppo_objective(
     total = total - config.entropy_coef * normalized_entropy
 
     return total, policy_loss, value_loss, ratio, log_ratio
-
-
-def _kl_exceeds_target(kl_sum: Tensor, steps: int, target_kl: float) -> tuple[bool, float]:
-    """Check if the mean KL divergence exceeds the target early-stopping threshold."""
-    mean_kl_value = float((kl_sum / steps).detach().item())
-    return mean_kl_value > target_kl, mean_kl_value
 
 
 def _replay_inputs(
@@ -138,65 +129,30 @@ def _compute_magnet_logits(
     return logits.detach()
 
 
-def _cached_magnet_logits(
-    episodes: Sequence[PreparedTrajectory],
-    magnet: Magnet,
-    device: torch.device,
-    precision: OptimizationPrecision,
-    cache: dict[int, torch.Tensor],
-) -> torch.Tensor:
-    """Return GPU-resident magnet logits, computing each trajectory once per update."""
-    missing = [episode for episode in episodes if id(episode) not in cache]
-    if missing:
-        logits = _compute_magnet_logits(missing, magnet, device, precision)
-        offset = 0
-        for episode in missing:
-            end = offset + episode.length
-            cache[id(episode)] = logits[offset:end]
-            offset = end
-
-    return torch.cat([cache[id(episode)] for episode in episodes], dim=0)
-
-
 def _run_batched_ppo(
     episodes: list[PreparedTrajectory],
     policy: PolicyNet,
-    magnet: Magnet,
     config: PPOConfig,
-    device: torch.device,
     precision: OptimizationPrecision,
     alpha: float,
-    magnet_cache: dict[int, torch.Tensor],
-) -> tuple[torch.Tensor, Tensor, int]:
-    """
-    Compute PPO losses and metrics for one minibatch.
-
-    Arguments:
-        episodes: Trajectories in the minibatch.
-        policy: Policy network being trained.
-        magnet: Frozen reference policy for KL regularization.
-        config: Training configuration.
-        device: Target compute device.
-        precision: Mixed precision settings.
-        alpha: Weight for magnet KL loss.
-        magnet_cache: Cache of precomputed magnet logits.
-
-    Returns:
-        Total loss, metric tensor, and number of steps.
-    """
-    if not episodes:
-        raise ValueError("A PPO minibatch cannot be empty")
-
+    magnet_logits: Tensor,
+    *,
+    verify_offset: int | None,
+) -> tuple[Tensor, Tensor, int]:
+    """Compute summed losses for one chunk. Verify predictions on the initial pass."""
     actions = torch.cat([ep.actions for ep in episodes])
     old_log_probs = torch.cat([ep.log_probs for ep in episodes])
     advantages = torch.cat([ep.advantages for ep in episodes])
     returns = torch.cat([ep.returns for ep in episodes])
 
-    magnet_logits = _cached_magnet_logits(episodes, magnet, device, precision, magnet_cache)
-
-    with precision.autocast_context(device):
+    with precision.autocast_context(policy.device):
         prepared, masks = _replay_inputs(policy, episodes)
         out = policy.evaluate(prepared, masks, actions)
+        if verify_offset is not None:
+            _check_predictions("log probabilities", out.log_probs, old_log_probs, verify_offset)
+            _check_predictions(
+                "values", out.value, torch.cat([ep.values for ep in episodes]), verify_offset
+            )
         magnet_kl = magnet_kl_per_step(out.logits, magnet_logits)
         step_loss, step_policy_loss, step_value_loss, ratio, log_ratio = compute_ppo_objective(
             out.log_probs,
@@ -220,12 +176,113 @@ def _run_batched_ppo(
                 step_value_loss.sum(),
                 out.norm_entropy.sum(),
                 magnet_kl.sum(),
-                ((ratio - 1) - log_ratio).sum(),
+                (log_ratio.float().expm1() - log_ratio.float()).sum(),
                 ((ratio < 1 - config.clip_range) | (ratio > 1 + config.clip_range)).float().sum(),
             )
         )
 
     return total_loss, metrics, total_steps
+
+
+@torch.no_grad()
+def _check_predictions(name: str, replayed: Tensor, saved: Tensor, offset: int) -> None:
+    """An unchanged policy must reproduce each decision before its first update."""
+    # Batched inference and replay can use different reduction orders.
+    if not bool(torch.isfinite(replayed).all() & torch.isfinite(saved).all()):
+        raise FloatingPointError(f"Non-finite {name} in PPO replay starting at decision {offset}")
+    match = torch.isclose(replayed.float(), saved.float(), rtol=1e-5, atol=1e-5)
+    if bool(match.all()):
+        return
+    error = (replayed.float() - saved.float()).abs()
+    index = int(error.masked_fill(match, -1).argmax())
+    raise RuntimeError(
+        f"PPO replay mismatch in {name} at decision {offset + index}: "
+        f"saved={float(saved[index])}, replayed={float(replayed[index])}"
+    )
+
+
+def _chunks(episodes: list[PreparedTrajectory], config: PPOConfig):
+    """Start a new running KL check at each batch boundary."""
+    for start in range(0, len(episodes), config.batch_size):
+        batch = episodes[start : start + config.batch_size]
+        for i in range(0, len(batch), config.minibatch_size):
+            yield i == 0, batch[i : i + config.minibatch_size]
+
+
+@torch.no_grad()
+def _proposal_kl(
+    policy: PolicyNet,
+    episodes: list[PreparedTrajectory],
+    config: PPOConfig,
+    precision: OptimizationPrecision,
+) -> float:
+    """Maximum running mean across the same groups as the gradient pass."""
+    peak = 0.0
+    total = 0.0
+    count = 0
+    for first, chunk in _chunks(episodes, config):
+        if first:
+            total = 0.0
+            count = 0
+        with precision.autocast_context(policy.device):
+            prepared, masks = _replay_inputs(policy, chunk)
+            out = policy.evaluate(prepared, masks, torch.cat([ep.actions for ep in chunk]))
+        delta = out.log_probs.float() - torch.cat([ep.log_probs for ep in chunk])
+        total += float((delta.expm1() - delta).sum())
+        count += delta.numel()
+        if not math.isfinite(total):
+            raise FloatingPointError("Non-finite PPO proposal KL")
+        peak = max(peak, total / count)
+        if peak > config.target_kl:
+            break
+    return peak
+
+
+@torch.no_grad()
+def _try_step(
+    policy: PolicyNet,
+    optimizer: torch.optim.Optimizer,
+    scaler: GradScaler,
+    measure_kl: Callable[[], float],
+    target: float,
+    *,
+    first_pass: bool,
+) -> tuple[float, int] | None:
+    """Take one optimizer step. Only its displacement changes during backtracking."""
+    params = [p for p in policy.parameters() if p.grad is not None]
+    original = [p.clone() for p in params]
+    # Adam moments advance once per accepted step, never once per trial.
+    state = deepcopy(optimizer.state_dict())
+    scale = scaler.state_dict()
+    accepted = False
+    try:
+        scaler.step(optimizer)
+        scaler.update()
+        previous = int(optimizer.param_groups[0].get("ppo_halvings", 0))
+        start = max(0, previous - 1) if first_pass else previous
+        if start:
+            for param, old in zip(params, original, strict=True):
+                param.lerp_(old, 1.0 - 2.0**-start)
+        # After one successful pass, an oversized proposal ends this window.
+        for halves in range(start, MAX_HALVINGS + 1 if first_pass else start + 1):
+            kl = measure_kl()
+            if kl <= target:
+                if not any(
+                    not torch.equal(p, old) for p, old in zip(params, original, strict=True)
+                ):
+                    raise RuntimeError("PPO optimizer step did not change the policy")
+                optimizer.param_groups[0]["ppo_halvings"] = halves
+                accepted = True
+                return kl, halves
+            for param, old in zip(params, original, strict=True):
+                param.lerp_(old, 0.5)
+        return None
+    finally:
+        if not accepted:
+            for param, old in zip(params, original, strict=True):
+                param.copy_(old)
+            optimizer.load_state_dict(state)
+            scaler.load_state_dict(scale)
 
 
 def ppo_update(
@@ -238,151 +295,86 @@ def ppo_update(
     episode: int,
     alpha: float,
 ) -> dict[str, float | int]:
-    """
-    Apply PPO epochs to a collection of completed trajectories.
-
-    Arguments:
-        episodes: Prepared trajectories with returns and advantages.
-        policy: Live policy to update.
-        magnet: Frozen policy used for regularization.
-        optimizer: Optimizer for the live policy.
-        scaler: Automatic mixed-precision gradient scaler.
-        config: PPO optimization settings.
-        episode: Current training episode index.
-        alpha: Active magnet regularization coefficient.
-
-    Returns:
-        Scalar optimization and stability metrics.
-    """
+    """Give every fresh decision one loss per pass, with one step for the whole window."""
     if not episodes:
         raise ValueError("PPO update requires at least one prepared trajectory")
     policy.train()
-
-    explained_var = episodes[0].explained_variance
-    if any(trajectory.explained_variance != explained_var for trajectory in episodes[1:]):
-        raise ValueError("Prepared trajectories must share one explained-variance metric")
-
-    metric_zero = torch.zeros((), device=policy.device)
-    metric_totals = torch.zeros(6, device=policy.device)
-    tot_grad_norm = metric_zero.clone()
-    tot_steps = 0
-    num_updates = 0
-    magnet_cache: dict[int, torch.Tensor] = {}
     precision = select_optimization_precision(config.enable_optim, policy.device)
-    ordered_episodes = episodes.copy()
+    decisions = sum(ep.length for ep in episodes)
+    # The order is fixed across passes. Score the frozen reference once per chunk.
+    chunks = [
+        (first, rows, _compute_magnet_logits(rows, magnet, policy.device, precision))
+        for first, rows in _chunks(episodes, config)
+    ]
+    totals = torch.zeros(6, device=policy.device)
+    grad_sum = 0.0
+    updates = 0
+    peak_kl = 0.0
+    halvings = 0
 
-    for epoch_idx in range(config.ppo_epochs):
-        random.Random(config.seed + episode * config.ppo_epochs + epoch_idx).shuffle(
-            ordered_episodes
-        )
+    def measure_kl() -> float:
+        return _proposal_kl(policy, episodes, config, precision)
 
-        for batch_start in range(0, len(ordered_episodes), config.batch_size):
-            minibatch = ordered_episodes[batch_start : batch_start + config.batch_size]
-
-            optimizer.zero_grad(set_to_none=True)
-
-            minibatch_steps = 0
-            minibatch_kl = metric_zero.clone()
-            minibatch_metrics = torch.zeros_like(metric_totals)
-            expected_minibatch_steps = sum(ep.length for ep in minibatch)
-            should_skip = False
-            non_finite_loss = False
-            minibatch_mean_kl = 0.0
-
-            for chunk_idx in range(0, len(minibatch), config.minibatch_size):
-                chunk = minibatch[chunk_idx : chunk_idx + config.minibatch_size]
-                chunk.sort(key=lambda ep: ep.length, reverse=True)
-
-                batch_loss, batch_metrics, batch_steps = _run_batched_ppo(
+    optimizer.zero_grad(set_to_none=True)
+    for epoch in range(config.ppo_epochs):
+        metrics = torch.zeros_like(totals)
+        offset = 0
+        running_kl = 0.0
+        count = 0
+        try:
+            for first, chunk, reference in chunks:
+                if first:
+                    running_kl = 0.0
+                    count = 0
+                loss, summary, rows = _run_batched_ppo(
                     chunk,
                     policy,
-                    magnet,
                     config,
-                    policy.device,
                     precision,
                     alpha,
-                    magnet_cache,
+                    reference,
+                    verify_offset=offset if epoch == 0 else None,
                 )
-
-                minibatch_metrics += batch_metrics
-                minibatch_kl += batch_metrics[KL_METRIC_INDEX]
-                minibatch_steps += batch_steps
-
-                scaled_loss = batch_loss / expected_minibatch_steps
-                chunk_is_finite = torch.isfinite(scaled_loss) & torch.isfinite(batch_metrics).all()
-                if not bool(chunk_is_finite.item()):
-                    LOGGER.warning(
-                        f"Non-finite chunk loss at episode {episode}; "
-                        "discarding the entire minibatch"
+                if not bool(torch.isfinite(loss) & torch.isfinite(summary).all()):
+                    raise FloatingPointError(f"Non-finite PPO loss or metrics at decision {offset}")
+                count += rows
+                running_kl += float(summary[KL_METRIC_INDEX])
+                if running_kl / count > config.target_kl:
+                    raise RuntimeError(
+                        f"PPO replay exceeded KL limit before step at decision {offset}"
                     )
-                    non_finite_loss = True
-                else:
-                    should_skip, minibatch_mean_kl = _kl_exceeds_target(
-                        minibatch_kl, minibatch_steps, config.target_kl
-                    )
+                scaler.scale(loss / decisions).backward()
+                metrics += summary
+                offset += rows
+            if offset != decisions:
+                raise RuntimeError(f"PPO scored {offset} of {decisions} decisions")
+            scaler.unscale_(optimizer)
+            norm = torch.nn.utils.clip_grad_norm_(
+                policy.parameters(), config.max_grad_norm, error_if_nonfinite=True
+            )
+            result = _try_step(
+                policy, optimizer, scaler, measure_kl, config.target_kl, first_pass=epoch == 0
+            )
+            if result is None:
+                break
+            observed, halvings = result
+            peak_kl = max(peak_kl, observed)
+            updates += 1
+            totals += metrics
+            grad_sum += float(norm)
+        finally:
+            optimizer.zero_grad(set_to_none=True)
 
-                if should_skip or non_finite_loss:
-                    # No backward pass will release this graph before the next forward.
-                    del batch_loss, scaled_loss
-                    break
-                scaler.scale(scaled_loss).backward()
-
-            if should_skip or non_finite_loss:
-                reason = (
-                    "non-finite loss"
-                    if non_finite_loss
-                    else f"KL={minibatch_mean_kl:.4f} > {config.target_kl:.4f}"
-                )
-                LOGGER.info(
-                    f"Skipping minibatch at epoch {epoch_idx + 1}/{config.ppo_epochs}, "
-                    f"batch {batch_start // config.batch_size + 1} "
-                    f"({reason})"
-                )
-                optimizer.zero_grad(set_to_none=True)
-            else:
-                scaler.unscale_(optimizer)
-                grad_norm = torch.nn.utils.clip_grad_norm_(
-                    policy.parameters(), config.max_grad_norm
-                )
-                scale_before_update = scaler.get_scale()
-                grad_norm_finite = bool(torch.isfinite(grad_norm).item())
-                if grad_norm_finite:
-                    tot_grad_norm += grad_norm.detach()
-                    scaler.step(optimizer)
-                else:
-                    LOGGER.warning(
-                        "Non-finite grad norm detected; discarding this step "
-                        f"(loss scale={scale_before_update:.0f})"
-                    )
-                # GradScaler.update consumes the finite check recorded by
-                # unscale_, including the rejected norm-overflow case.
-                scaler.update()
-                if grad_norm_finite:
-                    num_updates += 1
-                    metric_totals += minibatch_metrics
-                    tot_steps += minibatch_steps
-
-    # No subsequent work consumes these gradients. Clear the final minibatch
-    # gradient storage before the next rollout begins.
-    optimizer.zero_grad(set_to_none=True)
-
-    if tot_steps == 0:
-        return {
-            **dict.fromkeys(_SUMMARY_METRICS, 0.0),
-            "explained_variance": 0.0,
-            "optimizer_updates": 0,
-        }
-
-    grad_norm = tot_grad_norm / num_updates if num_updates > 0 else metric_zero
-    metric_means = metric_totals / tot_steps
-    summary = (
-        torch.cat((metric_means[:5], grad_norm.unsqueeze(0), metric_means[5:]))
-        .detach()
-        .cpu()
-        .tolist()
-    )
+    if not updates:
+        raise RuntimeError(
+            f"PPO episode {episode} made no optimizer update within KL limit {config.target_kl}"
+        )
+    means = (totals / (updates * decisions)).tolist()
     return {
-        **dict(zip(_SUMMARY_METRICS, summary, strict=True)),
-        "explained_variance": explained_var,
-        "optimizer_updates": num_updates,
+        **dict(zip(_SUMMARY_METRICS, means, strict=True)),
+        "grad_norm": grad_sum / updates,
+        "explained_variance": episodes[0].explained_variance,
+        "optimizer_updates": updates,
+        "post_step_peak_kl": peak_kl,
+        "step_halvings": halvings,
     }

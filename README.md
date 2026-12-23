@@ -80,6 +80,14 @@ including caps. Game length and timeout metrics appear only when games end.
 A checkpoint restores training state. Restarting creates fresh battles and
 does not replay the uncommitted part of an interrupted rollout.
 
+One optimizer step averages the loss over all new decisions in a window.
+`ppo.batch_size` groups player fragments for running KL checks. Before the
+first step, replay must reproduce the saved probabilities and values. A
+proposal over the KL limit gets a smaller step on the first pass or ends
+further passes after a successful step. `post_step_peak_kl` reports the
+largest accepted running KL and `step_halvings` the final accepted reduction
+from the scheduled step. Training fails if no step succeeds.
+
 Set `ppo.resume_checkpoint` in `config.yaml` to resume a training checkpoint,
 or `ppo.initial_policy_checkpoint` to start a new run from policy weights.
 These settings are mutually exclusive. Resume restores the weights, optimizer state,

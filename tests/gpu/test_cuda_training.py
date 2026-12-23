@@ -24,7 +24,7 @@ from p0.training.bc import BCTrainer
 from p0.training.checkpoint import CheckpointStore
 from p0.training.config import BCConfig, PPOConfig
 from p0.training.magnet import Magnet
-from p0.training.ppo import ppo_update
+from p0.training.ppo import _replay_inputs, ppo_update
 from p0.training.ppo_runner import run_training
 from p0.training.trajectory import CollectedTrajectory, prepare_trajectory_batches
 from p0.training.utils import select_optimization_precision
@@ -153,18 +153,21 @@ class TestCudaTraining:
         optimizer = torch.optim.AdamW(policy.parameters(), lr=1e-3)
         precision = select_optimization_precision(True, cuda_device)
         scaler = torch.amp.GradScaler("cuda", enabled=precision.grad_scaler)
+        with pytest.raises(FloatingPointError, match="Non-finite log probabilities"):
+            ppo_update(
+                batches, policy, Magnet(policy), optimizer, scaler, config, episode=0, alpha=0.0
+            )
+        for key, tensor in policy.state_dict().items():
+            torch.testing.assert_close(tensor, before[key], rtol=0, atol=0)
+        assert not optimizer.state and all(p.grad is None for p in policy.parameters())
+        with torch.no_grad(), precision.autocast_context(cuda_device):
+            decision, masks = _replay_inputs(policy, batches[1:])
+            prediction = policy.evaluate(decision, masks, batches[1].actions)
+        valid = replace(batches[1], log_probs=prediction.log_probs, values=prediction.value)
         stats = ppo_update(
-            batches,
-            policy,
-            Magnet(policy),
-            optimizer,
-            scaler,
-            config,
-            episode=0,
-            alpha=0.0,
+            [valid], policy, Magnet(policy), optimizer, scaler, config, episode=0, alpha=0.0
         )
         torch.cuda.synchronize()
-
         assert stats["optimizer_updates"] == 1
         assert all(math.isfinite(value) for value in stats.values())
         assert any(
