@@ -32,6 +32,7 @@ from p0.pikapro.native import NativeBattle
 from p0.pikapro.seat import Name
 from tests.migration.conftest import PLAYERS, ROOT, Decision, _capture, replay_showdown
 from tests.migration.reference_battle import ChannelBattle
+from tests.migration.test_requests import COMMANDER
 
 pytestmark = pytest.mark.migration
 
@@ -767,6 +768,20 @@ def test_transform_into_an_ally_preserves_known_stats():
         assert obs.categorical[0, CAT_IDX_STAT_PROVENANCE] == StatProvenance.KNOWN
         assert obs.numerical[0, NUM_IDX_LEVEL_STATS] == before[0, NUM_IDX_LEVEL_STATS]
         assert torch.equal(obs.numerical[0, copied], before[1, copied])
+
+
+def test_commanding_tatsugiri_is_no_moves_target():
+    trace = opening(team(*COMMANDER.split("]")), team(GOLD, CHOMP))
+    trace.step({0: (12, 0), 1: (19, 14)})
+    assert trace.orders[2:] == ["p1 move 2 -2, pass", "p2 move 3, move 2"]
+    # Gholdengo is Earthquake's other target. Tatsugiri is neither hit nor missed.
+    events = trace.compare(2)
+    assert any("|ability: Commander|" in line for line in events)
+    assert [line for line in events if line.startswith("|move|p2b")] == [
+        "|move|p2b: Garchomp|Earthquake|p1a: Dondozo|[spread] p1a"
+    ]
+    assert "|-fail|p1a: Dondozo" in events
+    assert not any(line.startswith("|-miss|") for line in events)
 
 
 def test_commander_releases_partner_after_faint():

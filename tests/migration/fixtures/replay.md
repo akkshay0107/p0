@@ -1,7 +1,7 @@
 # Public replay reference
 
-The eight [M-D logs](../../fixtures/replays/series/) are spectator channels from pinned
-Showdown 992df22. The parent, game number, IDs and upload times are local fixture
+The eight [M-D logs](../../fixtures/replays/series/) were recorded as spectator channels
+from Showdown 992df22. The parent, game number, IDs and upload times are local fixture
 metadata. They group consecutive games to two wins with unchanged teams. These
 are development fixtures, separate from any evaluation holdout.
 

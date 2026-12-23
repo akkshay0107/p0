@@ -195,8 +195,8 @@ Training, resource generation and tests run without poke-env.
 
 Use the [locked Pikapro revision](pyproject.toml) for the Flash Fire fix.
 The release wheel reports the same version but lacks that fix.
-A [Commander targeting discrepancy](tests/migration/fixtures/commander.md)
-affects visible events and can change HP on this revision.
+That revision and the Showdown submodule follow the same Showdown commit.
+Update them together: Champions rules can change between commits.
 
 ### Play a checkpoint
 
