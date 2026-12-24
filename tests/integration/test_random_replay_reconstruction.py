@@ -112,7 +112,7 @@ _REPLAY_AMBIGUITY_TAGS = frozenset(
     }
 )
 
-_PUBLIC_CATEGORICAL_INDICES = (0, 3, 4)
+_PUBLIC_CATEGORICAL_INDICES = (0, 2, 3, 4)
 # Public HP is rounded to percent; the owner's live request has exact HP totals.
 _PUBLIC_HP_TOLERANCE = 0.011
 _PUBLIC_OPPONENT_CATEGORICAL_INDICES = tuple(

@@ -105,6 +105,9 @@ class Member:
         self.stats: dict[str, int] | None = None
         self.nature = to_id(nature) or None
         self.item = to_id(item) or None
+        self.sheet_item = self.item
+        # Set once Pikapro's one record has covered two displays of this member.
+        self.item_from_log = False
         self.ability = to_id(ability) or None
         if moves is None:
             moves = tuple(pokemon.moves)
@@ -120,6 +123,7 @@ class Member:
         self.current_hp_fraction = 0.0
         # HP, status and its counter before this display last entered.
         self.before_entry: tuple[float, Name | None, int] = (0.0, None, 0)
+        self.item_before_entry = self.item
         self.base_moves = {key: Move.from_id(key) for key in map(to_id, moves)}
         # Like the live adapter, leave selection to the encoder's evidence
         # from active slots, available switches and faints.
@@ -386,14 +390,16 @@ class Member:
         if pokemon.own:
             self.ability = pokemon.ability or self.sheet_ability
         self.revealed |= pokemon.revealed or pokemon.active
-        # The public log assigns HP and items to the displayed slot. Only
-        # our own private snapshot can override those readings after a reveal.
+        if pokemon.own or not self.item_from_log:
+            # A sheet names the item until the log shows it.
+            unknown = pokemon.item == "unknown_item"
+            self.item = self.sheet_item if unknown else pokemon.item or None
+        # The public log assigns HP to the displayed slot. Only our own
+        # private snapshot can override those readings after a reveal.
         if pokemon.own:
             self.status = Name(pokemon.status.upper()) if pokemon.status else None
             self.fainted = pokemon.fainted
             self.current_hp_fraction = pokemon.current_hp_fraction
-            if pokemon.item != "unknown_item":
-                self.item = pokemon.item or None
 
 
 def _targets(target: str, position: int) -> tuple[int, ...]:
@@ -506,6 +512,8 @@ class VisibleState:
         elif self._slots.get(partner) is member:
             # An Illusion user and its model can occupy both active slots.
             # Keep the previous display independent until a public reveal.
+            # Only the log says which of the two lost or gained an item.
+            member.item_from_log = True
             self._slots[partner] = deepcopy(member)
             member.leave()
         if member is self._illusion:
@@ -516,6 +524,7 @@ class VisibleState:
             self._illusion.fainted = True
             self._illusion.current_hp_fraction = 0.0
         member.before_entry = (member.current_hp_fraction, member.status, member.status_counter)
+        member.item_before_entry = member.item
         form = to_id(parts[3].split(",")[0])
         if form != member.species and member.species != "greninjabond":
             # An Illusion copy can predate a lasting change to the real member,
@@ -564,6 +573,9 @@ class VisibleState:
             member._set_types(types, shown.added_type)
         member.current_hp_fraction = shown.current_hp_fraction
         member.status, shown.status = shown.status, None
+        member.item_from_log |= shown.item_from_log
+        if shown.item != shown.item_before_entry:
+            member.item, shown.item = shown.item, shown.item_before_entry
         if slot[:2] == self.opponent_role:
             self._depart(slot, shown, revealed=True)
             self._reveal(shown)

@@ -139,6 +139,17 @@ class Trace:
                         ]
                         assert types == list(row.types), (context, mon.identity)
                         assert mon.boosts == dict(row.boosts), (context, mon.identity)
+                if not self.battle.engine.over:
+                    # Sheets and announced changes disclose every opposing item.
+                    party = json.loads(self.battle.engine.request_json(1 - side))["side"]["pokemon"]
+                    held = {mon["ident"]: mon["item"] or None for mon in party}
+                    names = (
+                        f"p{2 - side}: " + s.split("|")[0] for s in self.teams[1 - side].split("]")
+                    )
+                    foes = actual.opponent_team.values()
+                    for name, mon in zip(names, foes, strict=True):
+                        # Requests omit the two members left behind at preview.
+                        assert name not in held or mon.item == held[name], (context, name)
             if actual.request is not None:
                 for mon in actual.request["side"]["pokemon"]:
                     if mon["active"] and not mon["condition"].endswith("fnt"):
@@ -364,6 +375,45 @@ def test_regenerator_switch_preserves_announced_hp_for_each_seat():
         current, maximum = map(int, hp.split("/"))
         for obs in trace.observations(side):
             assert obs.numerical[row, NUM_IDX_HP_FRACTION] == current / maximum
+
+
+DELPHOX = "Delphox|||magician|psychic,flamethrower,protect,shadowball|Timid|32,,,2,,32,||||50|"
+FLORGES = "Florges||Leftovers|symbiosis|moonblast,calmmind,protect,psychic|Bold|32,,17,,17,|F|||50|"
+COVET = "Sylveon|||pixilate|covet,calmmind,protect,psychic|Modest|32,,,32,,2||||50|"
+
+
+@pytest.mark.parametrize(
+    "first, second, action, holders, event",
+    [
+        (
+            DELPHOX,
+            CHOMP,
+            10,
+            (0, 6),
+            "|-item|p1a: Delphox|{}|[from] ability: Magician|[of] p2a: Milotic",
+        ),
+        (COVET, CHOMP, 10, (0, 6), "|-item|p1a: Sylveon|{}|[from] move: Covet|[of] p2a: Milotic"),
+        (
+            INDEEDEE,
+            FLORGES,
+            19,
+            (0, 1),
+            "|-activate|p1b: Florges|ability: Symbiosis|{}|[of] p1a: Indeedee",
+        ),
+    ],
+    ids=["magician", "covet", "symbiosis"],
+)
+def test_item_transfer_updates_both_holders(first, second, action, holders, event):
+    # The line names the giver only as a source, with no -enditem of its own.
+    trace = opening(team(first, second), team(MILO.replace("|||", "||Leftovers|"), GIRAFFE))
+    trace.step({0: (action, 19), 1: (14, 14)})
+    assert event.format("Leftovers") in trace.compare(2)
+    for side in (0, 1):
+        # Each seat's own side occupies the first six rows.
+        receiver, giver = ((row + 6 * side) % 12 for row in holders)
+        for obs in trace.observations(side):
+            assert obs.categorical[receiver, 2] == tokenizer.items["leftovers"]
+            assert obs.categorical[giver, 2] == 0
 
 
 def test_weather_age_counts_from_activation_until_replaced():
