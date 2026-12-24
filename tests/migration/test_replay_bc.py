@@ -18,6 +18,7 @@ from p0.cli.main import main
 from p0.format_config import FORMAT
 from p0.model.observation_builder import ObservationBuilder
 from p0.model.resources import default_runtime_resources
+from p0.model.structured_observation import NUM_IDX_HP_FRACTION
 from p0.replays.compile import compile_payloads
 from p0.replays.dataset import LazyReplayDataset, load_split_manifest
 from p0.replays.schema import LabelKind
@@ -150,6 +151,11 @@ def test_shards_match_frozen_p0(local_artifacts, capsys, monkeypatch, candidate_
                         torch.from_numpy(expected[stage + "categorical"][index, row]),
                         torch.from_numpy(expected[stage + "numerical"][index, row]),
                     )
+                # The archive zeroes Indeedee's HP once Zoroark's disguise breaks. The log
+                # showed 69/100 before it left, and shows the same when it returns.
+                benched = expected["numerical"][58, 8]
+                assert benched[NUM_IDX_HP_FRACTION] == 0
+                benched[NUM_IDX_HP_FRACTION] = 69 / 100
             for field, values in rows["tensors"].items():
                 key = f"{prefix}_{field}"
                 np.testing.assert_array_equal(

@@ -810,6 +810,32 @@ def test_illusion_pivots_then_reveals_after_returning():
         assert 0 < member.current_hp_fraction < 1
 
 
+@pytest.mark.parametrize("entered", [False, True], ids=["unseen", "damaged"])
+def test_broken_disguise_restores_the_copied_members_hp(entered):
+    trace = opening(team(ZOROARK, CHOMP), team(GRASS, GIRAFFE))
+    if entered:
+        # Regidrago itself is hit before Zoroark returns disguised as it.
+        trace.step({0: (4, 19), 1: (10, 14)})
+        trace.step({0: (1, 19), 1: (15, 14)})
+    else:
+        trace.step({0: (10, 19), 1: (10, 14)})
+    events = trace.compare(3 if entered else 2)
+    assert "|replace|p1a: Zoroark|Zoroark, L50, F" in events
+    party = json.loads(trace.battle.engine.request_json(0))["side"]["pokemon"]
+    condition = next(mon["condition"] for mon in party if mon["ident"] == "p1: Regidrago")
+    hp, maximum = map(int, condition.split("/"))
+    assert 0 < hp < maximum if entered else hp == maximum
+    for seat in (trace.native.view(1), trace.live_seat(1)):
+        copied = seat.opponent_team["p1: Regidrago"]
+        assert copied.current_hp_fraction == pytest.approx(hp / maximum, abs=0.01)
+        assert not copied.fainted and copied.status is None
+        # Illusion copies only brought members, so the reveal discloses this one.
+        assert copied.revealed
+        # Heatran was brought too, but nothing has shown that yet.
+        reserve = seat.opponent_team["p1: Heatran"]
+        assert not reserve.revealed and reserve.current_hp_fraction == 0
+
+
 def test_recharge_replaces_moves_for_one_decision():
     trace = opening(team(MILO.replace("scald", "hyperbeam"), CHOMP), team(MILO, GIRAFFE))
     original = tuple(leads(trace)[0].moves)

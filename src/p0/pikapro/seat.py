@@ -107,7 +107,8 @@ class Member:
         self.item = to_id(item) or None
         self.sheet_item = self.item
         # Set once Pikapro's one record has covered two displays of this member.
-        self.item_from_log = False
+        # Its items, HP and faints then come from the log.
+        self.shared_record = False
         self.ability = to_id(ability) or None
         if moves is None:
             moves = tuple(pokemon.moves)
@@ -390,13 +391,15 @@ class Member:
         if pokemon.own:
             self.ability = pokemon.ability or self.sheet_ability
         self.revealed |= pokemon.revealed or pokemon.active
-        if pokemon.own or not self.item_from_log:
-            # A sheet names the item until the log shows it.
-            unknown = pokemon.item == "unknown_item"
-            self.item = self.sheet_item if unknown else pokemon.item or None
-        # The public log assigns HP to the displayed slot. Only our own
-        # private snapshot can override those readings after a reveal.
-        if pokemon.own:
+        if not pokemon.own and self.shared_record:
+            return
+        # A sheet names the item until the log shows it.
+        unknown = pokemon.item == "unknown_item"
+        self.item = self.sheet_item if unknown else pokemon.item or None
+        # A broken disguise proves the copied member was brought. If it never
+        # entered itself, Pikapro calls it unrevealed and gives its full HP.
+        # Keep a faint that only a returning Illusion copy revealed.
+        if pokemon.own or (self.revealed and (pokemon.fainted or not self.fainted)):
             self.status = Name(pokemon.status.upper()) if pokemon.status else None
             self.fainted = pokemon.fainted
             self.current_hp_fraction = pokemon.current_hp_fraction
@@ -512,8 +515,8 @@ class VisibleState:
         elif self._slots.get(partner) is member:
             # An Illusion user and its model can occupy both active slots.
             # Keep the previous display independent until a public reveal.
-            # Only the log says which of the two lost or gained an item.
-            member.item_from_log = True
+            # Only the log says which of the two an event belongs to.
+            member.shared_record = True
             self._slots[partner] = deepcopy(member)
             member.leave()
         if member is self._illusion:
@@ -573,18 +576,15 @@ class VisibleState:
             member._set_types(types, shown.added_type)
         member.current_hp_fraction = shown.current_hp_fraction
         member.status, shown.status = shown.status, None
-        member.item_from_log |= shown.item_from_log
+        member.shared_record |= shown.shared_record
         if shown.item != shown.item_before_entry:
             member.item, shown.item = shown.item, shown.item_before_entry
         if slot[:2] == self.opponent_role:
             self._depart(slot, shown, revealed=True)
             self._reveal(shown)
         shown.leave()
-        shown.current_hp_fraction = 0.0
-        if slot[:2] == self.player_role:
-            # The disguise's readings never belonged to our copied member. No
-            # private request corrects them after the last turn.
-            shown.current_hp_fraction, shown.status, shown.status_counter = shown.before_entry
+        # The disguise's readings never belonged to the copied member.
+        shown.current_hp_fraction, shown.status, shown.status_counter = shown.before_entry
         self._slots[slot] = member
 
     def read_lines(self, lines: list[str], recorder: SpatialEventRecorder | None = None) -> None:

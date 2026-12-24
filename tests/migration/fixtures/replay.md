@@ -31,7 +31,8 @@ In local-1 game 3, the second Zoroark reveal restored an obsolete Indeedee-F
 display in 5166934. The comparison checks the historical values before applying
 the public evidence to an in-memory copy at p2's turn 10 decision (58, row 8)
 and final view (5, row 7). Psychic Seed was consumed on turn 2. Follow Me has
-19/20 PP and Psychic has 9/12 after two uses, one into Pressure. Native fallback
+19/20 PP and Psychic has 9/12 after two uses, one into Pressure. At the turn 10
+decision Indeedee-F has its last shown 69/100 HP instead of zero. Native fallback
 stats retain the preview estimate because Zoroark's Flamethrower does not belong
 to Indeedee-F. The frozen archive and the replay stat comparisons are unchanged.
 
